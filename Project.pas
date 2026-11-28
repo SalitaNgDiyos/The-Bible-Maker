@@ -28,7 +28,7 @@ uses
   navigation_history, text_direction, text_edit_provenance,
   rf_note_scanner, association_highlight_projection,
   theword_module_import_layout, ai_credential_store, ai_effective_settings,
-  ai_settings_types;
+  ai_settings_types, destination_slots;
 type
   TSearchScope = (ssDestination, ssSource, ssReference1, ssReference2, ssStrongs, ssComments, ssAll);
 
@@ -509,6 +509,17 @@ type
     procedure CreateVerseObject(owner: TScrollBox; texto: TTipoTextoBiblico);
     function ExportDestinationTextWithStrongs(arquivo: string; opcoes: TOpcoesExportacao): TExportResult;
     function ExportDestinationTextWithStrongs(arquivo: string; pb: TProgressBar; opcoes: TOpcoesExportacao): TExportResult;
+    { Destination 2: exports the destination that is not active (its text,
+      links, properties and direction come from the Reference 1 slot). }
+    function ExportDestinationTextWithStrongs(arquivo: string; pb: TProgressBar;
+      opcoes: TOpcoesExportacao; UseInactiveDestination: Boolean): TExportResult;
+    { Destination 2: is the Reference 1 Bible a second destination, which of
+      the two is being worked on, and where destination N is shown and kept
+      (tbDestino when active, tbConsulta1 when not). }
+    function Destination2Enabled: Boolean;
+    function ActiveDestination: Integer;
+    function TextTypeForDestination(Destination: Integer): TTipoTextoBiblico;
+    function DestinationInfoKey(Destination: Integer; const ActiveKey: string): string;
     function ExportInterlinearText(arquivo: string; opcoes: TOpcoesExportacao): TExportResult;
     function ExportInterlinearText(arquivo: string; pb: TProgressBar; opcoes: TOpcoesExportacao): TExportResult;
     function ExportPlainSourceText(arquivo: string; pb: TProgressBar): TExportResult;
@@ -5675,6 +5686,7 @@ begin
   FACamposTexto[tbConsulta1] := FTblPares.FindField('pare_texto_consulta1').Index;
   FACamposTexto[tbConsulta2] := FTblPares.FindField('pare_texto_consulta2').Index;
   FVerseRepository.Attach(FPersistence, FACamposTexto[tbOrigem], FACamposTexto[tbDestino]);
+  FVerseRepository.AttachInactiveTextIndex(FACamposTexto[tbConsulta1]);
 
   if FEscopo = etNone then
     FEscopo := IdentificarEscopo;
@@ -6429,6 +6441,7 @@ begin
     FTblInfo := FPersistence.InfoTable;
     FACamposTexto := NewTextIndexes;
     FVerseRepository.Attach(FPersistence, FACamposTexto[tbOrigem], FACamposTexto[tbDestino]);
+    FVerseRepository.AttachInactiveTextIndex(FACamposTexto[tbConsulta1]);
     FPatchApplier.Attach(FPersistence);
     FProjectExporter.Attach(FEscopo, FVerseRepository, FVerseRenderBuffer);
     FPersistence.OnContentPendingChanged := @PendingEditorChanged;
@@ -7769,6 +7782,43 @@ end;
 
 function TProject.ExportDestinationTextWithStrongs(arquivo: string;
   pb: TProgressBar; opcoes: TOpcoesExportacao): TExportResult;
+begin
+  Result := ExportDestinationTextWithStrongs(arquivo, pb, opcoes, False);
+end;
+
+function TProject.Destination2Enabled: Boolean;
+begin
+  Result := GetInfo(DEST2_ENABLED_KEY) = '1';
+end;
+
+function TProject.ActiveDestination: Integer;
+begin
+  if Destination2Enabled and (Trim(GetInfo(DEST_ACTIVE_KEY)) = '2') then
+    Result := 2
+  else
+    Result := 1;
+end;
+
+function TProject.TextTypeForDestination(Destination: Integer): TTipoTextoBiblico;
+begin
+  if Destination = ActiveDestination then
+    Result := tbDestino
+  else
+    Result := tbConsulta1;
+end;
+
+function TProject.DestinationInfoKey(Destination: Integer;
+  const ActiveKey: string): string;
+begin
+  if Destination = ActiveDestination then
+    Result := ActiveKey
+  else
+    Result := ActiveKey + DEST_INACTIVE_SUFFIX;
+end;
+
+function TProject.ExportDestinationTextWithStrongs(arquivo: string;
+  pb: TProgressBar; opcoes: TOpcoesExportacao;
+  UseInactiveDestination: Boolean): TExportResult;
 var
   Options: TDestinationTextExportOptions;
 begin
@@ -7788,8 +7838,19 @@ begin
     Options.MarkReusedStrongs := oeStrongsReutilizados in opcoes;
     Options.MarkUntranslatedStrongs := oeStrongsNaoTraduzidos in opcoes;
     Options.ExportComments := oeExportarComentarios in opcoes;
-    Options.Properties := ReadInfo('propriedades.destino');
-    Options.Direction := GetTextDirection(tbDestino);
+    if UseInactiveDestination then
+    begin
+      if not Destination2Enabled then
+        raise Exception.Create('Destination 2 is not turned on in this project.');
+      { the same raw setting the Destination uses, in the Reference 1 place }
+      Options.Properties := ReadInfo(PropInfoKeyForText(tbConsulta1));
+      Options.Direction := GetTextDirection(tbConsulta1);
+    end
+    else
+    begin
+      Options.Properties := ReadInfo('propriedades.destino');
+      Options.Direction := GetTextDirection(tbDestino);
+    end;
     Options.ErrorDialogTitle := SError;
     Options.CorruptedDataMessage := SCorruptedData;
     Options.ExportToFileErrorMessage := SExportToFileError;
@@ -7797,10 +7858,12 @@ begin
     Options.ErrorReportCreatedMessage := SExportErrorReportCreated;
 
     FProjectExporter.Selection := FExportSelection;
+    FVerseRepository.UseInactiveDestination := UseInactiveDestination;
     try
       Result := FProjectExporter.ExportDestinationTextWithStrongs(arquivo, pb, Options,
         @StartScrollingSession, @FinishScrollingSession, @GetID);
     finally
+      FVerseRepository.UseInactiveDestination := False;
       FProjectExporter.Selection := nil;
     end;
     if Result.Status <> esFailed then

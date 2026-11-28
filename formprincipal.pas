@@ -316,6 +316,9 @@ type
     FToolsOuterSeparator: TMenuItem;
     FHelpMenuSeparator: TMenuItem;
     FProjectChangeLogItem: TMenuItem;
+    FDest2Separator: TMenuItem;
+    FDest2EnableItem: TMenuItem;
+    FDest2SwitchItem: TMenuItem;
     FPublishGitHubItem: TMenuItem;
     FCrashLogsItem: TMenuItem;
     FHardCrashChecked: Boolean;
@@ -557,6 +560,11 @@ type
     procedure DoOpenProject(filename: string);
     procedure CheckFileAssociation;
     procedure ProjectChangeLogClick(Sender: TObject);
+    procedure Dest2EnableClick(Sender: TObject);
+    procedure Dest2SwitchClick(Sender: TObject);
+    function ReopenProjectAround(const Step: string): Boolean;
+    procedure ApplyDestinationPanelOrder;
+    procedure UpdateDestination2Menu;
     procedure PublishGitHubClick(Sender: TObject);
     procedure CrashLogsClick(Sender: TObject);
   protected
@@ -801,6 +809,23 @@ resourcestring
   SPanelLabelSource = 'Source';
   SPanelLabelDestination = 'Destination';
   SPanelLabelReference1 = 'Reference 1';
+  SPanelLabelDestination1 = 'Destination 1';
+  SPanelLabelDestination2 = 'Destination 2';
+  SPanelLabelDestination1Idle = 'Destination 1 (F6 to work on it)';
+  SPanelLabelDestination2Idle = 'Destination 2 (F6 to work on it)';
+  SDest2EnableCaption = 'Use Reference 1 as &Destination 2';
+  SDest2SwitchTo2Caption = 'Work on Destination &2';
+  SDest2SwitchTo1Caption = 'Work on Destination &1';
+  SDest2Title = 'Destination 2';
+  SDest2EnableConfirm = 'The Reference 1 Bible becomes Destination 2, with its own word links, ' +
+    'verse status and export settings. Its current text is kept as the starting text.'#13#10#13#10 +
+    'The project is saved and reopened. Continue?';
+  SDest2DisableConfirm = 'Destination 2 goes back to being Reference 1. Its text, word links and ' +
+    'status stay in the project, so turning it on again brings them back.'#13#10#13#10 +
+    'The project is saved and reopened. Continue?';
+  SDest2SwitchFailed = 'Could not change the destination:'#13#10'%s';
+  SDest2Switching = 'Switching destination...';
+  SShortcutSwitchDestination = 'Switch between Destination 1 and Destination 2 (when Reference 1 is used as Destination 2)';
   SPanelLabelReference2 = 'Reference 2';
   SPanelLabelComments = 'Editorial comments';
   STreeLegendTitle = 'Tree legend';
@@ -820,7 +845,7 @@ uses FormNewProject, FormProjectProperties, FormProjectExport, FormMergeProjects
   FormNewFeaturesGuide, FormDictionaryPopup, project_book_import,
   project_backup, project_backup_ui, sqlite_database_copy,
   project_change_log, project_change_log_ui, crash_tracker, crash_tracker_ui,
-  github_publisher, form_github_publish, bible_book_names;
+  github_publisher, form_github_publish, bible_book_names, destination_slots;
 
 {$R *.lfm}
 
@@ -1734,6 +1759,32 @@ begin
   FProjectChangeLogItem.Enabled := Assigned(CurrentProject);
   MenuItem1.Insert(MenuItemLlmOptions.MenuIndex + 1, FProjectChangeLogItem);
 
+  if FDest2EnableItem = nil then
+  begin
+    FDest2Separator := TMenuItem.Create(MainMenu1);
+    FDest2Separator.Caption := '-';
+    FDest2EnableItem := TMenuItem.Create(MainMenu1);
+    FDest2EnableItem.Caption := SDest2EnableCaption;
+    FDest2EnableItem.OnClick := @Dest2EnableClick;
+    FDest2SwitchItem := TMenuItem.Create(MainMenu1);
+    FDest2SwitchItem.Caption := SDest2SwitchTo2Caption;
+    FDest2SwitchItem.ShortCut := ShortCut(VK_F6, []);
+    FDest2SwitchItem.OnClick := @Dest2SwitchClick;
+  end
+  else
+  begin
+    if Assigned(FDest2Separator.Parent) then
+      FDest2Separator.Parent.Remove(FDest2Separator);
+    if Assigned(FDest2EnableItem.Parent) then
+      FDest2EnableItem.Parent.Remove(FDest2EnableItem);
+    if Assigned(FDest2SwitchItem.Parent) then
+      FDest2SwitchItem.Parent.Remove(FDest2SwitchItem);
+  end;
+  MenuItem1.Insert(FProjectChangeLogItem.MenuIndex + 1, FDest2Separator);
+  MenuItem1.Insert(FDest2Separator.MenuIndex + 1, FDest2EnableItem);
+  MenuItem1.Insert(FDest2EnableItem.MenuIndex + 1, FDest2SwitchItem);
+  UpdateDestination2Menu;
+
   FToolsMenu := TMenuItem.Create(MainMenu1);
   MainMenu1.Items.Insert(MenuItem17.MenuIndex, FToolsMenu);
   FTheWordSyncMenu := TMenuItem.Create(MainMenu1);
@@ -1995,7 +2046,147 @@ begin
   end;
   if Assigned(FProjectChangeLogItem) then
     FProjectChangeLogItem.Enabled := Assigned(CurrentProject);
+  UpdateDestination2Menu;
   UpdateTheWordSyncUI;
+end;
+
+procedure TMainForm.UpdateDestination2Menu;
+var
+  Dest2On: Boolean;
+begin
+  if not Assigned(FDest2EnableItem) then
+    Exit;
+  Dest2On := Assigned(CurrentProject) and CurrentProject.Destination2Enabled;
+  FDest2EnableItem.Enabled := Assigned(CurrentProject);
+  FDest2EnableItem.Checked := Dest2On;
+  FDest2SwitchItem.Enabled := Dest2On;
+  if Dest2On and (CurrentProject.ActiveDestination = 2) then
+    FDest2SwitchItem.Caption := SDest2SwitchTo1Caption
+  else
+    FDest2SwitchItem.Caption := SDest2SwitchTo2Caption;
+  { Destination 2 cannot be turned off while it is the one being worked on }
+  if Dest2On and (CurrentProject.ActiveDestination = 2) then
+    FDest2EnableItem.Enabled := False;
+end;
+
+{ Saves and closes the project, runs one Destination 2 step on the closed
+  file ('enable', 'disable' or 'switch'), reopens it and returns to the verse
+  that was open. }
+function TMainForm.ReopenProjectAround(const Step: string): Boolean;
+var
+  FileName, Reference, ErrorMessage: string;
+  NewActive: Integer;
+  StepDone: Boolean;
+begin
+  Result := False;
+  if CurrentProject = nil then
+    Exit;
+  CommitAllProps;
+  FileName := CurrentProject.FileName;
+  Reference := CurrentProject.ID;
+  if CurrentProject.Modificado and not CurrentProject.SaveProject then
+    Exit;
+  SetStatusMessage(SDest2Switching);
+  Screen.Cursor := crHourGlass;
+  try
+    ActionCloseProjectExecute(nil);
+    if CurrentProject <> nil then
+      Exit;
+
+    if Step = 'enable' then
+      StepDone := SetDestination2InFile(FileName, True, ErrorMessage)
+    else if Step = 'disable' then
+      StepDone := SetDestination2InFile(FileName, False, ErrorMessage)
+    else
+      StepDone := SwitchActiveDestinationInFile(FileName, NewActive, ErrorMessage);
+
+    DoOpenProject(FileName);
+    if Assigned(CurrentProject) and (Reference <> '') then
+      CurrentProject.GoToReference(Reference);
+  finally
+    Screen.Cursor := crDefault;
+    SetStatusMessage('');
+  end;
+  ApplyDestinationPanelOrder;
+  UpdateDestination2Menu;
+  if not StepDone then
+  begin
+    MessageDlg(SDest2Title, Format(SDest2SwitchFailed, [ErrorMessage]),
+      mtError, [mbOK], 0);
+    Exit;
+  end;
+  Result := True;
+end;
+
+procedure TMainForm.Dest2EnableClick(Sender: TObject);
+begin
+  if CurrentProject = nil then
+    Exit;
+  if CurrentProject.Destination2Enabled then
+  begin
+    if CurrentProject.ActiveDestination = 2 then
+      Exit;
+    if MessageDlg(SDest2Title, SDest2DisableConfirm, mtConfirmation,
+        [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+    ReopenProjectAround('disable');
+  end
+  else
+  begin
+    if MessageDlg(SDest2Title, SDest2EnableConfirm, mtConfirmation,
+        [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+    ReopenProjectAround('enable');
+  end;
+end;
+
+procedure TMainForm.Dest2SwitchClick(Sender: TObject);
+begin
+  if (CurrentProject = nil) or not CurrentProject.Destination2Enabled then
+    Exit;
+  ReopenProjectAround('switch');
+end;
+
+{ The Destination panel always holds the destination being worked on. While
+  Destination 2 is active it changes places with the Reference 1 panel, so
+  Destination 1 stays second and Destination 2 stays third on screen. }
+procedure TMainForm.ApplyDestinationPanelOrder;
+var
+  Swapped: Boolean;
+  Upper, Lower: TScrollBox;
+begin
+  Swapped := Assigned(CurrentProject) and CurrentProject.Destination2Enabled and
+    (CurrentProject.ActiveDestination = 2);
+  if Swapped then
+  begin
+    Upper := ScrollBoxRef1Verse;
+    Lower := ScrollBoxDstVerse;
+  end
+  else
+  begin
+    Upper := ScrollBoxDstVerse;
+    Lower := ScrollBoxRef1Verse;
+  end;
+  if (Upper.AnchorSideTop.Control = Splitter2) and
+     (Lower.AnchorSideTop.Control = Splitter3) then
+  begin
+    LayoutVersePanelLabels;
+    Exit;
+  end;
+
+  CenterPanel.DisableAutoSizing;
+  try
+    Splitter2.AnchorSideBottom.Control := Upper;
+    Upper.AnchorSideTop.Control := Splitter2;
+    Upper.AnchorSideTop.Side := asrBottom;
+    Upper.AnchorSideBottom.Control := Splitter3;
+    Lower.AnchorSideTop.Control := Splitter3;
+    Lower.AnchorSideTop.Side := asrBottom;
+    Lower.AnchorSideBottom.Control := Splitter4;
+  finally
+    CenterPanel.EnableAutoSizing;
+  end;
+  LayoutVersePanelLabels;
 end;
 
 procedure TMainForm.ActionGuideModeExecute(Sender: TObject);
@@ -2058,6 +2249,7 @@ begin
     AddActionShortcut(ActionCloseProject, SShortcutCloseProject);
     AddActionShortcut(ActionProjectProperties, SShortcutProjectSettings);
     AddActionShortcut(ActionExportProject, SShortcutExportProject);
+    AddShortcut('F6', SShortcutSwitchDestination);
 
     AddSection(SShortcutNavigationSection);
     AddActionShortcut(ActionHistoryBack, SShortcutHistoryBack);
@@ -3292,6 +3484,23 @@ begin
   else
     Result := '';
   end;
+  if Assigned(CurrentProject) and CurrentProject.Destination2Enabled then
+  begin
+    if CurrentProject.ActiveDestination = 2 then
+    begin
+      if TextType = tbDestino then
+        Result := SPanelLabelDestination2
+      else if TextType = tbConsulta1 then
+        Result := SPanelLabelDestination1Idle;
+    end
+    else
+    begin
+      if TextType = tbDestino then
+        Result := SPanelLabelDestination1
+      else if TextType = tbConsulta1 then
+        Result := SPanelLabelDestination2Idle;
+    end;
+  end;
 end;
 
 procedure TMainForm.GuideHideButtonClick(Sender: TObject);
@@ -4257,6 +4466,7 @@ var
     MinCommentsHeight, MinVerseHeight: Integer;
   TextTop, TextBottom, AvailableHeight, BaseHeight, ExtraHeight: Integer;
   TextWidth: Integer;
+  SecondBox, ThirdBox: TScrollBox;
 begin
   DefaultTreeWidth := UIScale(Self, 145);
   DefaultContextWidth := UIScale(Self, 321);
@@ -4278,13 +4488,25 @@ begin
   ScrollBoxSrcVerse.SetBounds(1, TextTop, TextWidth, BaseHeight + ExtraHeight);
   Splitter2.SetBounds(1, ScrollBoxSrcVerse.Top + ScrollBoxSrcVerse.Height,
     TextWidth, Splitter2.Height);
-  ScrollBoxDstVerse.SetBounds(1, Splitter2.Top + Splitter2.Height,
+  { while Destination 2 is worked on, the Destination panel is third }
+  if Assigned(CurrentProject) and CurrentProject.Destination2Enabled and
+     (CurrentProject.ActiveDestination = 2) then
+  begin
+    SecondBox := ScrollBoxRef1Verse;
+    ThirdBox := ScrollBoxDstVerse;
+  end
+  else
+  begin
+    SecondBox := ScrollBoxDstVerse;
+    ThirdBox := ScrollBoxRef1Verse;
+  end;
+  SecondBox.SetBounds(1, Splitter2.Top + Splitter2.Height,
     TextWidth, BaseHeight);
-  Splitter3.SetBounds(1, ScrollBoxDstVerse.Top + ScrollBoxDstVerse.Height,
+  Splitter3.SetBounds(1, SecondBox.Top + SecondBox.Height,
     TextWidth, Splitter3.Height);
-  ScrollBoxRef1Verse.SetBounds(1, Splitter3.Top + Splitter3.Height,
+  ThirdBox.SetBounds(1, Splitter3.Top + Splitter3.Height,
     TextWidth, BaseHeight);
-  Splitter4.SetBounds(1, ScrollBoxRef1Verse.Top + ScrollBoxRef1Verse.Height,
+  Splitter4.SetBounds(1, ThirdBox.Top + ThirdBox.Height,
     TextWidth, Splitter4.Height);
   ScrollBoxRef2Verse.SetBounds(1, Splitter4.Top + Splitter4.Height,
     TextWidth, Max(MinVerseHeight, TextBottom - Splitter4.Top - Splitter4.Height));
@@ -4678,7 +4900,7 @@ begin
   SetStatusMessage('');
   UpdateStateHeader;
   UpdateStatusReviewPanel;
-  LayoutVersePanelLabels;
+  ApplyDestinationPanelOrder;
   ReapplySkinAfterProjectChange;
 end;
 
@@ -7797,7 +8019,7 @@ begin
   UpdateCommandUI;
   UpdateStateHeader;
   UpdateStatusReviewPanel;
-  LayoutVersePanelLabels;
+  ApplyDestinationPanelOrder;
 
   {ScrollBoxRef1Verse.Visible := false;
   Splitter3.Visible := false;

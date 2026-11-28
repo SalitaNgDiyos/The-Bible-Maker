@@ -3,6 +3,10 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.006 (64-bit Edition) - 2026-11-29
+- New: Reference 1 can become a second Destination (Project > Use Reference 1 as Destination 2). Destination 2 has every Destination feature: word links to the source, editing, verse status in the tree, word memory and the popup. Its current text is kept as the starting text. Press F6 (Project > Work on Destination 2 / 1) to switch which one you work on; the project is saved and reopened at the same verse, Destination 1 stays in the second panel and Destination 2 in the third. Each keeps its own links, status, fonts, dictionaries and export settings. Turning the option off keeps everything, so turning it on again brings Destination 2 back.
+- New: Export project > Tagged destination text can export Destination 1, Destination 2 or both with one click of Export. Each destination has its own tab with the same options and its own module properties, and its own remembered save location.
+
 Version 2.0.0.005 (64-bit Edition) - 2026-11-28
 - Fixed: after a long session without saving (roughly 800 or more associations), the project file could stay locked, and moving to a new chapter then failed with "database is locked". The word-pair memory connection now keeps its unsaved changes in memory until you save, instead of writing them into the file early and locking it.
 

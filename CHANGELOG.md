@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.005 (2026-11-28) — No More "Database Is Locked" in Long Sessions
+### 0. Version 2.0.0.006 (2026-11-29) — Reference 1 as a Second Destination
+
+* **Destination 2 (`destination_slots.pas`, `formprincipal.pas`, `Project.pas`):** New: Reference 1 can become a second Destination (Project > Use Reference 1 as Destination 2). Destination 2 has every Destination feature: word links to the source, editing, verse status in the tree, word memory and the popup. Its current text is kept as the starting text. Press F6 (Project > Work on Destination 2 / 1) to switch which one you work on; the project is saved and reopened at the same verse, Destination 1 stays in the second panel and Destination 2 in the third. Each keeps its own links, status, fonts, dictionaries and export settings. Turning the option off keeps everything, so turning it on again brings Destination 2 back.
+* **Export both destinations (`FormProjectExport.pas`, `project_verse_repository.pas`, `export_destination_history.pas`):** New: Export project > Tagged destination text can export Destination 1, Destination 2 or both with one click of Export. Each destination has its own tab with the same options and its own module properties, and its own remembered save location.
+
+### 0a. Version 2.0.0.005 (2026-11-28) — No More "Database Is Locked" in Long Sessions
 
 * **Word-pair memory connection (`SuggestionManager.pas`):** Fixed: after a long session without saving (roughly 800 or more associations), the project file could stay locked, and moving to a new chapter then failed with "database is locked". The word-pair memory connection now keeps its unsaved changes in memory until you save, instead of writing them into the file early and locking it. (SQLite `cache_spill` is now turned off on that connection before its transaction starts, plus a 2-second busy wait.)
 

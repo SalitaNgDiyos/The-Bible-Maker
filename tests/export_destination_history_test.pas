@@ -202,7 +202,8 @@ const
   Keys: array[TExportDestinationKind] of string = (
     'last.tagged.destination.file', 'last.interlinear.source.file',
     'last.strongs.analytical.concordance.file',
-    'last.strongs.synthetic.concordance.file');
+    'last.strongs.synthetic.concordance.file',
+    'last.tagged.destination2.file');
 var
   Kind: TExportDestinationKind;
   Section, Expected: string;
