@@ -30,6 +30,7 @@ uses
   export_in_use_test,
   export_sqlite_publisher_test,
   export_destination_history_test,
+  destination_slots_test,
   project_export_form_test,
   suggestionmanagertest,
   associationmemoryservicetest,

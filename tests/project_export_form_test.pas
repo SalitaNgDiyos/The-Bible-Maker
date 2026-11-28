@@ -449,14 +449,14 @@ begin
   for ProjectIndex := 0 to 1 do
   begin
     OpenTemporaryProject(Format('history-project-%d.bib', [ProjectIndex]));
-    for Kind := Low(TExportDestinationKind) to High(TExportDestinationKind) do
+    for Kind := Low(TExportDestinationKind) to edSyntheticConcordance do { Destination 2 only with Reference 1 as a destination }
       Remember(Kind, TempPath(Format('project-%d-kind-%d.nt',
         [ProjectIndex, Ord(Kind)])));
   end;
   for ProjectIndex := 0 to 1 do
   begin
     OpenTemporaryProject(Format('history-project-%d.bib', [ProjectIndex]));
-    for Kind := Low(TExportDestinationKind) to High(TExportDestinationKind) do
+    for Kind := Low(TExportDestinationKind) to edSyntheticConcordance do { Destination 2 only with Reference 1 as a destination }
     begin
       ResetProbe;
       SelectExportKind(Kind);
@@ -487,7 +487,7 @@ begin
   FForm.MemoSourceFooter.Text := 'changed source footer';
   FForm.MemoDestinationFooter.Text := 'changed destination footer';
   FForm.CbExportComments.Checked := True;
-  for Kind := Low(TExportDestinationKind) to High(TExportDestinationKind) do
+  for Kind := Low(TExportDestinationKind) to edSyntheticConcordance do { Destination 2 only with Reference 1 as a destination }
   begin
     Remember(Kind, TempPath(Format('old-%d.nt', [Ord(Kind)])));
     BeforeSettings := ReadSettingsBytes;
@@ -518,7 +518,7 @@ var
   Kind: TExportDestinationKind;
   Destination: string;
 begin
-  for Kind := Low(TExportDestinationKind) to High(TExportDestinationKind) do
+  for Kind := Low(TExportDestinationKind) to edSyntheticConcordance do { Destination 2 only with Reference 1 as a destination }
   begin
     ResetProbe;
     SelectExportKind(Kind);

@@ -54,6 +54,8 @@ type
     FPersistence: TProjectPersistence;
     FOriginalTextIndex: Integer;
     FTranslatedTextIndex: Integer;
+    FInactiveTextIndex: Integer;
+    FUseInactiveDestination: Boolean;
     procedure RequirePersistence;
     procedure RequireTextIndexes;
   public
@@ -61,6 +63,12 @@ type
       ATranslatedTextIndex: Integer = -1);
     procedure Attach(APersistence: TProjectPersistence; AOriginalTextIndex: Integer = -1;
       ATranslatedTextIndex: Integer = -1);
+    { Destination 2: where the destination that is not active keeps its text.
+      While UseInactiveDestination is set, verse data is read from that slot
+      (its text, pare_pares2 and pare_situacao2), for exporting it. }
+    procedure AttachInactiveTextIndex(AInactiveTextIndex: Integer);
+    property UseInactiveDestination: Boolean read FUseInactiveDestination
+      write FUseInactiveDestination;
     procedure First;
     procedure Next;
     function EOF: Boolean;
@@ -86,7 +94,7 @@ type
 implementation
 
 uses
-  performance_debug;
+  performance_debug, destination_slots;
 
 function ReferenceVerseNumber(const ReferenceID: string; out BookID,
   Chapter, VerseNumber: Integer): Boolean;
@@ -283,6 +291,8 @@ constructor TProjectVerseRepository.Create(APersistence: TProjectPersistence;
   AOriginalTextIndex: Integer; ATranslatedTextIndex: Integer);
 begin
   inherited Create;
+  FInactiveTextIndex := -1;
+  FUseInactiveDestination := False;
   Attach(APersistence, AOriginalTextIndex, ATranslatedTextIndex);
 end;
 
@@ -292,6 +302,12 @@ begin
   FPersistence := APersistence;
   FOriginalTextIndex := AOriginalTextIndex;
   FTranslatedTextIndex := ATranslatedTextIndex;
+end;
+
+procedure TProjectVerseRepository.AttachInactiveTextIndex(
+  AInactiveTextIndex: Integer);
+begin
+  FInactiveTextIndex := AInactiveTextIndex;
 end;
 
 procedure TProjectVerseRepository.First;
@@ -355,10 +371,23 @@ begin
   Result.ReferenceID := ReferenceID;
   Result.ReferenceName := ReferenceName;
   Result.OriginalText := FPersistence.CurrentText(FOriginalTextIndex);
-  Result.TranslatedText := FPersistence.CurrentText(FTranslatedTextIndex);
-  Result.Associations := FPersistence.CurrentPairs;
+  if FUseInactiveDestination then
+  begin
+    if FInactiveTextIndex < 0 then
+      raise Exception.Create('Project verse repository inactive destination is not attached');
+    Result.TranslatedText := FPersistence.CurrentText(FInactiveTextIndex);
+    Result.Associations :=
+      FPersistence.CurrentFieldAsString(DEST_INACTIVE_PAIRS_FIELD);
+    Result.Status :=
+      FPersistence.CurrentFieldAsInteger(DEST_INACTIVE_STATUS_FIELD);
+  end
+  else
+  begin
+    Result.TranslatedText := FPersistence.CurrentText(FTranslatedTextIndex);
+    Result.Associations := FPersistence.CurrentPairs;
+    Result.Status := FPersistence.CurrentStatus;
+  end;
   Result.Comments := FPersistence.CurrentComments;
-  Result.Status := FPersistence.CurrentStatus;
 end;
 
 function TProjectVerseRepository.ReadVerseData(const ReferenceID,

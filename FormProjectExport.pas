@@ -51,10 +51,28 @@ type
     FLastConcordanceType: Integer;
     FSelected: TStringList;     // verses chosen for the Bible module exports; empty = all
     FSelectedTotal: Integer;
-    FPropsPageControls: array[0..1] of TPageControl;
-    FPropsPreviewTabs: array[0..1] of TTabSheet;
-    FPropsRawTabs: array[0..1] of TTabSheet;
-    FPropsPreviews: array[0..1] of TModulePropertiesPreview;
+    { index 0 = tagged destination (Destination 1), 1 = interlinear source,
+      2 = Destination 2 }
+    FPropsPageControls: array[0..2] of TPageControl;
+    FPropsPreviewTabs: array[0..2] of TTabSheet;
+    FPropsRawTabs: array[0..2] of TTabSheet;
+    FPropsPreviews: array[0..2] of TModulePropertiesPreview;
+    { Destination 2: which destinations one Export click writes, and a tab
+      with the same options and module properties for each destination }
+    FDestChoice: TRadioGroup;
+    FDestPages: TPageControl;
+    FDestTabs: array[0..1] of TTabSheet;
+    FDestChecks: array[0..1, 0..4] of TCheckBox;
+    FLblDest2: TLabel;
+    FMemoDest2: TMemo;
+    FExportingDestination: Integer;
+    procedure EnsureDestinationTabs;
+    procedure LayoutDestinationTab(Sender: TObject);
+    function Destination2Available: Boolean;
+    function DestinationMemo(Destination: Integer): TMemo;
+    function PropsMemo(Index: Integer): TMemo;
+    procedure LoadDestinationSettings(Destination: Integer);
+  private
     FLastAppliedSkinId: Integer;
     procedure EnsurePropertiesViewers;
     procedure ApplyPropertiesViewerTheme;
@@ -65,7 +83,7 @@ type
       WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
     procedure FormShow(Sender: TObject);
     procedure UpdateBooksSummary;
-    function BuildTaggedDestinationOptions: TOpcoesExportacao;
+    function BuildTaggedDestinationOptions(Destination: Integer = 1): TOpcoesExportacao;
     function BuildConcordanceOptions: TOpcoesExportacao;
     function DefaultConcordanceAbbreviation: string;
     function ConcordanceFileSuffix: string;
@@ -75,7 +93,7 @@ type
     procedure ExportTaggedDestinationText;
     procedure ExportInterlinearSourceText;
     procedure ExportConcordance;
-    procedure PersistTaggedDestinationOptions;
+    procedure PersistTaggedDestinationOptions(Destination: Integer = 1);
     procedure PersistInterlinearOptions;
     procedure PersistConcordanceOptions(const Abbreviation: string);
     procedure SetSelectedConcordanceContextMode(
@@ -177,10 +195,18 @@ resourcestring
   SExportPropsPreviewTab = 'Preview';
   SExportPropsRawTab = 'Raw (Edit)';
   SExportPropsPreviewHint = 'Actual preview of module properties (double-click to edit raw HTML tags)';
+  SExportDestinationChoice = 'Export';
+  SExportDestination1 = 'Destination 1';
+  SExportDestination2 = 'Destination 2';
+  SExportBothDestinations = 'Both';
+  SSaveDestinationModuleAs = 'Save Destination %d module as...';
 
 implementation
 
-uses formPrincipal, unitskins;
+uses formPrincipal, unitskins, destination_slots;
+
+const
+  SDestinationChoiceKey = 'opcoes.exportar.destinos';
 
 const
   SConcordanceContextModeKey =
@@ -321,9 +347,27 @@ begin
   Application.ProcessMessages;
 end;
 
-function TProjectExportForm.BuildTaggedDestinationOptions: TOpcoesExportacao;
+function TProjectExportForm.BuildTaggedDestinationOptions(
+  Destination: Integer): TOpcoesExportacao;
+var
+  D: Integer;
 begin
   Result := [];
+  D := Destination - 1;
+  if (D = 1) and Assigned(FDestChecks[1, 0]) then
+  begin
+    if FDestChecks[1, 0].Checked then
+      Include(Result, oeExportarNAComoItalicos);
+    if FDestChecks[1, 2].Checked then
+      Include(Result, oeExportarComentarios);
+    if FDestChecks[1, 1].Checked then
+      Include(Result, oeExportarMorfologia);
+    if FDestChecks[1, 3].Checked then
+      Include(Result, oeStrongsReutilizados);
+    if FDestChecks[1, 4].Checked then
+      Include(Result, oeStrongsNaoTraduzidos);
+    Exit;
+  end;
   if CbExportUnassociatedAsItalics.Checked then
     Include(Result, oeExportarNAComoItalicos);
   if CbExportComments.Checked then
@@ -543,14 +587,42 @@ begin
   SaveConcordanceDialog.Options := SaveConcordanceDialog.Options + [ofOverwritePrompt, ofPathMustExist];
 end;
 
-procedure TProjectExportForm.PersistTaggedDestinationOptions;
+procedure TProjectExportForm.PersistTaggedDestinationOptions(Destination: Integer);
+var
+  Memo: TMemo;
+  Opts: TOpcoesExportacao;
 begin
-  FProject.SetInfo('propriedades.destino', MemoDestinationFooter.Text);
-  FProject.SetInfo('opcoes.exportar.comentarios', BoolToConfigValue(CbExportComments.Checked));
-  FProject.SetInfo('opcoes.exportar.morfologia', BoolToConfigValue(CbExportMorphology.Checked));
-  FProject.SetInfo('opcoes.exportar.na.como.italicos', BoolToConfigValue(CbExportUnassociatedAsItalics.Checked));
-  FProject.SetInfo('opcoes.exportar.strongs.reutilizados', BoolToConfigValue(CbMarkReusedStrongs.Checked));
-  FProject.SetInfo('opcoes.exportar.strongs.nao.traduzidos', BoolToConfigValue(CbMarkUntranslatedStrongs.Checked));
+  if not Destination2Available then
+  begin
+    FProject.SetInfo('propriedades.destino', MemoDestinationFooter.Text);
+    FProject.SetInfo('opcoes.exportar.comentarios', BoolToConfigValue(CbExportComments.Checked));
+    FProject.SetInfo('opcoes.exportar.morfologia', BoolToConfigValue(CbExportMorphology.Checked));
+    FProject.SetInfo('opcoes.exportar.na.como.italicos', BoolToConfigValue(CbExportUnassociatedAsItalics.Checked));
+    FProject.SetInfo('opcoes.exportar.strongs.reutilizados', BoolToConfigValue(CbMarkReusedStrongs.Checked));
+    FProject.SetInfo('opcoes.exportar.strongs.nao.traduzidos', BoolToConfigValue(CbMarkUntranslatedStrongs.Checked));
+    Exit;
+  end;
+
+  Memo := DestinationMemo(Destination);
+  { the destination being worked on keeps its settings in the Destination
+    places; the other one in the Reference 1 places }
+  if FProject.TextTypeForDestination(Destination) = tbDestino then
+    FProject.SetInfo('propriedades.destino', Memo.Text)
+  else
+    FProject.SetInfo('propriedades.referencia1', Memo.Text);
+  Opts := BuildTaggedDestinationOptions(Destination);
+  FProject.SetInfo(FProject.DestinationInfoKey(Destination, 'opcoes.exportar.comentarios'),
+    BoolToConfigValue(oeExportarComentarios in Opts));
+  FProject.SetInfo(FProject.DestinationInfoKey(Destination, 'opcoes.exportar.morfologia'),
+    BoolToConfigValue(oeExportarMorfologia in Opts));
+  FProject.SetInfo(FProject.DestinationInfoKey(Destination, 'opcoes.exportar.na.como.italicos'),
+    BoolToConfigValue(oeExportarNAComoItalicos in Opts));
+  FProject.SetInfo(FProject.DestinationInfoKey(Destination, 'opcoes.exportar.strongs.reutilizados'),
+    BoolToConfigValue(oeStrongsReutilizados in Opts));
+  FProject.SetInfo(FProject.DestinationInfoKey(Destination, 'opcoes.exportar.strongs.nao.traduzidos'),
+    BoolToConfigValue(oeStrongsNaoTraduzidos in Opts));
+  if Assigned(FDestChoice) then
+    FProject.SetInfo(SDestinationChoiceKey, IntToStr(FDestChoice.ItemIndex + 1));
 end;
 
 procedure TProjectExportForm.PersistInterlinearOptions;
@@ -622,17 +694,65 @@ var
   Options: TOpcoesExportacao;
   ExportResult: TExportResult;
   PreferenceWarning: string;
+  Destinations: array of Integer;
+  FileNames, Warnings: array of string;
+  Index, Destination: Integer;
+  Kind: TExportDestinationKind;
 begin
-  Options := BuildTaggedDestinationOptions;
-  ConfigureBibleSaveDialog('tagged-destination', edTaggedTheWord);
-
-  if ConfirmExportDestination(SaveBibleModuleDialog, edTaggedTheWord,
-    PreferenceWarning) then
+  if not Destination2Available then
   begin
-    PersistTaggedDestinationOptions;
-    ExportResult := PerformTaggedDestinationExport(
-      SaveBibleModuleDialog.FileName, Options);
-    ShowExportResult(ExportResult, PreferenceWarning);
+    Options := BuildTaggedDestinationOptions;
+    ConfigureBibleSaveDialog('tagged-destination', edTaggedTheWord);
+
+    if ConfirmExportDestination(SaveBibleModuleDialog, edTaggedTheWord,
+      PreferenceWarning) then
+    begin
+      PersistTaggedDestinationOptions;
+      FExportingDestination := 1;
+      ExportResult := PerformTaggedDestinationExport(
+        SaveBibleModuleDialog.FileName, Options);
+      ShowExportResult(ExportResult, PreferenceWarning);
+    end;
+    Exit;
+  end;
+
+  case FDestChoice.ItemIndex of
+    0: Destinations := [1];
+    1: Destinations := [2];
+  else
+    Destinations := [1, 2];
+  end;
+
+  { ask for every file name first, so the exports then run without stopping }
+  SetLength(FileNames, Length(Destinations));
+  SetLength(Warnings, Length(Destinations));
+  for Index := 0 to High(Destinations) do
+  begin
+    Destination := Destinations[Index];
+    if Destination = 2 then
+    begin
+      Kind := edTaggedTheWord2;
+      ConfigureBibleSaveDialog('tagged-destination-2', Kind);
+    end
+    else
+    begin
+      Kind := edTaggedTheWord;
+      ConfigureBibleSaveDialog('tagged-destination', Kind);
+    end;
+    SaveBibleModuleDialog.Title := Format(SSaveDestinationModuleAs, [Destination]);
+    if not ConfirmExportDestination(SaveBibleModuleDialog, Kind, Warnings[Index]) then
+      Exit;
+    FileNames[Index] := SaveBibleModuleDialog.FileName;
+  end;
+
+  for Index := 0 to High(Destinations) do
+  begin
+    Destination := Destinations[Index];
+    PersistTaggedDestinationOptions(Destination);
+    Options := BuildTaggedDestinationOptions(Destination);
+    FExportingDestination := Destination;
+    ExportResult := PerformTaggedDestinationExport(FileNames[Index], Options);
+    ShowExportResult(ExportResult, Warnings[Index]);
   end;
 end;
 
@@ -692,7 +812,9 @@ begin
       FProject.ExportSelection := FSelected;
     try
       Result := FProject.ExportDestinationTextWithStrongs(FileName,
-        FormPleaseWait.ProgressBar1, Options);
+        FormPleaseWait.ProgressBar1, Options,
+        FProject.Destination2Enabled and (FExportingDestination in [1, 2]) and
+        (FExportingDestination <> FProject.ActiveDestination));
     finally
       FProject.ExportSelection := nil;
     end;
@@ -833,25 +955,34 @@ end;
 procedure TProjectExportForm.EnsurePropertiesViewers;
 var
   Index, BoxTop, BoxHeight, OldBottom: Integer;
-  Tab: TTabSheet;
+  Tab: TWinControl;
   Lbl: TLabel;
   Memo: TMemo;
 begin
-  for Index := 0 to 1 do
+  for Index := 0 to 2 do
   begin
     if Assigned(FPropsPageControls[Index]) then
       Continue;
     if Index = 0 then
     begin
-      Tab := TaggedDestinationTab;
+      if Assigned(FDestTabs[0]) then
+        Tab := FDestTabs[0]
+      else
+        Tab := TaggedDestinationTab;
       Lbl := LblTaggedDestinationProperties;
       Memo := MemoDestinationFooter;
     end
-    else
+    else if Index = 1 then
     begin
       Tab := InterlinearSourceTab;
       Lbl := LblInterlinearSourceProperties;
       Memo := MemoSourceFooter;
+    end
+    else
+    begin
+      Tab := FDestTabs[1];
+      Lbl := FLblDest2;
+      Memo := FMemoDest2;
     end;
     if not Assigned(Tab) or not Assigned(Memo) or (Memo.Parent <> Tab) then
       Continue;
@@ -859,7 +990,7 @@ begin
     OldBottom := Memo.Top + Memo.Height;
     if Assigned(Lbl) then
     begin
-      if (Index = 0) and Assigned(CbExportMorphology) and
+      if (Index in [0, 2]) and Assigned(CbExportMorphology) and
          ((not Assigned(CbExportComments)) or (not CbExportComments.Visible)) then
         Lbl.Top := CbExportMorphology.Top + CbExportMorphology.Height +
           UIScale(Self, 14)
@@ -911,9 +1042,14 @@ procedure TProjectExportForm.ApplyPropertiesViewerTheme;
 var
   Index: Integer;
 begin
-  for Index := 0 to 1 do
+  for Index := 0 to 2 do
     if Assigned(FPropsPreviews[Index]) then
       FPropsPreviews[Index].ApplySkinColors;
+  if Assigned(FMemoDest2) then
+  begin
+    FMemoDest2.Color := UIContentColor;
+    FMemoDest2.Font.Color := UITextColor;
+  end;
   if Assigned(MemoDestinationFooter) then
   begin
     MemoDestinationFooter.Color := UIContentColor;
@@ -931,12 +1067,10 @@ procedure TProjectExportForm.RefreshPropertiesPreview(Index: Integer;
 var
   RawProps: string;
 begin
-  if (Index < 0) or (Index > 1) or not Assigned(FPropsPreviews[Index]) then
+  if (Index < 0) or (Index > 2) or not Assigned(FPropsPreviews[Index]) or
+     not Assigned(PropsMemo(Index)) then
     Exit;
-  if Index = 0 then
-    RawProps := MemoDestinationFooter.Text
-  else
-    RawProps := MemoSourceFooter.Text;
+  RawProps := PropsMemo(Index).Text;
   FPropsPreviews[Index].SetPropertiesText(RawProps, ForceRender);
 end;
 
@@ -948,7 +1082,7 @@ begin
   if not (Sender is TPageControl) then
     Exit;
   Index := Integer(TPageControl(Sender).Tag);
-  if (Index < 0) or (Index > 1) then
+  if (Index < 0) or (Index > 2) then
     Exit;
   if TPageControl(Sender).ActivePageIndex = 0 then
   begin
@@ -959,10 +1093,7 @@ begin
   end
   else
   begin
-    if Index = 0 then
-      Memo := MemoDestinationFooter
-    else
-      Memo := MemoSourceFooter;
+    Memo := PropsMemo(Index);
     if Assigned(Memo) then
     begin
       {$IFNDEF WINDOWS}
@@ -984,7 +1115,7 @@ begin
   if not (Sender is TComponent) then
     Exit;
   Index := Integer(TComponent(Sender).Tag);
-  if (Index < 0) or (Index > 1) or not Assigned(FPropsPageControls[Index]) then
+  if (Index < 0) or (Index > 2) or not Assigned(FPropsPageControls[Index]) then
     Exit;
   FPropsPageControls[Index].ActivePageIndex := 1;
   PropertiesModeTabChange(FPropsPageControls[Index]);
@@ -1004,6 +1135,8 @@ begin
   Index := ExportPageControl.ActivePageIndex;
   if (Index < 0) or (Index > 1) then
     Exit;
+  if (Index = 0) and Assigned(FDestPages) and (FDestPages.ActivePageIndex = 1) then
+    Index := 2;
   if not Assigned(FPropsPageControls[Index]) then
     Exit;
 
@@ -1026,10 +1159,7 @@ begin
   end
   else if ssCtrl in Shift then
   begin
-    if Index = 0 then
-      Memo := MemoDestinationFooter
-    else
-      Memo := MemoSourceFooter;
+    Memo := PropsMemo(Index);
     if not Assigned(Memo) or not Memo.Visible then
       Exit;
     LocalPos := Memo.ScreenToClient(CurPos);
@@ -1064,10 +1194,13 @@ begin
   ApplyPropertiesViewerTheme;
   RefreshPropertiesPreview(0, True);
   RefreshPropertiesPreview(1, True);
+  RefreshPropertiesPreview(2, True);
   if Assigned(ExportPageControl) then
   begin
     ActiveIdx := ExportPageControl.ActivePageIndex;
-    if (ActiveIdx >= 0) and (ActiveIdx <= 1) and
+    if (ActiveIdx = 0) and Assigned(FDestPages) and (FDestPages.ActivePageIndex = 1) then
+      ActiveIdx := 2;
+    if (ActiveIdx >= 0) and (ActiveIdx <= 2) and
        Assigned(FPropsPageControls[ActiveIdx]) and
        (FPropsPageControls[ActiveIdx].ActivePageIndex = 0) and
        Assigned(FPropsPreviews[ActiveIdx]) and
@@ -1138,10 +1271,11 @@ begin
   lblConcordanceMaxCharacters.Caption :=
     SConcordanceMaxExcerptCharacters;
   lblConcordanceOutput.Caption := SConcordanceOutputDescription;
+  EnsureDestinationTabs;
   EnsurePropertiesViewers;
   MemoSourceFooter.Text := FProject.GetInfo('propriedades.origem');
   MemoDestinationFooter.Text := FProject.GetInfo('propriedades.destino');
-  for Index := 0 to 1 do
+  for Index := 0 to 2 do
   begin
     if Assigned(FPropsPreviewTabs[Index]) then
       FPropsPreviewTabs[Index].Caption := SExportPropsPreviewTab;
@@ -1204,8 +1338,236 @@ begin
   CbExportUnassociatedAsItalics.Checked := FProject.GetInfo('opcoes.exportar.na.como.italicos') = '1';
   CbMarkReusedStrongs.Checked := FProject.GetInfo('opcoes.exportar.strongs.reutilizados') = '1';
   CbMarkUntranslatedStrongs.Checked := FProject.GetInfo('opcoes.exportar.strongs.nao.traduzidos') = '1';
+  if Destination2Available then
+  begin
+    LoadDestinationSettings(1);
+    LoadDestinationSettings(2);
+  end;
+  if Assigned(FDestPages) then
+  begin
+    FDestChoice.Visible := Destination2Available;
+    FDestTabs[1].TabVisible := Destination2Available;
+    FDestPages.ShowTabs := Destination2Available;
+    FDestPages.ActivePageIndex := 0;
+    FDestChoice.Caption := SExportDestinationChoice;
+    FDestChoice.Items[0] := SExportDestination1;
+    FDestChoice.Items[1] := SExportDestination2;
+    FDestChoice.Items[2] := SExportBothDestinations;
+    FDestTabs[0].Caption := SExportDestination1;
+    FDestTabs[1].Caption := SExportDestination2;
+    FDestChoice.ItemIndex := StrToIntDef(FProject.GetInfo(SDestinationChoiceKey), 3) - 1;
+    if (FDestChoice.ItemIndex < 0) or (FDestChoice.ItemIndex > 2) then
+      FDestChoice.ItemIndex := 2;
+    RefreshPropertiesPreview(0, True);
+    RefreshPropertiesPreview(2, True);
+  end;
   FSelected.Clear;
   UpdateBooksSummary;
+end;
+
+function TProjectExportForm.Destination2Available: Boolean;
+begin
+  Result := Assigned(FProject) and FProject.Destination2Enabled and
+    Assigned(FDestPages) and Assigned(FMemoDest2);
+end;
+
+function TProjectExportForm.DestinationMemo(Destination: Integer): TMemo;
+begin
+  if Destination = 2 then
+    Result := FMemoDest2
+  else
+    Result := MemoDestinationFooter;
+end;
+
+function TProjectExportForm.PropsMemo(Index: Integer): TMemo;
+begin
+  case Index of
+    0: Result := MemoDestinationFooter;
+    1: Result := MemoSourceFooter;
+    2: Result := FMemoDest2;
+  else
+    Result := nil;
+  end;
+end;
+
+{ Fills the tab of destination N with its saved options and module
+  properties. The destination being worked on keeps them in the Destination
+  places; the other one in the Reference 1 places. }
+procedure TProjectExportForm.LoadDestinationSettings(Destination: Integer);
+var
+  D: Integer;
+  Memo: TMemo;
+begin
+  D := Destination - 1;
+  if not Assigned(FDestChecks[D, 0]) then
+    Exit;
+  Memo := DestinationMemo(Destination);
+  if FProject.TextTypeForDestination(Destination) = tbDestino then
+    Memo.Text := FProject.GetInfo('propriedades.destino')
+  else
+    Memo.Text := FProject.GetInfo('propriedades.referencia1');
+  FDestChecks[D, 0].Checked := FProject.GetInfo(
+    FProject.DestinationInfoKey(Destination, 'opcoes.exportar.na.como.italicos')) = '1';
+  FDestChecks[D, 1].Checked := FProject.GetInfo(
+    FProject.DestinationInfoKey(Destination, 'opcoes.exportar.morfologia')) = '1';
+  FDestChecks[D, 2].Checked := False;
+  FDestChecks[D, 2].Visible := False;
+  FDestChecks[D, 3].Checked := FProject.GetInfo(
+    FProject.DestinationInfoKey(Destination, 'opcoes.exportar.strongs.reutilizados')) = '1';
+  FDestChecks[D, 4].Checked := FProject.GetInfo(
+    FProject.DestinationInfoKey(Destination, 'opcoes.exportar.strongs.nao.traduzidos')) = '1';
+end;
+
+{ Builds the Destination 1 / Destination 2 tabs inside the tagged
+  destination page: the existing options move to the first tab and the
+  second tab gets the same set. Only done on the real dialog, where the
+  options sit on the tagged destination page. }
+procedure TProjectExportForm.EnsureDestinationTabs;
+var
+  D, Index: Integer;
+  Source, Copy: TCheckBox;
+begin
+  if Assigned(FDestPages) then
+    Exit;
+  if not Assigned(TaggedDestinationTab) or not Assigned(MemoDestinationFooter) or
+     not Assigned(CbExportMorphology) or
+     (CbExportMorphology.Parent <> TaggedDestinationTab) or
+     (MemoDestinationFooter.Parent <> TaggedDestinationTab) then
+    Exit;
+
+  FDestChoice := TRadioGroup.Create(Self);
+  FDestChoice.Parent := TaggedDestinationTab;
+  FDestChoice.Align := alTop;
+  FDestChoice.BorderSpacing.Around := UIScale(Self, 8);
+  FDestChoice.Height := UIScale(Self, 52);
+  FDestChoice.Columns := 3;
+  FDestChoice.Caption := SExportDestinationChoice;
+  FDestChoice.Items.Add(SExportDestination1);
+  FDestChoice.Items.Add(SExportDestination2);
+  FDestChoice.Items.Add(SExportBothDestinations);
+  FDestChoice.ItemIndex := 2;
+  FDestChoice.Visible := False;
+
+  FDestPages := TPageControl.Create(Self);
+  FDestPages.Parent := TaggedDestinationTab;
+  FDestPages.Align := alClient;
+  FDestPages.BorderSpacing.Around := UIScale(Self, 4);
+  FDestPages.ShowTabs := False;
+
+  for D := 0 to 1 do
+  begin
+    FDestTabs[D] := TTabSheet.Create(FDestPages);
+    FDestTabs[D].PageControl := FDestPages;
+    FDestTabs[D].Tag := D;
+    FDestTabs[D].OnResize := @LayoutDestinationTab;
+  end;
+  FDestTabs[0].Caption := SExportDestination1;
+  FDestTabs[1].Caption := SExportDestination2;
+  FDestTabs[1].TabVisible := False;
+
+  FDestChecks[0, 0] := CbExportUnassociatedAsItalics;
+  FDestChecks[0, 1] := CbExportMorphology;
+  FDestChecks[0, 2] := CbExportComments;
+  FDestChecks[0, 3] := CbMarkReusedStrongs;
+  FDestChecks[0, 4] := CbMarkUntranslatedStrongs;
+  for Index := 0 to 4 do
+    if Assigned(FDestChecks[0, Index]) then
+    begin
+      FDestChecks[0, Index].Parent := FDestTabs[0];
+      FDestChecks[0, Index].Anchors := [akLeft, akTop];
+    end;
+  LblTaggedDestinationProperties.Parent := FDestTabs[0];
+  LblTaggedDestinationProperties.Anchors := [akLeft, akTop];
+  MemoDestinationFooter.Parent := FDestTabs[0];
+
+  for Index := 0 to 4 do
+  begin
+    Source := FDestChecks[0, Index];
+    Copy := TCheckBox.Create(Self);
+    Copy.Parent := FDestTabs[1];
+    Copy.Anchors := [akLeft, akTop];
+    if Assigned(Source) then
+    begin
+      Copy.Caption := Source.Caption;
+      Copy.Visible := Source.Visible;
+      Copy.SetBounds(Source.Left, Source.Top, Source.Width, Source.Height);
+    end;
+    FDestChecks[1, Index] := Copy;
+  end;
+  FDestChecks[1, 2].Visible := False;
+  FLblDest2 := TLabel.Create(Self);
+  FLblDest2.Parent := FDestTabs[1];
+  FLblDest2.Caption := LblTaggedDestinationProperties.Caption;
+  FLblDest2.SetBounds(LblTaggedDestinationProperties.Left,
+    LblTaggedDestinationProperties.Top, LblTaggedDestinationProperties.Width,
+    LblTaggedDestinationProperties.Height);
+  FMemoDest2 := TMemo.Create(Self);
+  FMemoDest2.Parent := FDestTabs[1];
+  FMemoDest2.SetBounds(MemoDestinationFooter.Left, MemoDestinationFooter.Top,
+    MemoDestinationFooter.Width, MemoDestinationFooter.Height);
+  FMemoDest2.ScrollBars := ssAutoBoth;
+  FMemoDest2.OnChange := MemoDestinationFooter.OnChange;
+end;
+
+{ Places one destination tab's controls: the two columns of options, then the
+  module properties filling the rest. }
+procedure TProjectExportForm.LayoutDestinationTab(Sender: TObject);
+var
+  Tab: TTabSheet;
+  D, Margin, Gap, RowHeight, HalfX, Y, Index: Integer;
+  Lbl: TLabel;
+  Props: TPageControl;
+begin
+  if not (Sender is TTabSheet) then
+    Exit;
+  Tab := TTabSheet(Sender);
+  D := Tab.Tag;
+  if (D < 0) or (D > 1) or not Assigned(FDestChecks[D, 0]) then
+    Exit;
+  { nothing to place before the tab has a real size; children larger than
+    the tab would make GTK grow the window, and the window would keep
+    resizing }
+  if (Tab.ClientWidth < UIScale(Self, 300)) or
+     (Tab.ClientHeight < UIScale(Self, 200)) then
+    Exit;
+  Margin := UIScale(Self, 12);
+  Gap := UIScale(Self, 6);
+  RowHeight := UIScale(Self, 24);
+  HalfX := Tab.ClientWidth div 2;
+  Y := Margin;
+  FDestChecks[D, 0].SetBounds(Margin, Y, HalfX - Margin - Gap, RowHeight);
+  FDestChecks[D, 3].SetBounds(HalfX, Y, Tab.ClientWidth - HalfX - Margin, RowHeight);
+  Inc(Y, RowHeight + Gap);
+  FDestChecks[D, 1].SetBounds(Margin, Y, HalfX - Margin - Gap, RowHeight);
+  FDestChecks[D, 4].SetBounds(HalfX, Y, Tab.ClientWidth - HalfX - Margin, RowHeight);
+  Inc(Y, RowHeight + Gap);
+  if FDestChecks[D, 2].Visible then
+  begin
+    FDestChecks[D, 2].SetBounds(Margin, Y, Tab.ClientWidth - 2 * Margin, RowHeight);
+    Inc(Y, RowHeight + Gap);
+  end;
+  Inc(Y, Gap);
+  if D = 0 then
+    Lbl := LblTaggedDestinationProperties
+  else
+    Lbl := FLblDest2;
+  if Assigned(Lbl) then
+  begin
+    Lbl.AutoSize := False;
+    Lbl.SetBounds(Margin, Y, Tab.ClientWidth - 2 * Margin, UIScale(Self, 20));
+    Inc(Y, UIScale(Self, 20) + Gap);
+  end;
+  if D = 0 then
+    Index := 0
+  else
+    Index := 2;
+  Props := FPropsPageControls[Index];
+  if Assigned(Props) then
+  begin
+    Props.Anchors := [akLeft, akTop];
+    Props.SetBounds(Margin, Y, Tab.ClientWidth - 2 * Margin,
+      Max(UIScale(Self, 40), Tab.ClientHeight - Y - Margin));
+  end;
 end;
 
 procedure TProjectExportForm.AfterConstruction;
@@ -1217,6 +1579,8 @@ begin
   FSelected.Duplicates := dupIgnore;
   OnShow := @FormShow;
   OnMouseWheel := @FormMouseWheel;
+  FExportingDestination := 1;
+  EnsureDestinationTabs;
   EnsurePropertiesViewers;
   ApplyDialogStyle(Self);
   ApplyPropertiesViewerTheme;

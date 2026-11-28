@@ -8,7 +8,7 @@ uses IniFiles;
 
 type
   TExportDestinationKind = (edTaggedTheWord, edInterlinearTheWord,
-    edAnalyticalConcordance, edSyntheticConcordance);
+    edAnalyticalConcordance, edSyntheticConcordance, edTaggedTheWord2);
 
 function ReadExportDestination(Settings: TCustomIniFile;
   const ProjectFileName: string; Kind: TExportDestinationKind;
@@ -27,7 +27,8 @@ const
     'last.tagged.destination.file',
     'last.interlinear.source.file',
     'last.strongs.analytical.concordance.file',
-    'last.strongs.synthetic.concordance.file');
+    'last.strongs.synthetic.concordance.file',
+    'last.tagged.destination2.file');
 
 resourcestring
   SExportHistorySettingsUnavailable = 'Local export history settings are unavailable.';
@@ -45,7 +46,7 @@ end;
 function IsExcludedDestination(Kind: TExportDestinationKind;
   const FileName: string): Boolean;
 begin
-  Result := (Kind in [edTaggedTheWord, edInterlinearTheWord]) and
+  Result := (Kind in [edTaggedTheWord, edInterlinearTheWord, edTaggedTheWord2]) and
     SameText(ExtractFileExt(Trim(FileName)), '.mybible');
 end;
 
