@@ -23,11 +23,23 @@ type
   end;
 
   TCurrentVerseWorkspace = class
+  public
+    { Destination 2: when set (index >= 0), saving edited verse texts also
+      moves the saved links of the destination not being worked on
+      (pare_pares2) along with edits to the source or to that destination. }
+    procedure SetInactiveDestination(AInactiveIndex, ASourceIndex: Integer;
+      ARenderBuffer: TVerseRenderBuffer);
   private
     FOldPairs: TStringList;
     FOldAssociations: string;
     FAssociationComparer: TVerseRenderBuffer;
     FLoadedAssociationsInvalid: Boolean;
+    FInactiveDestinationIndex: Integer;
+    FLinkSourceIndex: Integer;
+    FLinkRenderBuffer: TVerseRenderBuffer;
+    procedure RemapInactiveDestinationLinks(Persistence: TProjectPersistence;
+      const VerseViews: array of TVerse;
+      const TextFieldIndexes: array of Integer);
     function GetVerseView(const VerseViews: array of TVerse; Index: Integer): TVerse;
     function GetTextFieldIndex(const TextFieldIndexes: array of Integer; Index: Integer): Integer;
     function ReadCommentsText(CommentsControl: TControl): string;
@@ -110,7 +122,8 @@ type
       RenderBuffer: TVerseRenderBuffer; const TextFieldIndexes: array of Integer;
       const VerseText: string; TextIndex, SourceVerseIndex,
       DestinationVerseIndex: Integer; Replace, ResetStatus: Boolean;
-      out CorruptionDetails: string): Boolean;
+      out CorruptionDetails: string;
+      InactiveDestinationIndex: Integer = -1): Boolean;
     procedure ApplyLoadedAssociations(SourceVerse: TVerse;
       const Associations: string; RenderBuffer: TVerseRenderBuffer = nil);
     procedure FinalizeLoadedVerse(const VerseViews: array of TVerse;
@@ -428,6 +441,66 @@ begin
     Persistence.WriteCurrentPairs(CurrentAssociations);
 end;
 
+procedure TCurrentVerseWorkspace.SetInactiveDestination(AInactiveIndex,
+  ASourceIndex: Integer; ARenderBuffer: TVerseRenderBuffer);
+begin
+  FInactiveDestinationIndex := AInactiveIndex;
+  FLinkSourceIndex := ASourceIndex;
+  FLinkRenderBuffer := ARenderBuffer;
+end;
+
+procedure TCurrentVerseWorkspace.RemapInactiveDestinationLinks(
+  Persistence: TProjectPersistence; const VerseViews: array of TVerse;
+  const TextFieldIndexes: array of Integer);
+var
+  Links, Updated, Step, Details: string;
+  SourceField, OtherField: Integer;
+  OldSource, OldOther, NewSource, NewOther: string;
+  View: TVerse;
+begin
+  if (FInactiveDestinationIndex < 0) or (FLinkSourceIndex < 0) or
+     not Assigned(FLinkRenderBuffer) then
+    Exit;
+  try
+    Links := Persistence.CurrentFieldAsString('pare_pares2');
+  except
+    Exit;
+  end;
+  if Links = '' then
+    Exit;
+  SourceField := GetTextFieldIndex(TextFieldIndexes, FLinkSourceIndex);
+  OtherField := GetTextFieldIndex(TextFieldIndexes, FInactiveDestinationIndex);
+  OldSource := Persistence.CurrentText(SourceField);
+  OldOther := Persistence.CurrentText(OtherField);
+  NewSource := OldSource;
+  NewOther := OldOther;
+  View := GetVerseView(VerseViews, FLinkSourceIndex);
+  if Assigned(View) and not ViewWouldBlankStoredText(Persistence, View, SourceField) then
+    NewSource := View.XML;
+  View := GetVerseView(VerseViews, FInactiveDestinationIndex);
+  if Assigned(View) and not ViewWouldBlankStoredText(Persistence, View, OtherField) then
+    NewOther := View.XML;
+  if (NewSource = OldSource) and (NewOther = OldOther) then
+    Exit;
+  Updated := Links;
+  if NewSource <> OldSource then
+  begin
+    Step := Updated;
+    if not FLinkRenderBuffer.TryReplaceTextKeepingAssociations(OldSource,
+      OldOther, Step, True, NewSource, Updated, Details) then
+      Exit;
+  end;
+  if NewOther <> OldOther then
+  begin
+    Step := Updated;
+    if not FLinkRenderBuffer.TryReplaceTextKeepingAssociations(NewSource,
+      OldOther, Step, False, NewOther, Updated, Details) then
+      Exit;
+  end;
+  if Updated <> Links then
+    Persistence.SetCurrentFieldAsString('pare_pares2', Updated);
+end;
+
 function TCurrentVerseWorkspace.SaveTexts(Persistence: TProjectPersistence;
   const VerseViews: array of TVerse;
   const TextFieldIndexes: array of Integer): Boolean;
@@ -439,6 +512,8 @@ begin
   Result := False;
   if not Assigned(Persistence) then
     Exit;
+
+  RemapInactiveDestinationLinks(Persistence, VerseViews, TextFieldIndexes);
 
   for Index := Low(VerseViews) to High(VerseViews) do
   begin
@@ -806,7 +881,11 @@ function TCurrentVerseWorkspace.SetCurrentVerseText(
   Persistence: TProjectPersistence; RenderBuffer: TVerseRenderBuffer;
   const TextFieldIndexes: array of Integer; const VerseText: string; TextIndex,
   SourceVerseIndex, DestinationVerseIndex: Integer; Replace,
-  ResetStatus: Boolean; out CorruptionDetails: string): Boolean;
+  ResetStatus: Boolean; out CorruptionDetails: string;
+  InactiveDestinationIndex: Integer): Boolean;
+const
+  InactivePairsField = 'pare_pares2';
+  InactiveStatusField = 'pare_situacao2';
 var
   CurrentPairs: string;
   UpdatedPairs: string;
@@ -824,6 +903,40 @@ begin
   DestinationTextFieldIndex := GetTextFieldIndex(TextFieldIndexes, DestinationVerseIndex);
   ParticipatesInPairs := (TextIndex = SourceVerseIndex) or (TextIndex = DestinationVerseIndex);
   CurrentPairs := Persistence.CurrentPairs;
+
+  { Destination 2: the destination not being worked on keeps its own links
+    (pare_pares2) and status (pare_situacao2). Replacing its text always
+    keeps the links of the words that remain, as the Destination does with
+    "keep associations". Replacing the source text keeps them too. }
+  if (InactiveDestinationIndex >= 0) and
+     ((TextIndex = InactiveDestinationIndex) or (TextIndex = SourceVerseIndex)) then
+  begin
+    CurrentPairs := Persistence.CurrentFieldAsString(InactivePairsField);
+    if not CurrentPairs.IsEmpty and
+       (Persistence.CurrentText(GetTextFieldIndex(TextFieldIndexes, TextIndex)) <> VerseText) then
+    begin
+      if not Assigned(RenderBuffer) then
+        raise Exception.Create(SVerseRenderBufferUnavailable);
+      if not RenderBuffer.TryReplaceTextKeepingAssociations(
+        Persistence.CurrentText(SourceTextFieldIndex),
+        Persistence.CurrentText(GetTextFieldIndex(TextFieldIndexes,
+          InactiveDestinationIndex)), CurrentPairs,
+        TextIndex = SourceVerseIndex, VerseText, UpdatedPairs,
+        CorruptionDetails) then
+        Exit;
+      Persistence.SetCurrentFieldAsString(InactivePairsField, UpdatedPairs);
+      if ResetStatus and
+         (Persistence.CurrentFieldAsInteger(InactiveStatusField) = DEFAULT_STATUS_ASSOCIATED) then
+      begin
+        OldWords := RenderBuffer.VerseWords(
+          Persistence.CurrentText(GetTextFieldIndex(TextFieldIndexes, TextIndex)));
+        if OldWords <> RenderBuffer.VerseWords(VerseText) then
+          Persistence.SetCurrentFieldAsInteger(InactiveStatusField,
+            DEFAULT_STATUS_NEEDS_REVIEW);
+      end;
+    end;
+    CurrentPairs := Persistence.CurrentPairs;
+  end;
 
   if Replace and ParticipatesInPairs and not CurrentPairs.IsEmpty then
   begin

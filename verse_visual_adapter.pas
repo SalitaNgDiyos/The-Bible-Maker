@@ -207,6 +207,10 @@ begin
     Include(Result.Flags, vtsfStrongHighlight);
     Include(Result.Flags, vtsfUnderline);
   end;
+  { Destination 2: a word of the idle destination linked to the selected
+    source word is underlined, not highlighted }
+  if Syntagm.IsLinkUnderlined then
+    Include(Result.Flags, vtsfUnderline);
 
   if Syntagm.IsSelected then
     Foreground := CurrentSkin.SelectedText
