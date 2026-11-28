@@ -73,6 +73,13 @@ type
     FSelected: boolean;
     FPointed: boolean;
     FStrongHighlighted: boolean;
+    { Destination 2: read-only links of the destination not being worked on.
+      On its words, FLinkedSources holds the source words it is linked to; on
+      a source word, FLinkedTargets holds those words. They are kept apart
+      from FPairs so that the working destination's links are never touched. }
+    FLinkedSources: TSyntagmList;
+    FLinkedTargets: TSyntagmList;
+    FLinkUnderlined: boolean;
     FVerse: TObject; // TVerse; avoiding circular reference
     FStrong: TStringList;
     FMorph: TStringList;
@@ -112,6 +119,15 @@ type
     procedure DisassociatePairs;
     procedure HighlightStrong(strong: string);
     procedure ToggleStrongHighlight(enable: boolean);
+    { Destination 2: links this word (of the destination not being worked
+      on) to a source word, read-only; and drops all such links. }
+    procedure AddLinkedSource(ASource: TSyntagm);
+    procedure ClearLinkedSources;
+    { underlines this word while a source word it is linked to is selected }
+    procedure UpdateLinkUnderline;
+    { the source words whose tags this word shows: its own links, or else
+      the read-only links of the destination not being worked on }
+    function TagPairs: TSyntagmList;
     procedure HandleMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     procedure HandleMouseEnter(Sender: TObject);
@@ -136,6 +152,7 @@ type
     property IsAssociated: boolean read GetIsAssociated write SetAssociated;
     property IsPointed: boolean read FPointed write SetPointed;
     property IsStrongHighlighted: boolean read FStrongHighlighted;
+    property IsLinkUnderlined: boolean read FLinkUnderlined;
     property Text: string read FText write FText;
     property RawText: string read FRawText write FRawText;
     property Kind: TSyntagmKind read FKind write FKind;
@@ -542,10 +559,10 @@ var
   p: TSyntagm;
 begin
   result := false;
-  if not assigned(Pairs) then
+  if not assigned(TagPairs) then
     exit;
 
-  for p in Pairs do
+  for p in TagPairs do
     if p.HasStrongs then
     begin
       result := true;
@@ -561,7 +578,7 @@ begin
   if HasStrongs then
     result := FStrong.Count
   else if PairsHaveStrongs then
-    for s in Pairs do
+    for s in TagPairs do
       inc(result, s.StrongsCount);
 end;
 
@@ -573,7 +590,7 @@ begin
   if HasStrongs then
     result := 1
   else if PairsHaveStrongs then
-    for s in Pairs do
+    for s in TagPairs do
       if s.HasStrongs then
         inc(result);
 end;
@@ -627,7 +644,7 @@ begin
   end
   else if assigned(FLabel) then
   begin // não IsPointed
-    FLabel.Font.Underline := FStrongHighlighted;
+    FLabel.Font.Underline := FStrongHighlighted or FLinkUnderlined;
     if IsSelected then
     begin
       FLabel.Color := CurrentSkin.SelectedBg;
@@ -706,7 +723,7 @@ begin
   FStrongHighlighted := enable;
   if assigned(FLabel) then
   begin
-    FLabel.Font.Underline := FStrongHighlighted or FPointed;
+    FLabel.Font.Underline := FStrongHighlighted or FPointed or FLinkUnderlined;
     FLabel.Repaint;
   end;
   NotifyVisualChange;
@@ -903,8 +920,26 @@ end;
 destructor TSyntagm.Destroy;
 var
   verse: TVerse;
+  s: TSyntagm;
 begin
   FreeAndNil(Hint);
+
+  { Destination 2 read-only links: unhook both directions }
+  ClearLinkedSources;
+  if Assigned(FLinkedTargets) then
+  begin
+    while not FLinkedTargets.Empty do
+    begin
+      s := TSyntagm(FLinkedTargets.First);
+      FLinkedTargets.Remove(s);
+      if Assigned(s) and Assigned(s.FLinkedSources) then
+      begin
+        s.FLinkedSources.Remove(Self);
+        s.UpdateLinkUnderline;
+      end;
+    end;
+    FreeAndNil(FLinkedTargets);
+  end;
 
   verse := nil;
   if Assigned(FVerse) then
@@ -943,6 +978,8 @@ begin
 end;
 
 procedure TSyntagm.AddToSelection;
+var
+  s: TSyntagm;
 begin
   if FSelected or (TVerse(FVerse).Selection.IndexOf(Self) >= 0) then
     exit;
@@ -954,9 +991,14 @@ begin
   end;
   TVerse(FVerse).Selection.Add(Self);
   NotifyVisualChange;
+  if Assigned(FLinkedTargets) then
+    for s in FLinkedTargets do
+      s.UpdateLinkUnderline;
 end;
 
 procedure TSyntagm.RemoveFromSelection;
+var
+  s: TSyntagm;
 begin
   FSelected := false;
   if TVerse(FVerse).Active and assigned(FLabel) then
@@ -974,6 +1016,70 @@ begin
   end;
   TVerse(FVerse).Selection.Remove(Self);
   NotifyVisualChange;
+  if Assigned(FLinkedTargets) then
+    for s in FLinkedTargets do
+      s.UpdateLinkUnderline;
+end;
+
+procedure TSyntagm.AddLinkedSource(ASource: TSyntagm);
+begin
+  if not Assigned(ASource) or (ASource = Self) then
+    Exit;
+  if not Assigned(FLinkedSources) then
+    FLinkedSources := TSyntagmList.Create;
+  if FLinkedSources.IndexOf(ASource) < 0 then
+    FLinkedSources.Add(ASource);
+  if not Assigned(ASource.FLinkedTargets) then
+    ASource.FLinkedTargets := TSyntagmList.Create;
+  if ASource.FLinkedTargets.IndexOf(Self) < 0 then
+    ASource.FLinkedTargets.Add(Self);
+  UpdateLinkUnderline;
+end;
+
+procedure TSyntagm.ClearLinkedSources;
+var
+  s: TSyntagm;
+begin
+  if Assigned(FLinkedSources) then
+  begin
+    for s in FLinkedSources do
+      if Assigned(s) and Assigned(s.FLinkedTargets) then
+        s.FLinkedTargets.Remove(Self);
+    FreeAndNil(FLinkedSources);
+  end;
+  UpdateLinkUnderline;
+end;
+
+procedure TSyntagm.UpdateLinkUnderline;
+var
+  s: TSyntagm;
+  Value: Boolean;
+begin
+  Value := False;
+  if Assigned(FLinkedSources) then
+    for s in FLinkedSources do
+      if Assigned(s) and s.FSelected then
+      begin
+        Value := True;
+        Break;
+      end;
+  if FLinkUnderlined = Value then
+    Exit;
+  FLinkUnderlined := Value;
+  if Assigned(FLabel) then
+  begin
+    FLabel.Font.Underline := FStrongHighlighted or FPointed or FLinkUnderlined;
+    FLabel.Repaint;
+  end;
+  NotifyVisualChange;
+end;
+
+function TSyntagm.TagPairs: TSyntagmList;
+begin
+  Result := FPairs;
+  if ((not Assigned(FPairs)) or FPairs.Empty) and Assigned(FLinkedSources) and
+     not FLinkedSources.Empty then
+    Result := FLinkedSources;
 end;
 
 procedure TSyntagm.InvertSelection;
@@ -1047,9 +1153,9 @@ begin
         exit;
       end;
   end
-  else if Assigned(FPairs) then
+  else if Assigned(TagPairs) then
   begin
-    for p in FPairs do
+    for p in TagPairs do
     begin
       if Assigned(p) and p.HasStrongs then
       begin

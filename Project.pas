@@ -520,6 +520,10 @@ type
     function ActiveDestination: Integer;
     function TextTypeForDestination(Destination: Integer): TTipoTextoBiblico;
     function DestinationInfoKey(Destination: Integer; const ActiveKey: string): string;
+    { Destination 2: links the words of the destination not being worked on
+      to the source words, read-only, from its saved links (pare_pares2), so
+      its popup and underlines keep working. }
+    procedure RefreshInactiveDestinationLinks;
     function ExportInterlinearText(arquivo: string; opcoes: TOpcoesExportacao): TExportResult;
     function ExportInterlinearText(arquivo: string; pb: TProgressBar; opcoes: TOpcoesExportacao): TExportResult;
     function ExportPlainSourceText(arquivo: string; pb: TProgressBar): TExportResult;
@@ -2230,9 +2234,9 @@ begin
         if Trim(tag) <> '' then
           strongs.Add(Trim(tag));
     end
-    else if syntagm.PairsHaveStrongs and assigned(syntagm.Pairs) then
+    else if syntagm.PairsHaveStrongs and assigned(syntagm.TagPairs) then
     begin
-      for p in syntagm.Pairs do
+      for p in syntagm.TagPairs do
       begin
         if assigned(p) and p.HasStrongs then
           for tag in p.Strong do
@@ -3631,14 +3635,23 @@ var
   PreviousText: string;
   PreviousPairs: string;
   MemoryInputChanged: Boolean;
+  InactiveIndex: Integer;
 begin
   ErrorDetails := '';
   PreviousText := FPersistence.CurrentText(FACamposTexto[texto]);
   PreviousPairs := FPersistence.CurrentPairs;
+  InactiveIndex := -1;
+  if Destination2Enabled then
+  begin
+    InactiveIndex := Ord(tbConsulta1);
+    { Destination 2's text is always replaced keeping its word links }
+    if (texto = tbDestino) and (ActiveDestination = 2) then
+      replace := True;
+  end;
   Result := FCurrentVerseWorkspace.SetCurrentVerseText(FPersistence,
     FVerseRenderBuffer,
     FACamposTexto, versiculo, Ord(texto), Ord(tbOrigem), Ord(tbDestino),
-    replace, StatusAutomationEnabled, ErrorDetails);
+    replace, StatusAutomationEnabled, ErrorDetails, InactiveIndex);
 
   if Result then
     SyncChapterSnapshotCurrentVerse;
@@ -4048,6 +4061,7 @@ begin
   FCurrentVerseWorkspace.FinalizeLoadedVerse(FAVersiculo, True);
   RetargetDefaultVerseModeTransition(LoadedReferenceID);
   FLastLoadedReferenceID := LoadedReferenceID;
+  RefreshInactiveDestinationLinks;
   FCurrentDestinationTextEmpty := loadResult.DestinationTextEmpty;
 
   FNavigationHistory.Visit(ID);
@@ -4285,7 +4299,13 @@ begin
       CandSrc := FAVersiculo[tbOrigem].Selection[FAVersiculo[tbOrigem].Selection.Count - 1];
     if CandSrc = nil then
       CandSrc := Sender;
-  end;
+  end
+  else if Assigned(Sender) and Assigned(FAVersiculo[tbConsulta1]) and
+     (Sender.VerseRef = FAVersiculo[tbConsulta1]) and
+     Assigned(Sender.TagPairs) and (Sender.TagPairs.Count > 0) then
+    { Destination 2: a word of the destination not being worked on shows the
+      tags of the source word it is linked to, as the Destination does }
+    CandSrc := TSyntagm(Sender.TagPairs[0]);
   case FPopupTrigger of
     ptMouseHover:     show := (GetKeyState(VK_CONTROL) and $8000 = 0) and
                               (GetKeyState(VK_SHIFT  ) and $8000 = 0);
@@ -4491,6 +4511,9 @@ begin
 
   if Assigned(FCopyAssociationExampleMenuItems[VerseType]) then
     FCopyAssociationExampleMenuItems[VerseType].Visible := ClickedVerse.HasAssociations;
+  { swapping the two texts of one verse would break Destination 2's links }
+  if Assigned(FSwitchDestinationTextMenuItems[VerseType]) then
+    FSwitchDestinationTextMenuItems[VerseType].Visible := not Destination2Enabled;
 end;
 
 procedure TProject.OnUseAssociationAsExample(Sender: TObject);
@@ -7175,6 +7198,10 @@ type
     TextValue: string;
     PairsValue: string;
     StatusValue: Integer;
+    { Destination 2: the links and status of the destination not being
+      worked on, which a text import can update too }
+    Pairs2Value: string;
+    Status2Value: Integer;
   end;
   TImportVerseSnapshots = array of TImportVerseSnapshot;
 var
@@ -7336,6 +7363,13 @@ var
           Snapshots[Index].PairsValue);
         FPersistence.SetCurrentFieldAsInteger('pare_situacao',
           Snapshots[Index].StatusValue);
+        if Destination2Enabled then
+        begin
+          FPersistence.SetCurrentFieldAsString(DEST_INACTIVE_PAIRS_FIELD,
+            Snapshots[Index].Pairs2Value);
+          FPersistence.SetCurrentFieldAsInteger(DEST_INACTIVE_STATUS_FIELD,
+            Snapshots[Index].Status2Value);
+        end;
         FPersistence.PostCurrentEdit;
         if StagedBatchingEnabled and RowsMayBeCommitted and
           (((Index + 1) mod THEWORD_STAGED_IMPORT_BATCH_SIZE) = 0) then
@@ -7563,6 +7597,13 @@ begin
           FPersistence.CurrentPairs;
         Snapshots[SnapshotCount].StatusValue :=
           FPersistence.CurrentStatus;
+        if Destination2Enabled then
+        begin
+          Snapshots[SnapshotCount].Pairs2Value :=
+            FPersistence.CurrentFieldAsString(DEST_INACTIVE_PAIRS_FIELD);
+          Snapshots[SnapshotCount].Status2Value :=
+            FPersistence.CurrentFieldAsInteger(DEST_INACTIVE_STATUS_FIELD);
+        end;
         Inc(SnapshotCount);
 
         if not TrySetVerseText(Modulo[I], texto, replace,
@@ -7814,6 +7855,89 @@ begin
     Result := ActiveKey
   else
     Result := ActiveKey + DEST_INACTIVE_SUFFIX;
+end;
+
+procedure TProject.RefreshInactiveDestinationLinks;
+var
+  SourceVerse, OtherVerse: TVerse;
+  Links, Attr: string;
+  P, Q, E: Integer;
+  SourceIndexes, TargetIndexes: TStringList;
+  I, J, SI, TI: Integer;
+  S: TSyntagm;
+
+  function ReadAttribute(const Tag, Name: string): string;
+  var
+    K, L: Integer;
+  begin
+    Result := '';
+    K := Pos(Name + '="', Tag);
+    if K = 0 then
+      Exit;
+    Inc(K, Length(Name) + 2);
+    L := K;
+    while (L <= Length(Tag)) and (Tag[L] <> '"') do
+      Inc(L);
+    Result := Copy(Tag, K, L - K);
+  end;
+
+begin
+  SourceVerse := FAVersiculo[tbOrigem];
+  OtherVerse := FAVersiculo[tbConsulta1];
+  if not Assigned(SourceVerse) or not Assigned(OtherVerse) or
+     not Assigned(OtherVerse.Syntagms) or not Assigned(SourceVerse.Syntagms) then
+    Exit;
+  for S in OtherVerse.Syntagms do
+    S.ClearLinkedSources;
+  if Destination2Enabled then
+    FCurrentVerseWorkspace.SetInactiveDestination(Ord(tbConsulta1),
+      Ord(tbOrigem), FVerseRenderBuffer)
+  else
+    FCurrentVerseWorkspace.SetInactiveDestination(-1, -1, nil);
+  if not Destination2Enabled or not Assigned(FPersistence) then
+    Exit;
+  { only for the verse on screen }
+  if FPersistence.CurrentPairId <> FLastLoadedReferenceID then
+    Exit;
+  try
+    Links := FPersistence.CurrentFieldAsString(DEST_INACTIVE_PAIRS_FIELD);
+  except
+    Exit;
+  end;
+  SourceIndexes := TStringList.Create;
+  TargetIndexes := TStringList.Create;
+  try
+    SourceIndexes.StrictDelimiter := True;
+    TargetIndexes.StrictDelimiter := True;
+    P := Pos('<par ', Links);
+    while P > 0 do
+    begin
+      E := P;
+      while (E <= Length(Links)) and (Links[E] <> '>') do
+        Inc(E);
+      Attr := Copy(Links, P, E - P + 1);
+      SourceIndexes.CommaText := ReadAttribute(Attr, 'a');
+      TargetIndexes.CommaText := ReadAttribute(Attr, 'b');
+      for I := 0 to SourceIndexes.Count - 1 do
+      begin
+        SI := StrToIntDef(Trim(SourceIndexes[I]), -1);
+        if (SI < 0) or (SI >= SourceVerse.Syntagms.Count) then
+          Continue;
+        for J := 0 to TargetIndexes.Count - 1 do
+        begin
+          TI := StrToIntDef(Trim(TargetIndexes[J]), -1);
+          if (TI < 0) or (TI >= OtherVerse.Syntagms.Count) then
+            Continue;
+          OtherVerse.Syntagms[TI].AddLinkedSource(SourceVerse.Syntagms[SI]);
+        end;
+      end;
+      Q := PosEx('<par ', Links, E + 1);
+      P := Q;
+    end;
+  finally
+    SourceIndexes.Free;
+    TargetIndexes.Free;
+  end;
 end;
 
 function TProject.ExportDestinationTextWithStrongs(arquivo: string;

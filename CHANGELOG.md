@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.006 (2026-11-29) — Reference 1 as a Second Destination
+### 0. Version 2.0.0.007 (2026-11-29) — Destination 2: Links Stay Active Both Ways
+
+* **Idle destination links (`syntagm.pas`, `Project.pas`, `dictionary_manager.pas`, `verse_visual_adapter.pas`):** Destination 2: the destination you are not working on keeps its word links active. Hovering one of its words opens the popup with the tags of the Greek word it is linked to, and hovering a source word underlines its words that share the same tag, as before. Destination 2: when a source word is selected (by clicking or by the automatic selection of the next word), the words of the other destination linked to it are underlined, not highlighted. This works both ways: while working on Destination 2 it marks Destination 1, and while working on Destination 1 it marks Destination 2.
+* **Keep links when replacing text (`current_verse_workspace.pas`, `Project.pas`):** Destination 2: replacing its text keeps its word links on the words that remain, whether it is the destination you are working on or not: loading a new Bible into it, Find & Replace, and editing a verse. Changes to the source text also move its links. The per-verse "switch Destination and Reference 1 texts" command is hidden while Destination 2 is on, because it would break those links.
+
+### 0a. Version 2.0.0.006 (2026-11-29) — Reference 1 as a Second Destination
 
 * **Destination 2 (`destination_slots.pas`, `formprincipal.pas`, `Project.pas`):** New: Reference 1 can become a second Destination (Project > Use Reference 1 as Destination 2). Destination 2 has every Destination feature: word links to the source, editing, verse status in the tree, word memory and the popup. Its current text is kept as the starting text. Press F6 (Project > Work on Destination 2 / 1) to switch which one you work on; the project is saved and reopened at the same verse, Destination 1 stays in the second panel and Destination 2 in the third. Each keeps its own links, status, fonts, dictionaries and export settings. Turning the option off keeps everything, so turning it on again brings Destination 2 back.
 * **Export both destinations (`FormProjectExport.pas`, `project_verse_repository.pas`, `export_destination_history.pas`):** New: Export project > Tagged destination text can export Destination 1, Destination 2 or both with one click of Export. Each destination has its own tab with the same options and its own module properties, and its own remembered save location.

@@ -780,7 +780,7 @@ begin
   if not HasStrongDictionary(TextIndex) and not HasStrongDictionary(0) then
     Exit;
 
-  for PairSyntagm in Syntagm.Pairs do
+  for PairSyntagm in Syntagm.TagPairs do
     for EntryKey in PairSyntagm.Strong do
     begin
       Def := LookupStrong(EntryKey, TextIndex);
@@ -809,7 +809,7 @@ begin
   if not HasMorphologyDictionary(TextIndex) and not HasMorphologyDictionary(0) then
     Exit;
 
-  for PairSyntagm in Syntagm.Pairs do
+  for PairSyntagm in Syntagm.TagPairs do
     for EntryKey in PairSyntagm.Morph do
     begin
       Def := LookupMorphology(EntryKey, TextIndex);
@@ -1892,12 +1892,12 @@ begin
     if Definition <> '' then
       AppendEntry(StrongEntries, MatchedKey, Definition);
   end;
-  if (TextIndex = 1) and (Length(StrongEntries) = 0) and (Length(MorphologyEntries) = 0) and
-     Assigned(Syntagm) and Assigned(Syntagm.Pairs) and (Syntagm.Pairs.Count > 0) then
+  if (TextIndex in [1, 2]) and (Length(StrongEntries) = 0) and (Length(MorphologyEntries) = 0) and
+     Assigned(Syntagm) and Assigned(Syntagm.TagPairs) and (Syntagm.TagPairs.Count > 0) then
   begin
     CollectPopupEntries(Syntagm, 0, StrongEntries, MorphologyEntries);
     if (Length(StrongEntries) = 0) and (Length(MorphologyEntries) = 0) then
-      CollectPopupEntries(TSyntagm(Syntagm.Pairs[0]), 0, StrongEntries, MorphologyEntries);
+      CollectPopupEntries(TSyntagm(Syntagm.TagPairs[0]), 0, StrongEntries, MorphologyEntries);
   end;
 end;
 
