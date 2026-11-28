@@ -117,6 +117,10 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.008 (64-bit Edition) - 2026-11-29' + LineEnding +
+  '- Destination 2: replacing or clearing the text of either destination now asks the same question as the Destination always did: Yes keeps the word links by remapping them to the new text, No replaces the text and clears that destination''s links, Cancel keeps the current text. This works whether it is the destination you are working on or not. Before, the destination you were not working on was treated as Reference 1 (no question, links left as they were), and Destination 2 always kept its links.' + LineEnding +
+  '- Destination 2: Project Properties names the two texts Destination 1 and Destination 2 (tabs, Replace and Clear buttons and their messages) instead of Destination and Reference 1.' + LineEnding +
+  LineEnding +
   'Version 2.0.0.007 (64-bit Edition) - 2026-11-29' + LineEnding +
   '- Destination 2: the destination you are not working on keeps its word links active. Hovering one of its words opens the popup with the tags of the Greek word it is linked to, and hovering a source word underlines its words that share the same tag, as before.' + LineEnding +
   '- Destination 2: when a source word is selected (by clicking or by the automatic selection of the next word), the words of the other destination linked to it are underlined, not highlighted. This works both ways: while working on Destination 2 it marks Destination 1, and while working on Destination 1 it marks Destination 2.' + LineEnding +

@@ -26,8 +26,11 @@ type
     function ApplyPatch(Patch: TPatchFile; SelectionMode: TPatchSelectionMode;
       const Indexes: TPatchIndexArray;
       OnMissingReference: TOnMissingPatchReference = nil): Integer;
+    { InactiveDestinationFieldIndex (Destination 2): clearing that text or
+      the source also clears the idle destination's links and status }
     procedure ClearTextFieldForAll(TextFieldIndex, SourceTextFieldIndex,
-      DestinationTextFieldIndex: Integer; ResetStatus: Boolean);
+      DestinationTextFieldIndex: Integer; ResetStatus: Boolean;
+      InactiveDestinationFieldIndex: Integer = -1);
   end;
 
 implementation
@@ -125,14 +128,18 @@ begin
 end;
 
 procedure TProjectPatchApplier.ClearTextFieldForAll(TextFieldIndex,
-  SourceTextFieldIndex, DestinationTextFieldIndex: Integer; ResetStatus: Boolean);
+  SourceTextFieldIndex, DestinationTextFieldIndex: Integer; ResetStatus: Boolean;
+  InactiveDestinationFieldIndex: Integer);
 var
-  ClearsAssociations: Boolean;
+  ClearsAssociations, ClearsIdleLinks: Boolean;
 begin
   EnsurePersistenceAttached;
 
   ClearsAssociations := (TextFieldIndex = SourceTextFieldIndex) or
                         (TextFieldIndex = DestinationTextFieldIndex);
+  ClearsIdleLinks := (InactiveDestinationFieldIndex >= 0) and
+    ((TextFieldIndex = SourceTextFieldIndex) or
+     (TextFieldIndex = InactiveDestinationFieldIndex));
 
   FPersistence.First;
   while not FPersistence.EOF do
@@ -144,6 +151,12 @@ begin
       FPersistence.SetCurrentFieldAsString('pare_pares', '');
       if ResetStatus then
         FPersistence.SetCurrentFieldAsInteger('pare_situacao', 0);
+    end;
+    if ClearsIdleLinks then
+    begin
+      FPersistence.SetCurrentFieldAsString('pare_pares2', '');
+      if ResetStatus then
+        FPersistence.SetCurrentFieldAsInteger('pare_situacao2', 0);
     end;
     FPersistence.PostCurrentEdit;
     FPersistence.Next;

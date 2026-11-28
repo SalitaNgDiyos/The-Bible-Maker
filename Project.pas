@@ -524,6 +524,9 @@ type
       to the source words, read-only, from its saved links (pare_pares2), so
       its popup and underlines keep working. }
     procedure RefreshInactiveDestinationLinks;
+    { texts whose words are linked to the source: the source, the
+      destination, and with Destination 2 on the one not being worked on }
+    function TextHasLinks(TextType: TTipoTextoBiblico): Boolean;
     function ExportInterlinearText(arquivo: string; opcoes: TOpcoesExportacao): TExportResult;
     function ExportInterlinearText(arquivo: string; pb: TProgressBar; opcoes: TOpcoesExportacao): TExportResult;
     function ExportPlainSourceText(arquivo: string; pb: TProgressBar): TExportResult;
@@ -3642,12 +3645,7 @@ begin
   PreviousPairs := FPersistence.CurrentPairs;
   InactiveIndex := -1;
   if Destination2Enabled then
-  begin
     InactiveIndex := Ord(tbConsulta1);
-    { Destination 2's text is always replaced keeping its word links }
-    if (texto = tbDestino) and (ActiveDestination = 2) then
-      replace := True;
-  end;
   Result := FCurrentVerseWorkspace.SetCurrentVerseText(FPersistence,
     FVerseRenderBuffer,
     FACamposTexto, versiculo, Ord(texto), Ord(tbOrigem), Ord(tbDestino),
@@ -7857,6 +7855,12 @@ begin
     Result := ActiveKey + DEST_INACTIVE_SUFFIX;
 end;
 
+function TProject.TextHasLinks(TextType: TTipoTextoBiblico): Boolean;
+begin
+  Result := TextTypeParticipatesInAssociations(TextType) or
+    ((TextType = tbConsulta1) and Destination2Enabled);
+end;
+
 procedure TProject.RefreshInactiveDestinationLinks;
 var
   SourceVerse, OtherVerse: TVerse;
@@ -8256,8 +8260,12 @@ begin
     StartScrollingSession;
     try
         //UpdateTree;
-      FPatchApplier.ClearTextFieldForAll(FACamposTexto[texto], FACamposTexto[tbOrigem],
-        FACamposTexto[tbDestino], StatusAutomationEnabled);
+      if Destination2Enabled then
+        FPatchApplier.ClearTextFieldForAll(FACamposTexto[texto], FACamposTexto[tbOrigem],
+          FACamposTexto[tbDestino], StatusAutomationEnabled, FACamposTexto[tbConsulta1])
+      else
+        FPatchApplier.ClearTextFieldForAll(FACamposTexto[texto], FACamposTexto[tbOrigem],
+          FACamposTexto[tbDestino], StatusAutomationEnabled);
     finally
       FinishScrollingSession;
     end;
