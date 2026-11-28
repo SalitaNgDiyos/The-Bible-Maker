@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.007 (2026-11-29) — Destination 2: Links Stay Active Both Ways
+### 0. Version 2.0.0.008 (2026-11-29) — Destination 2: Same Replace Question for Both Destinations
+
+* **Replace / clear text (`FormProjectProperties.pas`, `Project.pas`, `current_verse_workspace.pas`, `project_patch_applier.pas`):** Destination 2: replacing or clearing the text of either destination now asks the same question as the Destination always did: Yes keeps the word links by remapping them to the new text, No replaces the text and clears that destination's links, Cancel keeps the current text. This works whether it is the destination you are working on or not. Before, the destination you were not working on was treated as Reference 1 (no question, links left as they were), and Destination 2 always kept its links.
+* **Names (`FormProjectProperties.pas`):** Destination 2: Project Properties names the two texts Destination 1 and Destination 2 (tabs, Replace and Clear buttons and their messages) instead of Destination and Reference 1.
+
+### 0a. Version 2.0.0.007 (2026-11-29) — Destination 2: Links Stay Active Both Ways
 
 * **Idle destination links (`syntagm.pas`, `Project.pas`, `dictionary_manager.pas`, `verse_visual_adapter.pas`):** Destination 2: the destination you are not working on keeps its word links active. Hovering one of its words opens the popup with the tags of the Greek word it is linked to, and hovering a source word underlines its words that share the same tag, as before. Destination 2: when a source word is selected (by clicking or by the automatic selection of the next word), the words of the other destination linked to it are underlined, not highlighted. This works both ways: while working on Destination 2 it marks Destination 1, and while working on Destination 1 it marks Destination 2.
 * **Keep links when replacing text (`current_verse_workspace.pas`, `Project.pas`):** Destination 2: replacing its text keeps its word links on the words that remain, whether it is the destination you are working on or not: loading a new Bible into it, Find & Replace, and editing a verse. Changes to the source text also move its links. The per-verse "switch Destination and Reference 1 texts" command is hidden while Destination 2 is on, because it would break those links.

@@ -905,10 +905,20 @@ begin
   CurrentPairs := Persistence.CurrentPairs;
 
   { Destination 2: the destination not being worked on keeps its own links
-    (pare_pares2) and status (pare_situacao2). Replacing its text always
-    keeps the links of the words that remain, as the Destination does with
-    "keep associations". Replacing the source text keeps them too. }
-  if (InactiveDestinationIndex >= 0) and
+    (pare_pares2) and status (pare_situacao2). Replacing its text, or the
+    source text, keeps the links of the words that remain when Replace
+    (keep associations) is set, and clears them otherwise, as the
+    Destination does. }
+  if (InactiveDestinationIndex >= 0) and not Replace and
+     ((TextIndex = InactiveDestinationIndex) or (TextIndex = SourceVerseIndex)) then
+  begin
+    { "No" in the replace dialog: its links are cleared, as the
+      Destination's are }
+    Persistence.SetCurrentFieldAsString(InactivePairsField, '');
+    if ResetStatus then
+      Persistence.SetCurrentFieldAsInteger(InactiveStatusField, 0);
+  end
+  else if (InactiveDestinationIndex >= 0) and
      ((TextIndex = InactiveDestinationIndex) or (TextIndex = SourceVerseIndex)) then
   begin
     CurrentPairs := Persistence.CurrentFieldAsString(InactivePairsField);

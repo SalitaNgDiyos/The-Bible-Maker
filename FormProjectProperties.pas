@@ -176,6 +176,7 @@ type
     function EnabledStateCaption(Value: Boolean): string;
     function ValidatePendingChanges(out MessageText: string): Boolean;
     function SelectedTextScopeName: string;
+    function TextHasLinks(TextType: TTipoTextoBiblico): Boolean;
     procedure LoadTokenizerVersions(SelectedVersion: Integer);
     function GetSelectedTokenizerVersion: Integer;
   public
@@ -197,6 +198,7 @@ type
     function TakeRestoreRequest: string;
     procedure ApplyThemeColors;
     procedure Translate;
+    procedure UpdateTextTabNames;
   public
     procedure AfterConstruction; override;
   end;
@@ -240,6 +242,10 @@ resourcestring
   SSourceTextScope = 'source';
   SDestinationTextScope = 'destination';
   SReference1TextScope = 'reference 1';
+  SDestination1TextScope = 'Destination 1';
+  SDestination2TextScope = 'Destination 2';
+  SDestination1Tab = 'Destination 1';
+  SDestination2Tab = 'Destination 2';
   SReference2TextScope = 'reference 2';
   SReplaceTextInProjectAction = 'Replace %s text in whole project';
   SClearTextInProjectAction = 'Clear %s text in whole project';
@@ -1766,6 +1772,28 @@ begin
   UpdateReview;
 end;
 
+procedure TFrmProjectProperties.UpdateTextTabNames;
+begin
+  TabControlTextType.Tabs[0] := SSourceTab;
+  TabControlTextType.Tabs[1] := SDestinationTab;
+  TabControlTextType.Tabs[2] := SReference1Tab;
+  TabControlTextType.Tabs[3] := SReference2Tab;
+  { Destination 2: the destination tab holds the one being worked on }
+  if Assigned(FProject) and FProject.Destination2Enabled then
+  begin
+    if FProject.ActiveDestination = 2 then
+    begin
+      TabControlTextType.Tabs[1] := SDestination2Tab;
+      TabControlTextType.Tabs[2] := SDestination1Tab;
+    end
+    else
+    begin
+      TabControlTextType.Tabs[1] := SDestination1Tab;
+      TabControlTextType.Tabs[2] := SDestination2Tab;
+    end;
+  end;
+end;
+
 procedure TFrmProjectProperties.Translate;
 var
   SelectedVersion: Integer;
@@ -1795,10 +1823,7 @@ begin
   EditTextDescription.EditLabel.Caption := STextDescriptionLabel;
   LabelFont.Caption := SFontLabel;
   BtnApplyTextDescription.Caption := SApply;
-  TabControlTextType.Tabs[0] := SSourceTab;
-  TabControlTextType.Tabs[1] := SDestinationTab;
-  TabControlTextType.Tabs[2] := SReference1Tab;
-  TabControlTextType.Tabs[3] := SReference2Tab;
+  UpdateTextTabNames;
   if Assigned(FDictionaryTextTabs) then
   begin
     FDictionaryTextTabs.Tabs.Clear;
@@ -1905,7 +1930,7 @@ begin
         Exit;
       end;
   end;
-  if TextTypeParticipatesInAssociations(TextType) then
+  if TextHasLinks(TextType) then
   begin
     case MessageDlg(SChooseAnotherText, Format(SChangeTextConfirmationAssociation,
         [TextScopeName]), mtConfirmation, [mbYes, mbNo, mbCancel], 0) of
@@ -1962,7 +1987,7 @@ var
 begin
   TextType := CurrentTextType;
   TextScopeName := SelectedTextScopeName;
-  Msg := IfThen(TextTypeParticipatesInAssociations(TextType),
+  Msg := IfThen(TextHasLinks(TextType),
                 Format(SClearTextConfirmationAssociation, [TextScopeName]),
                 Format(SClearTextConfirmation, [TextScopeName]));
   if (MessageDlg(SClearText, Msg, mtConfirmation, [mbYes, mbCancel], 0) = mrYes) and
@@ -2112,6 +2137,26 @@ begin
   else
     Result := SSourceTextScope;
   end;
+  { Destination 2: name the two destinations by number }
+  if Assigned(FProject) and FProject.Destination2Enabled and
+     (TTipoTextoBiblico(TabControlTextType.TabIndex) in [tbDestino, tbConsulta1]) then
+  begin
+    if (TTipoTextoBiblico(TabControlTextType.TabIndex) = tbDestino) =
+       (FProject.ActiveDestination = 1) then
+      Result := SDestination1TextScope
+    else
+      Result := SDestination2TextScope;
+  end;
+end;
+
+{ Texts whose words are linked to the source: the source, the destination,
+  and, with Destination 2 on, the destination not being worked on. }
+function TFrmProjectProperties.TextHasLinks(TextType: TTipoTextoBiblico): Boolean;
+begin
+  if Assigned(FProject) then
+    Result := FProject.TextHasLinks(TextType)
+  else
+    Result := TextTypeParticipatesInAssociations(TextType);
 end;
 
 function TFrmProjectProperties.ConfirmTokenizerVersionChange: TTokenizerVersionChangeAction;
@@ -2177,6 +2222,7 @@ var
 begin
   FProject := Project;
   FRestoreRequest := '';
+  UpdateTextTabNames; { tab names follow Destination 2 }
   RefreshBackupFolder;
   RefreshGitHubSummary;
   FStatusDefinitions := Project.GetStatusDefinitions;
@@ -2509,7 +2555,7 @@ begin
               FProject.BeginChangeLogBatch;
               try
                 ReplaceAssociations := FPendingTextReplace[TextType] and
-                  TextTypeParticipatesInAssociations(TextType);
+                  TextHasLinks(TextType);
                 ImportSucceeded := FProject.ImportTheWordModule(
                   FPendingTextFiles[TextType], TextType,
                   FormPleaseWait.ProgressBar1,
