@@ -57,10 +57,14 @@ type
     FDockLeftOffset: Integer;
     FDockLeftTopOffset: Integer;
     FLayoutLoadedFromOpts: Boolean;
+    FTargetBounds: TRect;
+    FTargetBoundsPending: Boolean;
     function IsCtrlKeyHeld: Boolean;
     procedure AutoHideTimerTick(Sender: TObject);
     procedure ScrollbarPaintTimerTick(Sender: TObject);
     procedure ClampToMonitorWorkarea(const RefPoint: TPoint);
+    procedure ApplyWindowBounds(ALeft, ATop, AWidth, AHeight: Integer);
+    procedure ReapplyShownBoundsAsync(Data: PtrInt);
     procedure SyncDockStateFromMainForm;
     function ComputeMainRightEdgeBounds(out ABoundsRect: TRect): Boolean;
     function ComputeMainLeftEdgeBounds(out ABoundsRect: TRect): Boolean;
@@ -100,6 +104,8 @@ var
   FrmDictionaryPopup: TFrmDictionaryPopup;
 
 function AdaptRtfForSkin(const ARtf: string; const ASkin: TSkinColors): string;
+function ComputeDockedPopupRect(const AWorkRect, AMainClientRect: TRect;
+  APopupWidth, APopupHeight: Integer; ADockRight: Boolean): TRect;
 
 implementation
 
@@ -1461,7 +1467,69 @@ begin
 end;
 
 
+function ComputeDockedPopupRect(const AWorkRect, AMainClientRect: TRect;
+  APopupWidth, APopupHeight: Integer; ADockRight: Boolean): TRect;
+var
+  PopupW, PopupH, TargetLeft, TargetTop: Integer;
+begin
+  PopupW := Max(120, APopupWidth);
+  if PopupW > (AWorkRect.Right - AWorkRect.Left) - 100 then
+    PopupW := Max(120, (AWorkRect.Right - AWorkRect.Left) div 2);
+
+  PopupH := Max(100, APopupHeight);
+  if PopupH > (AWorkRect.Bottom - AWorkRect.Top) then
+    PopupH := Max(100, AWorkRect.Bottom - AWorkRect.Top);
+
+  if ADockRight then
+    TargetLeft := AMainClientRect.Right
+  else
+    TargetLeft := Max(AWorkRect.Left, AMainClientRect.Left - PopupW);
+
+  TargetTop := AMainClientRect.Top;
+  TargetLeft := EnsureRange(TargetLeft, AWorkRect.Left, Max(AWorkRect.Left, AWorkRect.Right - PopupW));
+  TargetTop := EnsureRange(TargetTop, AWorkRect.Top, Max(AWorkRect.Top, AWorkRect.Bottom - PopupH));
+  Result := Rect(TargetLeft, TargetTop, TargetLeft + PopupW, TargetTop + PopupH);
+end;
+
 { TFrmDictionaryPopup }
+
+procedure TFrmDictionaryPopup.ApplyWindowBounds(ALeft, ATop, AWidth, AHeight: Integer);
+begin
+  SetBounds(ALeft, ATop, AWidth, AHeight);
+  {$IFDEF LCLGTK2}
+  if HandleAllocated and GTK_IS_WINDOW(Pointer(Handle)) then
+  begin
+    gtk_window_move(PGtkWindow(Pointer(Handle)), ALeft, ATop);
+    gtk_window_resize(PGtkWindow(Pointer(Handle)), AWidth, AHeight);
+  end;
+  {$ENDIF}
+end;
+
+procedure TFrmDictionaryPopup.ReapplyShownBoundsAsync(Data: PtrInt);
+var
+  R: TRect;
+  PrevPositioning: Boolean;
+begin
+  FTargetBoundsPending := False;
+  if (not Visible) or FInSizeMove or IsPointerInteracting then
+    Exit;
+  PrevPositioning := FPositioning;
+  FPositioning := True;
+  try
+    if FDockToMainRightEdge and ComputeMainRightEdgeBounds(R) then
+      ApplyWindowBounds(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top)
+    else if FDockToMainLeftEdge and ComputeMainLeftEdgeBounds(R) then
+      ApplyWindowBounds(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top)
+    else if (FTargetBounds.Right > FTargetBounds.Left) and
+            (FTargetBounds.Bottom > FTargetBounds.Top) then
+      ApplyWindowBounds(FTargetBounds.Left, FTargetBounds.Top,
+        FTargetBounds.Right - FTargetBounds.Left, FTargetBounds.Bottom - FTargetBounds.Top);
+    if FMorphologies.Count > 0 then
+      ApplyMorphologyPaneHeight;
+  finally
+    FPositioning := PrevPositioning;
+  end;
+end;
 
 procedure TFrmDictionaryPopup.ShowRtf(Memo: TRichMemo; const Rtf: string);
 var
@@ -1600,10 +1668,10 @@ begin
     else
       FMorphologyPaneHeight := 145;
 
-    FDockRightOffset := opts.ReadInteger('leiaute', 'popup.dock.offset.x', 0);
-    FDockTopOffset := opts.ReadInteger('leiaute', 'popup.dock.offset.y', 0);
-    FDockLeftOffset := opts.ReadInteger('leiaute', 'popup.dock.left.offset.x', 0);
-    FDockLeftTopOffset := opts.ReadInteger('leiaute', 'popup.dock.left.offset.y', 0);
+    FDockRightOffset := 0;
+    FDockTopOffset := 0;
+    FDockLeftOffset := 0;
+    FDockLeftTopOffset := 0;
     if not FDockStateExplicitlySet then
     begin
       if opts.ValueExists('opcoes', 'popup.dock.right') then
@@ -1711,6 +1779,8 @@ begin
   FDockToMainLeftEdge := False;
   FDockStateExplicitlySet := False;
   FLayoutLoadedFromOpts := False;
+  FTargetBounds := Rect(0, 0, 0, 0);
+  FTargetBoundsPending := False;
   FPositioning := True;
   try
     FHoveringSyntagm := False;
@@ -1761,6 +1831,9 @@ end;
 
 procedure TFrmDictionaryPopup.FormDestroy(Sender: TObject);
 begin
+  if Assigned(Application) then
+    Application.RemoveAsyncCalls(Self);
+  FTargetBoundsPending := False;
   {$IFDEF WINDOWS}
   if FPopupWheelHook <> 0 then
   begin
@@ -1785,6 +1858,7 @@ begin
     FScrollbarPaintTimer.Enabled := False;
   FHoveringSyntagm := False;
   FCtrlEnteredPopup := False;
+  FTargetBoundsPending := False;
   FLastAnchorPoint := Point(-1, -1);
   FShowCursorPos := Point(-1, -1);
   if Assigned(FStrongs) then
@@ -1942,9 +2016,6 @@ begin
 end;
 
 procedure TFrmDictionaryPopup.WndProc(var TheMessage: TLMessage);
-var
-  RefForm: TForm;
-  TopTL, BotBR: TPoint;
 begin
   if TheMessage.msg = MSG_ENTERSIZEMOVE then
   begin
@@ -1974,29 +2045,6 @@ begin
     if Panel1.Visible and Panel2.Visible and TabControlMorphologies.Visible and
        (TabControlMorphologies.Height >= 32) then
       FMorphologyPaneHeight := TabControlMorphologies.Height;
-    if (FDockToMainRightEdge or FDockToMainLeftEdge) and IsPointerInteracting and IsCursorInsidePopupWindow then
-    begin
-      RefForm := nil;
-      if Assigned(MainForm) then
-        RefForm := MainForm
-      else if Assigned(Application) then
-        RefForm := Application.MainForm;
-      if Assigned(RefForm) and (RefForm.ClientWidth > 100) and (RefForm.ClientHeight > 100) then
-      begin
-        TopTL := RefForm.ClientToScreen(Point(0, 0));
-        BotBR := RefForm.ClientToScreen(Point(RefForm.ClientWidth, RefForm.ClientHeight));
-        if FDockToMainRightEdge then
-        begin
-          FDockRightOffset := Left - BotBR.X;
-          FDockTopOffset := Top - TopTL.Y;
-        end
-        else if FDockToMainLeftEdge then
-        begin
-          FDockLeftOffset := Left - Max(0, TopTL.X - Width);
-          FDockLeftTopOffset := Top - TopTL.Y;
-        end;
-      end;
-    end;
     SaveLayoutToOpts;
   end;
 end;
@@ -2165,7 +2213,7 @@ var
   RefForm: TForm;
   Mon: TMonitor;
   WorkRect, MainRect: TRect;
-  PopupW, PopupH, TargetLeft, TargetTop: Integer;
+  PopupW, PopupH: Integer;
   TopTL, BotBR: TPoint;
 begin
   Result := False;
@@ -2199,25 +2247,17 @@ begin
     PopupW := FPopupWidth
   else
     PopupW := Max(120, Width);
-  if PopupW > (WorkRect.Right - WorkRect.Left) - 100 then
-    PopupW := Max(120, (WorkRect.Right - WorkRect.Left) div 2);
-
   if FPopupHeight >= 100 then
     PopupH := FPopupHeight
   else
     PopupH := Max(100, Height);
-  if PopupH > (WorkRect.Bottom - WorkRect.Top) then
-    PopupH := Max(100, WorkRect.Bottom - WorkRect.Top);
 
   if (RefForm.ClientWidth > 100) and (RefForm.ClientHeight > 100) then
   begin
     TopTL := RefForm.ClientToScreen(Point(0, 0));
     BotBR := RefForm.ClientToScreen(Point(RefForm.ClientWidth, RefForm.ClientHeight));
-    TargetLeft := BotBR.X + FDockRightOffset;
-    TargetTop := TopTL.Y + FDockTopOffset;
-    TargetLeft := EnsureRange(TargetLeft, WorkRect.Left, Max(WorkRect.Left, WorkRect.Right - PopupW));
-    TargetTop := EnsureRange(TargetTop, WorkRect.Top, Max(WorkRect.Top, WorkRect.Bottom - PopupH));
-    ABoundsRect := Rect(TargetLeft, TargetTop, TargetLeft + PopupW, TargetTop + PopupH);
+    ABoundsRect := ComputeDockedPopupRect(WorkRect,
+      Rect(TopTL.X, TopTL.Y, BotBR.X, BotBR.Y), PopupW, PopupH, True);
     Result := True;
     Exit;
   end;
@@ -2225,21 +2265,17 @@ begin
   {$IFDEF WINDOWS}
   if RefForm.HandleAllocated and Windows.GetWindowRect(RefForm.Handle, MainRect) then
   begin
-    TargetLeft := MainRect.Right + FDockRightOffset;
-    TargetTop := MainRect.Top + 48 + FDockTopOffset;
-    TargetLeft := EnsureRange(TargetLeft, WorkRect.Left, Max(WorkRect.Left, WorkRect.Right - PopupW));
-    TargetTop := EnsureRange(TargetTop, WorkRect.Top, Max(WorkRect.Top, WorkRect.Bottom - PopupH));
-    ABoundsRect := Rect(TargetLeft, TargetTop, TargetLeft + PopupW, TargetTop + PopupH);
+    ABoundsRect := ComputeDockedPopupRect(WorkRect,
+      Rect(MainRect.Left, MainRect.Top + 48, MainRect.Right, MainRect.Bottom),
+      PopupW, PopupH, True);
     Result := True;
     Exit;
   end;
   {$ENDIF}
 
-  TargetLeft := RefForm.Left + RefForm.Width + FDockRightOffset;
-  TargetTop := RefForm.Top + 48 + FDockTopOffset;
-  TargetLeft := EnsureRange(TargetLeft, WorkRect.Left, Max(WorkRect.Left, WorkRect.Right - PopupW));
-  TargetTop := EnsureRange(TargetTop, WorkRect.Top, Max(WorkRect.Top, WorkRect.Bottom - PopupH));
-  ABoundsRect := Rect(TargetLeft, TargetTop, TargetLeft + PopupW, TargetTop + PopupH);
+  ABoundsRect := ComputeDockedPopupRect(WorkRect,
+    Rect(RefForm.Left, RefForm.Top + 48, RefForm.Left + RefForm.Width, RefForm.Top + RefForm.Height),
+    PopupW, PopupH, True);
   Result := True;
 end;
 
@@ -2248,8 +2284,8 @@ var
   RefForm: TForm;
   Mon: TMonitor;
   WorkRect, MainRect: TRect;
-  PopupW, PopupH, BaseLeft, TargetLeft, TargetTop: Integer;
-  TopTL: TPoint;
+  PopupW, PopupH: Integer;
+  TopTL, BotBR: TPoint;
 begin
   Result := False;
   ABoundsRect := Rect(0, 0, 0, 0);
@@ -2282,25 +2318,17 @@ begin
     PopupW := FPopupWidth
   else
     PopupW := Max(120, Width);
-  if PopupW > (WorkRect.Right - WorkRect.Left) - 100 then
-    PopupW := Max(120, (WorkRect.Right - WorkRect.Left) div 2);
-
   if FPopupHeight >= 100 then
     PopupH := FPopupHeight
   else
     PopupH := Max(100, Height);
-  if PopupH > (WorkRect.Bottom - WorkRect.Top) then
-    PopupH := Max(100, WorkRect.Bottom - WorkRect.Top);
 
   if (RefForm.ClientWidth > 100) and (RefForm.ClientHeight > 100) then
   begin
     TopTL := RefForm.ClientToScreen(Point(0, 0));
-    BaseLeft := Max(WorkRect.Left, TopTL.X - PopupW);
-    TargetLeft := BaseLeft + FDockLeftOffset;
-    TargetTop := TopTL.Y + FDockLeftTopOffset;
-    TargetLeft := EnsureRange(TargetLeft, WorkRect.Left, Max(WorkRect.Left, WorkRect.Right - PopupW));
-    TargetTop := EnsureRange(TargetTop, WorkRect.Top, Max(WorkRect.Top, WorkRect.Bottom - PopupH));
-    ABoundsRect := Rect(TargetLeft, TargetTop, TargetLeft + PopupW, TargetTop + PopupH);
+    BotBR := RefForm.ClientToScreen(Point(RefForm.ClientWidth, RefForm.ClientHeight));
+    ABoundsRect := ComputeDockedPopupRect(WorkRect,
+      Rect(TopTL.X, TopTL.Y, BotBR.X, BotBR.Y), PopupW, PopupH, False);
     Result := True;
     Exit;
   end;
@@ -2308,23 +2336,17 @@ begin
   {$IFDEF WINDOWS}
   if RefForm.HandleAllocated and Windows.GetWindowRect(RefForm.Handle, MainRect) then
   begin
-    BaseLeft := Max(WorkRect.Left, MainRect.Left - PopupW);
-    TargetLeft := BaseLeft + FDockLeftOffset;
-    TargetTop := MainRect.Top + 48 + FDockLeftTopOffset;
-    TargetLeft := EnsureRange(TargetLeft, WorkRect.Left, Max(WorkRect.Left, WorkRect.Right - PopupW));
-    TargetTop := EnsureRange(TargetTop, WorkRect.Top, Max(WorkRect.Top, WorkRect.Bottom - PopupH));
-    ABoundsRect := Rect(TargetLeft, TargetTop, TargetLeft + PopupW, TargetTop + PopupH);
+    ABoundsRect := ComputeDockedPopupRect(WorkRect,
+      Rect(MainRect.Left, MainRect.Top + 48, MainRect.Right, MainRect.Bottom),
+      PopupW, PopupH, False);
     Result := True;
     Exit;
   end;
   {$ENDIF}
 
-  BaseLeft := Max(WorkRect.Left, RefForm.Left - PopupW);
-  TargetLeft := BaseLeft + FDockLeftOffset;
-  TargetTop := RefForm.Top + 48 + FDockLeftTopOffset;
-  TargetLeft := EnsureRange(TargetLeft, WorkRect.Left, Max(WorkRect.Left, WorkRect.Right - PopupW));
-  TargetTop := EnsureRange(TargetTop, WorkRect.Top, Max(WorkRect.Top, WorkRect.Bottom - PopupH));
-  ABoundsRect := Rect(TargetLeft, TargetTop, TargetLeft + PopupW, TargetTop + PopupH);
+  ABoundsRect := ComputeDockedPopupRect(WorkRect,
+    Rect(RefForm.Left, RefForm.Top + 48, RefForm.Left + RefForm.Width, RefForm.Top + RefForm.Height),
+    PopupW, PopupH, False);
   Result := True;
 end;
 
@@ -2356,8 +2378,7 @@ begin
   PrevPositioning := FPositioning;
   FPositioning := True;
   try
-    SetBounds(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top);
-    ClampToMonitorWorkarea(Point(R.Left, R.Top));
+    ApplyWindowBounds(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top);
     ApplyMorphologyPaneHeight;
   finally
     FPositioning := PrevPositioning;
@@ -2374,8 +2395,7 @@ begin
   PrevPositioning := FPositioning;
   FPositioning := True;
   try
-    SetBounds(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top);
-    ClampToMonitorWorkarea(Point(R.Left, R.Top));
+    ApplyWindowBounds(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top);
     ApplyMorphologyPaneHeight;
   finally
     FPositioning := PrevPositioning;
@@ -2623,22 +2643,29 @@ begin
       PopupH := DockRect.Bottom - DockRect.Top;
     end;
 
-    SetBounds(BestL, BestT, PopupW, PopupH);
+    ApplyWindowBounds(BestL, BestT, PopupW, PopupH);
     if FMorphologies.Count > 0 then
       ApplyMorphologyPaneHeight;
 
     Visible := True;
-    {$IFNDEF WINDOWS}
-    // X11 window managers may place a window that is being shown where they
-    // like; put it back where it was computed once it is mapped
-    SetBounds(BestL, BestT, PopupW, PopupH);
-    {$ENDIF}
+    // X11 window managers may place a window being shown where they like;
+    // re-apply exact bounds unconditionally after mapping and on idle
+    ApplyWindowBounds(BestL, BestT, PopupW, PopupH);
     ApplySkin;
 
     if FDockToMainRightEdge then
       UpdateRightEdgeDockPosition
     else if FDockToMainLeftEdge then
       UpdateLeftEdgeDockPosition;
+
+    FTargetBounds := Rect(BestL, BestT, BestL + PopupW, BestT + PopupH);
+    {$IFDEF LCLGTK2}
+    if (not FTargetBoundsPending) and Assigned(Application) then
+    begin
+      FTargetBoundsPending := True;
+      Application.QueueAsyncCall(@ReapplyShownBoundsAsync, 0);
+    end;
+    {$ENDIF}
   finally
     FPositioning := False;
   end;

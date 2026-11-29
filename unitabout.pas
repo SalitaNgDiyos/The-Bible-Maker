@@ -117,6 +117,10 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.019 (64-bit Edition) - 2026-11-29' + LineEnding +
+  '- Improved: Clicking the Edit check box on any of the 4 Bible panels now opens the verse editor directly in Raw editing mode (double-clicking continues to open Visual mode).' + LineEnding +
+  '- Fixed: Right-edge and left-edge docked word definition popup positioning no longer drifts from saved move offsets or appears misplaced after mapping on Linux/GTK2.' + LineEnding +
+  LineEnding +
   'Version 2.0.0.018 (64-bit Edition) - 2026-11-29' + LineEnding +
   '- Improved: Clicking the Edit check box on destination text panels now opens the verse editor directly in Raw editing mode (double-clicking a verse continues to open Visual mode).' + LineEnding +
   LineEnding +
