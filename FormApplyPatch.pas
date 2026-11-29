@@ -175,6 +175,9 @@ begin
   // Configure FActualCommentsMemo with appropriate font settings
   FActualCommentsMemo.FontName := 'default';
   FActualCommentsMemo.FontSize := 10;
+
+  // the book tree is built in code, so the form skin never reached it
+  FBibleTreeView.ApplySkinColors;
 end;
 
 procedure TFrmApplyPatch.TabControlPreviewChange(Sender: TObject);
