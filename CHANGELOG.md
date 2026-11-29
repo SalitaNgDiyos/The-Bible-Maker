@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.013 (2026-11-29) — Fix Association Memory Crash on Converted LXX Projects
+### 0. Version 2.0.0.014 (2026-11-29) — Fix UI Freeze During Bulk Find & Replace and Multi-Verse Edits
+
+* **Pair change tracking (`project_persistence.pas`):** Replaced linear case-insensitive `TStringList` scans in `TrackPairChange`, `EffectivePairFieldValue`, and `DescribePendingChanges` with a hash-indexed `TPairChangeStore`. Previously, bulk operations touching thousands of verses (such as Find & Replace → Replace All across all 23,000+ Reference 1 verses) suffered O(N²) scans through `AnsiCompareText`, freezing the main window for minutes. Bulk edits across tens of thousands of verses now complete in under a second.
+* **Bulk apply lookup (`Project.pas`):** Enabled `CaseSensitive := True` on the sorted reference lookup list in `TProject.ApplyVerseTexts` to avoid unnecessary locale case-folding overhead per verse.
+
+### 0a. Version 2.0.0.013 (2026-11-29) — Fix Association Memory Crash on Converted LXX Projects
 
 * **LXX converter (`project_lxx_converter.pas`, `scripts/convert_project_to_rahlfs.py`):** Fixed: converting a KJV project to LXX (Rahlfs) now clears the old KJV association memory cache tables (`association_memory_occurrences`, `traducoes`, `locucoes_*`, `sintagmas_locucoes_*`), resets `association.memory.built_revision` to `0`, clears any KJV `tree.order`, and remaps `marcador` when its old KJV verse ID moved. Previously, old KJV `amo_reference` rows (e.g. `1,31,55` or `2,8,32`) stayed behind and triggered `Exception: Association memory contains occurrence references not found in the project` on the next verse edit.
 * **Auto-repair on open (`Project.pas`):** Opening any project whose association memory fails validation (`FSuggestionManager.Validate`) now automatically rebuilds the association memory cache from the current verses, so projects already converted with `v2.0.0.012` heal themselves cleanly without losing any work.

@@ -49,6 +49,7 @@ type
     procedure UnknownEditorialMarkupUsesRawOnlyMode;
     procedure PendingStateNotificationsTrackNetChanges;
     procedure AutomaticRFCountUsesPendingRowsAndRestoresDatasetState;
+    procedure BulkPairTrackingRemainsFastAndAccurate;
   end;
 
 implementation
@@ -921,6 +922,107 @@ begin
   finally
     Repository.Free;
   end;
+end;
+
+procedure TProjectPersistenceTest.BulkPairTrackingRemainsFastAndAccurate;
+var
+  Connection: TSQLite3Connection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  I: Integer;
+  StartTick, ElapsedMs: QWord;
+  Summary, Details, SampleRef, UpdatedVal: string;
+begin
+  FPersistence.Close;
+  Connection := TSQLite3Connection.Create(nil);
+  Transaction := TSQLTransaction.Create(Connection);
+  Query := TSQLQuery.Create(Connection);
+  try
+    Connection.DatabaseName := FFileName;
+    Connection.Transaction := Transaction;
+    Query.DataBase := Connection;
+    Query.Transaction := Transaction;
+    Connection.Open;
+    Transaction.StartTransaction;
+    Connection.ExecuteDirect('delete from pares');
+    Query.SQL.Text :=
+      'insert into pares values (:id, :ref, ''src'', ''dst'', :c1, ''c2'', '''', 0, '''')';
+    Query.Prepare;
+    for I := 1 to 5000 do
+    begin
+      Query.ParamByName('id').AsString := '1,1,' + IntToStr(I);
+      Query.ParamByName('ref').AsString := 'Gen 1:' + IntToStr(I);
+      Query.ParamByName('c1').AsString := 'orig ' + IntToStr(I);
+      Query.ExecSQL;
+    end;
+    Transaction.Commit;
+  finally
+    Query.Free;
+    Connection.Free;
+  end;
+
+  FPersistence.Open(FFileName);
+  StartTick := GetTickCount64;
+  I := 0;
+  FPersistence.First;
+  while not FPersistence.EOF do
+  begin
+    Inc(I);
+    FPersistence.SetCurrentFieldAsString('pare_texto_consulta1',
+      'clean ' + IntToStr(I));
+    FPersistence.PostCurrentEdit;
+    FPersistence.Next;
+  end;
+  AssertEquals(5000, I);
+
+  SampleRef := '1,1,2500';
+  AssertTrue(FPersistence.LocateReference(SampleRef));
+  FPersistence.SetCurrentFieldAsString('pare_texto_consulta1', 'orig 2500');
+  FPersistence.PostCurrentEdit;
+  AssertEquals('reverted field reports original committed value',
+    'orig 2500',
+    FPersistence.EffectivePairFieldValue(SampleRef, 'pare_texto_consulta1', 'orig 2500'));
+
+  FPersistence.SetCurrentFieldAsString('pare_texto_consulta1', 'reapplied 2500');
+  FPersistence.PostCurrentEdit;
+  AssertEquals('re-edited field after tombstone reports new value',
+    'reapplied 2500',
+    FPersistence.EffectivePairFieldValue(SampleRef, 'pare_texto_consulta1', 'orig 2500'));
+
+  FPersistence.DescribePendingChanges(Summary, Details);
+  ElapsedMs := GetTickCount64 - StartTick;
+
+  AssertTrue('5000 bulk tracked changes + describe took ' + IntToStr(ElapsedMs) + 'ms',
+    ElapsedMs < 5000);
+  AssertTrue('summary reports 5000 modified verses: ' + Summary,
+    Pos('5000 verses', Summary) > 0);
+  AssertTrue('details are populated', Details <> '');
+
+  FPersistence.CommitPairs;
+  AssertFalse('pending updates cleared after commit',
+    FPersistence.ContentUpdatesPending);
+
+  Connection := TSQLite3Connection.Create(nil);
+  Transaction := TSQLTransaction.Create(Connection);
+  Query := TSQLQuery.Create(Connection);
+  try
+    Connection.DatabaseName := FFileName;
+    Connection.Transaction := Transaction;
+    Query.DataBase := Connection;
+    Query.Transaction := Transaction;
+    Connection.Open;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'select pare_texto_consulta1 from pares where pare_id = :id';
+    Query.ParamByName('id').AsString := SampleRef;
+    Query.Open;
+    UpdatedVal := Query.Fields[0].AsString;
+    Query.Close;
+    Transaction.Rollback;
+  finally
+    Query.Free;
+    Connection.Free;
+  end;
+  AssertEquals('reapplied 2500', UpdatedVal);
 end;
 
 initialization

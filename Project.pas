@@ -3811,6 +3811,7 @@ begin
   try
     for Index := 0 to Refs.Count - 1 do
       Wanted.AddObject(Refs[Index], TObject(PtrInt(Index)));
+    Wanted.CaseSensitive := True;
     Wanted.Sorted := True;
 
     OriginalScrollEventsEnabled := FScrollEventsEnabled;

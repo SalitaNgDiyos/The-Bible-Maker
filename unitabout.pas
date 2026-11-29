@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.014 (64-bit Edition) - 2026-11-29' + LineEnding +
+  '- Fixed: Replaced linear change-tracking scans in project persistence with hash-indexed lookup so bulk edits across tens of thousands of verses (such as Find & Replace -> Replace All on an entire Reference text) finish in under a second instead of freezing the window.' + LineEnding +
+  LineEnding +
   'Version 2.0.0.013 (64-bit Edition) - 2026-11-29' + LineEnding +
   '- Fixed: Converting a KJV project to LXX (Rahlfs) now clears stale KJV association memory tables and resets association.memory.built_revision so the cache rebuilds cleanly from Rahlfs verse IDs without crashing on "Association memory contains occurrence references not found in the project".' + LineEnding +
   '- Fixed: Opening an already-converted project whose association memory fails validation now automatically rebuilds the cache without losing any work.' + LineEnding +
