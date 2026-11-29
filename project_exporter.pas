@@ -726,6 +726,7 @@ begin
     end;
   finally
     Staging.Free;
+    FreeAndNil(KjvMap);
     FreeAndNil(Lines);
     FreeAndNil(ApocLines);
     FreeAndNil(ApocRefs);
@@ -853,6 +854,7 @@ begin
     end;
   finally
     Staging.Free;
+    FreeAndNil(KjvMap);
     FreeAndNil(Lines);
     FreeAndNil(ApocLines);
     FreeAndNil(ApocRefs);
@@ -870,20 +872,23 @@ var
   VerseData: TVerseData;
   Lines, ApocLines, ApocRefs: TStringList;
   RenderedLine: string;
+  KjvMap: TFPHashList;
   Staging: TExportFileStaging;
 begin
   Result := Default(TExportResult);
   Lines := nil;
   ApocLines := nil;
   ApocRefs := nil;
+  KjvMap := nil;
   Staging := nil;
   try
     try
       RequireDependencies;
-      ConfigureProgressBar(ProgressBar, QLinhas[FScope]);
+      ConfigureProgressBar(ProgressBar, DeclaredBibleVerseCount(FScope, FVersification));
       Lines := TStringList.Create;
       ApocLines := TStringList.Create;
       ApocRefs := TStringList.Create;
+      KjvMap := BuildKJVLineIndexMap(Lines);
 
       if Assigned(StartSession) then
         StartSession;
@@ -897,16 +902,9 @@ begin
           else
             RenderedLine := '';
 
-          if IsApocryphaReference(FVerseRepository.CurrentReferenceID) then
-          begin
-            if Trim(RenderedLine) <> '' then
-            begin
-              ApocLines.Add(RenderedLine);
-              ApocRefs.Add(FVerseRepository.CurrentReferenceID);
-            end;
-          end
-          else
-            Lines.Add(RenderedLine);
+          AppendLineForExport(Lines, ApocLines, ApocRefs, KjvMap,
+            FVerseRepository.CurrentReferenceID,
+            FVerseRepository.CurrentKJVReferenceID, RenderedLine);
 
           AdvanceProgressBar(ProgressBar, 50);
           FVerseRepository.Next;
@@ -943,6 +941,7 @@ begin
     end;
   finally
     Staging.Free;
+    FreeAndNil(KjvMap);
     FreeAndNil(Lines);
     FreeAndNil(ApocLines);
     FreeAndNil(ApocRefs);
@@ -1149,7 +1148,7 @@ var
     if Assigned(FReferenceOrderMap) then
       ReadingTotal := SelectedTreeCount
     else
-      ReadingTotal := QLinhas[FScope];
+      ReadingTotal := DeclaredBibleVerseCount(FScope, FVersification);
     ReportProgress(cepReadingAssociations, 0, ReadingTotal, True);
     ReferenceOrder := 0;
     FVerseRepository.First;

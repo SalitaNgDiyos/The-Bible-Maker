@@ -117,6 +117,10 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.016 (64-bit Edition) - 2026-11-29' + LineEnding +
+  '- Fixed: Plain Source Bible module exports on LXX (Rahlfs) projects now map verses onto their KJV line slots via pare_ref, and concordance export progress uses the active versification verse count.' + LineEnding +
+  '- Improved: Bidirectional Timotheos verse synchronization now supports Chapter 0 (Sirach Prologue and Lamentations 0).' + LineEnding +
+  LineEnding +
   'Version 2.0.0.015 (64-bit Edition) - 2026-11-29' + LineEnding +
   '- New: Added Project -> Linked association memory... to attach other .tbm or .bib projects as live, read-only sources for Translation Memory and Statistical Auto-Suggest without modifying those external files.' + LineEnding +
   LineEnding +
