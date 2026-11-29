@@ -114,7 +114,8 @@ type
     procedure Activate(Container: TScrollBox; Verse: TVerse;
       AAutomaticNoteStart: Integer = 0;
       ATranslatorNoteId: QWord = 0;
-      ATranslatorNoteRevision: QWord = 0);
+      ATranslatorNoteRevision: QWord = 0;
+      AStartInRawMode: Boolean = False);
     procedure Deactivate;
     procedure Translate;
     function BeginVerseTransition: Boolean;
@@ -1090,7 +1091,7 @@ end;
 
 procedure TVerseMemo.Activate(Container: TScrollBox; Verse: TVerse;
   AAutomaticNoteStart: Integer; ATranslatorNoteId,
-  ATranslatorNoteRevision: QWord);
+  ATranslatorNoteRevision: QWord; AStartInRawMode: Boolean);
 var
   Activated: Boolean;
   OverlayParent: TWinControl;
@@ -1133,6 +1134,11 @@ begin
     begin
       if ATranslatorNoteId <> 0 then
         EditDirectedTranslatorNote;
+      if AStartInRawMode and not FEditor.RawMode then
+      begin
+        FEditor.RawMode := True;
+        UpdateEditorState;
+      end;
       FEditor.FocusEditor;
       Exit;
     end;
@@ -1168,7 +1174,7 @@ begin
     FEditor.LoadVerseContext(Verse.XML, Verse.BaseDirection, Verse.Font,
       Verse.TokenizerVersion, AAutomaticNoteStart);
     ApplySkinColors;
-    if FEditor.Capability = twlcRawOnly then
+    if AStartInRawMode or (FEditor.Capability = twlcRawOnly) then
       FEditor.RawMode := True;
 
     FEditor.Visible := True;

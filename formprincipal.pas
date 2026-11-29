@@ -2973,6 +2973,7 @@ begin
     ShowStrip := Box.Visible and PointerInside;
     Strip.ShowControls := ProjectActive;
     Strip.EditActive := Editing;
+    Strip.EditRawMode := ProjectActive and CurrentProject.IsDestinationTextPanel(TextType);
     Strip.PropertiesActive := PropsOpen;
 
     // a Bible panel with nothing in it for this verse offers "Add Bible"
@@ -3052,7 +3053,7 @@ begin
   if CurrentProject.IsVerseEditorActive(TextType) then
     CurrentProject.StopEditVerse(TextType)
   else
-    CurrentProject.EditVerse(TextType);
+    CurrentProject.EditVerse(TextType, CurrentProject.IsDestinationTextPanel(TextType));
   UpdateVersePanelStrips;
 end;
 

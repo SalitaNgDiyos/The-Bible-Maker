@@ -39,6 +39,7 @@ type
     FStatusIndex: Integer;
     FShowStatus: Boolean;
     FEditActive: Boolean;
+    FEditRawMode: Boolean;
     FPropertiesActive: Boolean;
     FHot: TStripHit;
     FHotStatus: Integer;
@@ -99,6 +100,7 @@ type
     property ShowControls: Boolean read FShowControls write SetShowControls;
     property ShowStatus: Boolean read FShowStatus write SetShowStatus;
     property EditActive: Boolean read FEditActive write SetEditActive;
+    property EditRawMode: Boolean read FEditRawMode write FEditRawMode;
     property PropertiesActive: Boolean read FPropertiesActive write SetPropertiesActive;
     property OnStatusPick: TStripStatusEvent read FOnStatusPick write FOnStatusPick;
     property OnEdit: TNotifyEvent read FOnEdit write FOnEdit;
@@ -131,6 +133,7 @@ resourcestring
   SStripPreviousVerse = 'Previous verse';
   SStripNextVerse = 'Next verse';
   SStripEditHint = 'Edit this verse (same as double-clicking it)';
+  SStripEditRawHint = 'Edit this verse in raw mode';
   SStripPropertiesHint = 'Show the properties of this text in place of the verse';
   SStripAddBible = 'Add Bible';
   SStripAddBibleHint = 'Choose a Bible for this empty panel';
@@ -788,7 +791,11 @@ begin
     Invalidate;
   end;
   case FHot of
-    shEdit: NewHint := SStripEditHint;
+    shEdit:
+      if FEditRawMode then
+        NewHint := SStripEditRawHint
+      else
+        NewHint := SStripEditHint;
     shProperties: NewHint := SStripPropertiesHint;
     shAddBible: NewHint := SStripAddBibleHint;
     shStatus:
