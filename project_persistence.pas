@@ -5,18 +5,45 @@ unit project_persistence;
 interface
 
 uses
-  Classes, SysUtils, Sqlite3DS, sqlite3conn, sqldb, db;
+  Classes, SysUtils, Contnrs, Sqlite3DS, sqlite3conn, sqldb, db;
 
 type
   EProjectPersistenceRecoveryRequired = class(Exception);
+
+  TPairChangeEntry = record
+    Key: string;
+    Value: string;
+    Active: Boolean;
+  end;
+
+  TPairChangeStore = class
+  private
+    FEntries: array of TPairChangeEntry;
+    FSlotCount: Integer;
+    FActiveCount: Integer;
+    FIndex: TFPHashList;
+    function AppendSlot(const Key, Value: string): Integer;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    procedure Clear;
+    function TryGetValue(const Key: string; out Value: string): Boolean;
+    procedure SetValue(const Key, Value: string);
+    procedure Remove(const Key: string);
+    function IsSlotActive(Slot: Integer): Boolean;
+    function SlotKey(Slot: Integer): string;
+    function SlotValue(Slot: Integer): string;
+    property Count: Integer read FActiveCount;
+    property SlotCount: Integer read FSlotCount;
+  end;
 
   TProjectPersistence = class
   private
     FPairsTable: TSqlite3Dataset;
     FInfoTable: TSqlite3Dataset;
     FFileName: string;
-    FPairOriginalValues: TStringList;
-    FPairCurrentValues: TStringList;
+    FPairOriginalValues: TPairChangeStore;
+    FPairCurrentValues: TPairChangeStore;
     FStagedInfo: TStringList;
     FSilentStagedInfo: TStringList;
     FCommittedInfo: TStringList;
@@ -111,11 +138,122 @@ begin
       'API keys must be stored through the local credential service.');
 end;
 
+constructor TPairChangeStore.Create;
+begin
+  inherited Create;
+  FIndex := TFPHashList.Create;
+  FSlotCount := 0;
+  FActiveCount := 0;
+end;
+
+destructor TPairChangeStore.Destroy;
+begin
+  Clear;
+  FIndex.Free;
+  inherited Destroy;
+end;
+
+procedure TPairChangeStore.Clear;
+begin
+  SetLength(FEntries, 0);
+  FSlotCount := 0;
+  FActiveCount := 0;
+  FIndex.Clear;
+end;
+
+function TPairChangeStore.AppendSlot(const Key, Value: string): Integer;
+var
+  NewCap: Integer;
+begin
+  if FSlotCount >= Length(FEntries) then
+  begin
+    if Length(FEntries) = 0 then
+      NewCap := 16
+    else
+      NewCap := Length(FEntries) * 2;
+    SetLength(FEntries, NewCap);
+  end;
+  Result := FSlotCount;
+  Inc(FSlotCount);
+  Inc(FActiveCount);
+  FEntries[Result].Key := Key;
+  FEntries[Result].Value := Value;
+  FEntries[Result].Active := True;
+end;
+
+function TPairChangeStore.TryGetValue(const Key: string;
+  out Value: string): Boolean;
+var
+  P: Pointer;
+  Slot: Integer;
+begin
+  P := FIndex.Find(LowerCase(Key));
+  if P = nil then
+  begin
+    Value := '';
+    Exit(False);
+  end;
+  Slot := Integer(PtrUInt(P) - 1);
+  Value := FEntries[Slot].Value;
+  Result := True;
+end;
+
+procedure TPairChangeStore.SetValue(const Key, Value: string);
+var
+  NormKey: string;
+  HashIdx, Slot: Integer;
+begin
+  NormKey := LowerCase(Key);
+  HashIdx := FIndex.FindIndexOf(NormKey);
+  if HashIdx >= 0 then
+  begin
+    Slot := Integer(PtrUInt(FIndex.Items[HashIdx]) - 1);
+    FEntries[Slot].Value := Value;
+  end
+  else
+  begin
+    Slot := AppendSlot(Key, Value);
+    FIndex.Add(NormKey, Pointer(PtrUInt(Slot + 1)));
+  end;
+end;
+
+procedure TPairChangeStore.Remove(const Key: string);
+var
+  HashIdx, Slot: Integer;
+begin
+  HashIdx := FIndex.FindIndexOf(LowerCase(Key));
+  if HashIdx < 0 then
+    Exit;
+  Slot := Integer(PtrUInt(FIndex.Items[HashIdx]) - 1);
+  FEntries[Slot].Active := False;
+  FEntries[Slot].Key := '';
+  FEntries[Slot].Value := '';
+  FIndex.Items[HashIdx] := nil;
+  Dec(FActiveCount);
+  if FActiveCount = 0 then
+    Clear;
+end;
+
+function TPairChangeStore.IsSlotActive(Slot: Integer): Boolean;
+begin
+  Result := (Slot >= 0) and (Slot < FSlotCount) and FEntries[Slot].Active;
+end;
+
+function TPairChangeStore.SlotKey(Slot: Integer): string;
+begin
+  Result := FEntries[Slot].Key;
+end;
+
+function TPairChangeStore.SlotValue(Slot: Integer): string;
+begin
+  Result := FEntries[Slot].Value;
+end;
+
 constructor TProjectPersistence.Create;
 begin
   inherited Create;
-  FPairOriginalValues := TStringList.Create;
-  FPairCurrentValues := TStringList.Create;
+  FPairOriginalValues := TPairChangeStore.Create;
+  FPairCurrentValues := TPairChangeStore.Create;
   FStagedInfo := TStringList.Create;
   FSilentStagedInfo := TStringList.Create;
   FCommittedInfo := TStringList.Create;
@@ -520,13 +658,8 @@ end;
 
 function TProjectPersistence.EffectivePairFieldValue(const reference,
   fieldName, committedValue: string): string;
-var
-  Index: Integer;
 begin
-  Index := FPairCurrentValues.IndexOfName(reference + #1 + fieldName);
-  if Index >= 0 then
-    Result := FPairCurrentValues.ValueFromIndex[Index]
-  else
+  if not FPairCurrentValues.TryGetValue(reference + #1 + fieldName, Result) then
     Result := committedValue;
 end;
 
@@ -539,20 +672,14 @@ procedure TProjectPersistence.TrackPairChange(const fieldName, originalValue,
   newValue: string);
 var
   Key: string;
-  Index: Integer;
-  CurrentIndex: Integer;
   BaselineValue: string;
 begin
   Key := PairChangeKey(fieldName);
-  Index := FPairOriginalValues.IndexOfName(Key);
-  if Index < 0 then
+  if not FPairOriginalValues.TryGetValue(Key, BaselineValue) then
   begin
     BaselineValue := originalValue;
-    SetNamedValue(FPairOriginalValues, Key, BaselineValue);
-    Index := FPairOriginalValues.IndexOfName(Key);
-  end
-  else
-    BaselineValue := FPairOriginalValues.ValueFromIndex[Index];
+    FPairOriginalValues.SetValue(Key, BaselineValue);
+  end;
 
   if newValue = BaselineValue then
   begin
@@ -561,16 +688,14 @@ begin
     // that possibly partial commit.
     if not FPairCommitMayBePartial then
     begin
-      FPairOriginalValues.Delete(Index);
-      CurrentIndex := FPairCurrentValues.IndexOfName(Key);
-      if CurrentIndex >= 0 then
-        FPairCurrentValues.Delete(CurrentIndex);
+      FPairOriginalValues.Remove(Key);
+      FPairCurrentValues.Remove(Key);
     end
     else
-      SetNamedValue(FPairCurrentValues, Key, newValue);
-  end;
-  if newValue <> BaselineValue then
-    SetNamedValue(FPairCurrentValues, Key, newValue);
+      FPairCurrentValues.SetValue(Key, newValue);
+  end
+  else
+    FPairCurrentValues.SetValue(Key, newValue);
 end;
 
 function TProjectPersistence.CurrentPairId: string;
@@ -770,10 +895,12 @@ begin
       Connection.Open;
       Transaction.StartTransaction;
       try
-        for Index := 0 to FPairCurrentValues.Count - 1 do
+        for Index := 0 to FPairCurrentValues.SlotCount - 1 do
         begin
-          Reference := PairReferenceFromChangeKey(FPairCurrentValues.Names[Index]);
-          FieldName := PairFieldFromChangeKey(FPairCurrentValues.Names[Index]);
+          if not FPairCurrentValues.IsSlotActive(Index) then
+            Continue;
+          Reference := PairReferenceFromChangeKey(FPairCurrentValues.SlotKey(Index));
+          FieldName := PairFieldFromChangeKey(FPairCurrentValues.SlotKey(Index));
           if Reference.IsEmpty or FieldName.IsEmpty or
             not Assigned(FPairsTable.FindField(FieldName)) or
             SameText(FieldName, 'pare_id') then
@@ -782,7 +909,7 @@ begin
           Query.SQL.Text := 'update pares set "' +
             StringReplace(FieldName, '"', '""', [rfReplaceAll]) +
             '" = :value where pare_id = :reference';
-          Query.ParamByName('value').AsString := FPairCurrentValues.ValueFromIndex[Index];
+          Query.ParamByName('value').AsString := FPairCurrentValues.SlotValue(Index);
           Query.ParamByName('reference').AsString := Reference;
           Query.ExecSQL;
           if Query.RowsAffected <> 1 then
@@ -827,9 +954,11 @@ begin
   try
     References.Sorted := True;
     References.Duplicates := dupIgnore;
-    for Index := 0 to FPairOriginalValues.Count - 1 do
+    for Index := 0 to FPairOriginalValues.SlotCount - 1 do
     begin
-      ChangeKey := FPairOriginalValues.Names[Index];
+      if not FPairOriginalValues.IsSlotActive(Index) then
+        Continue;
+      ChangeKey := FPairOriginalValues.SlotKey(Index);
       Reference := PairReferenceFromChangeKey(ChangeKey);
       if not Reference.IsEmpty then
         References.Add(Reference);
@@ -904,9 +1033,11 @@ begin
     FPairsTable.Open;
 
     ActiveReference := '';
-    for Index := 0 to FPairOriginalValues.Count - 1 do
+    for Index := 0 to FPairOriginalValues.SlotCount - 1 do
     begin
-      ChangeKey := FPairOriginalValues.Names[Index];
+      if not FPairOriginalValues.IsSlotActive(Index) then
+        Continue;
+      ChangeKey := FPairOriginalValues.SlotKey(Index);
       Reference := PairReferenceFromChangeKey(ChangeKey);
       FieldName := PairFieldFromChangeKey(ChangeKey);
       if Reference.IsEmpty or FieldName.IsEmpty then
@@ -925,7 +1056,7 @@ begin
         ActiveReference := Reference;
       end;
       FPairsTable.FieldByName(FieldName).AsString :=
-        FPairOriginalValues.ValueFromIndex[Index];
+        FPairOriginalValues.SlotValue(Index);
     end;
     if FPairsTable.State = dsEdit then
       FPairsTable.Post;
@@ -1192,9 +1323,11 @@ const
 var
   VerseIds: TStringList;
   VerseFields: TStringList;
+  VerseIndexMap: TFPHashList;
   InfoLabels: TStringList;
   DetailLines: TStringList;
-  I, SepPos, VerseIdx, CurIdx, LimitCount, DetailedCount: Integer;
+  I, SepPos, VerseIdx, LimitCount, DetailedCount: Integer;
+  RawIdxPtr: Pointer;
   Key, PareId, FieldName, FriendlyField, ExistingFields, RefPreview,
   InfoKey, InfoLabel, VersePart, InfoPart, OldVal, NewVal: string;
 
@@ -1214,12 +1347,15 @@ begin
   Details := '';
   VerseIds := TStringList.Create;
   VerseFields := TStringList.Create;
+  VerseIndexMap := TFPHashList.Create;
   InfoLabels := TStringList.Create;
   DetailLines := TStringList.Create;
   try
-    for I := 0 to FPairOriginalValues.Count - 1 do
+    for I := 0 to FPairOriginalValues.SlotCount - 1 do
     begin
-      Key := FPairOriginalValues.Names[I];
+      if not FPairOriginalValues.IsSlotActive(I) then
+        Continue;
+      Key := FPairOriginalValues.SlotKey(I);
       SepPos := Pos(#1, Key);
       if SepPos <= 0 then
         Continue;
@@ -1227,14 +1363,16 @@ begin
       FieldName := Copy(Key, SepPos + 1, MaxInt);
       FriendlyField := FriendlyPairFieldName(FieldName);
 
-      VerseIdx := VerseIds.IndexOf(PareId);
-      if VerseIdx < 0 then
+      RawIdxPtr := VerseIndexMap.Find(PareId);
+      if RawIdxPtr = nil then
       begin
-        VerseIds.Add(PareId);
+        VerseIdx := VerseIds.Add(PareId);
         VerseFields.Add(FriendlyField);
+        VerseIndexMap.Add(PareId, Pointer(PtrUInt(VerseIdx + 1)));
       end
       else
       begin
+        VerseIdx := Integer(PtrUInt(RawIdxPtr) - 1);
         ExistingFields := VerseFields[VerseIdx];
         if Pos(FriendlyField, ExistingFields) = 0 then
           VerseFields[VerseIdx] := ExistingFields + ', ' + FriendlyField;
@@ -1301,20 +1439,19 @@ begin
     begin
       DetailLines.Add(Format('Verses modified (%d):', [VerseIds.Count]));
       DetailedCount := 0;
-      for I := 0 to FPairOriginalValues.Count - 1 do
+      for I := 0 to FPairOriginalValues.SlotCount - 1 do
       begin
-        Key := FPairOriginalValues.Names[I];
+        if not FPairOriginalValues.IsSlotActive(I) then
+          Continue;
+        Key := FPairOriginalValues.SlotKey(I);
         SepPos := Pos(#1, Key);
         if SepPos <= 0 then
           Continue;
         PareId := Copy(Key, 1, SepPos - 1);
         FieldName := Copy(Key, SepPos + 1, MaxInt);
         FriendlyField := FriendlyPairFieldName(FieldName);
-        OldVal := FPairOriginalValues.ValueFromIndex[I];
-        CurIdx := FPairCurrentValues.IndexOfName(Key);
-        if CurIdx >= 0 then
-          NewVal := FPairCurrentValues.ValueFromIndex[CurIdx]
-        else
+        OldVal := FPairOriginalValues.SlotValue(I);
+        if not FPairCurrentValues.TryGetValue(Key, NewVal) then
           NewVal := '';
 
         if DetailedCount < MAX_DETAILED_FIELD_DIFFS then
@@ -1367,6 +1504,7 @@ begin
   finally
     DetailLines.Free;
     InfoLabels.Free;
+    VerseIndexMap.Free;
     VerseFields.Free;
     VerseIds.Free;
   end;
