@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.012 (64-bit Edition) - 2026-11-29' + LineEnding +
+  '- New: Added Project -> Convert to LXX (Rahlfs)... to save a Rahlfs-versified copy of any open KJV OT or Whole Bible project (preserving texts, word links, statuses, comments, and KJV references in pare_ref, leaving the original untouched) and open it right away.' + LineEnding +
+  LineEnding +
   'Version 2.0.0.011 (64-bit Edition) - 2026-11-29' + LineEnding +
   '- New: Added LXX (Rahlfs) OT versification alongside KJV when creating a project, supporting all 53 Rahlfs OT + Deuterocanon books (29,204 verses, Sirach Prologue, and lettered verses such as 3 Kgdms 2:35a-o).' + LineEnding +
   '- New: Each verse in an LXX project preserves its KJV reference in pare_ref (displayed next to the LXX reference and used directly for KJV module import, theWord export, and theWord/Timotheos sync without export-time conversion).' + LineEnding +
