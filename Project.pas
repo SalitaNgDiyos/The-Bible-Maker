@@ -336,7 +336,7 @@ type
       NotifyObservers: Boolean): Boolean;
     procedure SaveAsSnapshotProgress(Current, Total: Integer;
       const ReferenceName: string);
-    procedure ActivateDestinationVerseEditor;
+    procedure ActivateDestinationVerseEditor(AStartInRawMode: Boolean = False);
     procedure AbortDefaultVerseModeTransition;
     procedure BeginDefaultVerseModeNavigation;
     procedure CancelDefaultVerseModeRequest;
@@ -626,8 +626,9 @@ type
     function GetTextShortTitle(text: TTipoTextoBiblico): string;
     function GetTextPropertiesText(text: TTipoTextoBiblico): string;
     procedure SetTextPropertiesText(text: TTipoTextoBiblico; const propsText: string);
+    function IsDestinationTextPanel(text: TTipoTextoBiblico): Boolean;
     function IsVerseEditorActive(text: TTipoTextoBiblico): Boolean;
-    procedure EditVerse(text: TTipoTextoBiblico);
+    procedure EditVerse(text: TTipoTextoBiblico; AStartInRawMode: Boolean = False);
     procedure StopEditVerse(text: TTipoTextoBiblico);
     procedure ApplySkinColors;
     function HasPendingAutoSelectNext: Boolean;
@@ -3314,14 +3315,21 @@ begin
             FVerseMemo.IsActiveFor(FAVersiculo[text]);
 end;
 
-procedure TProject.EditVerse(text: TTipoTextoBiblico);
+function TProject.IsDestinationTextPanel(text: TTipoTextoBiblico): Boolean;
+begin
+  Result := (text = tbDestino) or
+    ((text = tbConsulta1) and Destination2Enabled);
+end;
+
+procedure TProject.EditVerse(text: TTipoTextoBiblico; AStartInRawMode: Boolean);
 begin
   if not FAtivo or not Assigned(FAVersiculo[text]) then Exit;
   CancelDefaultVerseModeRequest;
   if text = tbDestino then
-    ActivateDestinationVerseEditor
+    ActivateDestinationVerseEditor(AStartInRawMode)
   else if Assigned(FVerseMemo) and Assigned(FAVersiculo[text].Panel) then
-    FVerseMemo.Activate(FAVersiculo[text].Panel, FAVersiculo[text], FAVersiculo[text].AutomaticNoteStart);
+    FVerseMemo.Activate(FAVersiculo[text].Panel, FAVersiculo[text],
+      FAVersiculo[text].AutomaticNoteStart, 0, 0, AStartInRawMode);
 end;
 
 procedure TProject.StopEditVerse(text: TTipoTextoBiblico);
@@ -4844,7 +4852,7 @@ begin
   end;
 end;
 
-procedure TProject.ActivateDestinationVerseEditor;
+procedure TProject.ActivateDestinationVerseEditor(AStartInRawMode: Boolean);
 var
   DestinationVerse: TVerse;
 begin
@@ -4855,7 +4863,7 @@ begin
      (DestinationVerse.ReferenceID <> ID) then
     Exit;
   FVerseMemo.Activate(DestinationVerse.Panel, DestinationVerse,
-    DestinationVerse.AutomaticNoteStart);
+    DestinationVerse.AutomaticNoteStart, 0, 0, AStartInRawMode);
 end;
 
 procedure TProject.CancelDefaultVerseModeRequest;

@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.017 (2026-11-29) — Copy Links from Another Project (With Word-Index Remapping)
+### 0. Version 2.0.0.018 (2026-11-29) — Open Raw Editor from Destination Edit Checkbox
+
+* **Destination panel `Edit` checkbox (`formprincipal.pas`, `Project.pas`, `VerseMemo.pas`, `verse_panel_strip.pas`):** Clicking the bottom **Edit** check box on any destination text panel (active Destination, or the inactive Destination 1/2 slot when Destination 2 is enabled) now opens the verse editor directly in **Raw** editing mode (using `TProject.EditVerse(..., AStartInRawMode)` and `TVerseMemo.Activate(..., AStartInRawMode)`), with the tooltip updated to `"Edit this verse in raw mode"`. Double-clicking the verse, Reference/Source panels, and Default Verse Mode = Editing continue to open in Visual mode, and you can still switch to Visual mode from the editor toolbar or uncheck **Edit** to commit and close.
+
+### 0a. Version 2.0.0.017 (2026-11-29) — Copy Links from Another Project (With Word-Index Remapping)
 
 * **Cross-project link importer (`project_link_importer.pas`, `Project.pas`):** Added `InspectLinkImportSource`, `RemapVerseAssociations`, `CopyProjectLinksToFile`, and `ImportProjectLinksIntoOpenProject` to copy word associations (and optionally verse statuses) from any slot (Destination 1 or Destination 2) of an external `.tbm` / `.bib` project into Destination 1, Destination 2, or Both of the active project across any chosen verse range (`Book Chapter:Verse`). Automatically re-splits source and target texts via the active tokenizer and aligns tokens via LCS + context scoring so links remap cleanly even when word numbering differs slightly, optionally skipping already-linked verses and preserving existing Source/Destination text untouched.
 * **Project menu & dialog (`form_import_links.pas`, `formprincipal.pas`):** Added **Project → Copy links from another project...** with a dark-skin dialog to choose the external `.tbm`/`.bib` file, source slot, destination target, verse range, and overwrite/status options, offering automatic backup before applying.

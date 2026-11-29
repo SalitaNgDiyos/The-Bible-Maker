@@ -52,6 +52,7 @@ type
     procedure StaleFormattedRefreshCannotCancelEditorAfterRoundTripNavigation;
     procedure MismatchedPendingEditBlocksNavigationAndKeepsCurrentEditor;
     procedure RawLexicalEditIsSavedBeforeNavigation;
+    procedure EditVerseRawModeOpensDestinationInRawMode;
   end;
 
 implementation
@@ -1081,6 +1082,54 @@ begin
   AssertEquals('the previous Verse must retain its accepted lexical edit',
     'Destination 1<WG2>', FProject.GetVerseText('40,1,1', tbDestino));
   AssertFalse('autosave must persist the accepted edit', FProject.Modificado);
+end;
+
+procedure TDefaultVerseModeTests.EditVerseRawModeOpensDestinationInRawMode;
+var
+  Editor: TTheWordWysiwygEditorControl;
+  RawEditor: TSynEdit;
+begin
+  CreateAndOpenProject(dvmAssociation, 'Destination <FI>1<Fi>',
+    'Destination 2', 'Destination 3');
+  AssertTrue(FProject.IsDestinationTextPanel(tbDestino));
+  AssertFalse(FProject.IsDestinationTextPanel(tbOrigem));
+  AssertFalse(FProject.IsDestinationTextPanel(tbConsulta1));
+  AssertFalse(FProject.IsDestinationTextPanel(tbConsulta2));
+
+  FProject.EditVerse(tbDestino, True);
+  Application.ProcessMessages;
+
+  Editor := ActiveEditor;
+  AssertTrue('EditVerse with StartInRawMode must open the editor',
+    Assigned(Editor));
+  AssertTrue('destination EditVerse(True) must start in Raw mode',
+    Editor.RawMode);
+  RawEditor := FindRawEditor(Editor);
+  AssertTrue(Assigned(RawEditor) and RawEditor.Visible);
+  AssertEquals('Destination <FI>1<Fi>', RawEditor.Lines[0]);
+  AssertFalse('opening in Raw mode must not mark the project modified',
+    FProject.Modificado);
+
+  Editor.RawMode := False;
+  Application.ProcessMessages;
+  AssertFalse('switching back to Visual mode must stay allowed',
+    Editor.RawMode);
+
+  FProject.StopEditVerse(tbDestino);
+  Application.ProcessMessages;
+  FProject.EditVerse(tbDestino);
+  Application.ProcessMessages;
+  Editor := ActiveEditor;
+  AssertTrue(Assigned(Editor));
+  AssertFalse('default EditVerse must still start in Visual mode',
+    Editor.RawMode);
+
+  FProject.StopEditVerse(tbDestino);
+  FProject.SetInfo('destination2.enabled', '1');
+  AssertTrue('Reference 1 slot must count as destination when Destination 2 is enabled',
+    FProject.IsDestinationTextPanel(tbConsulta1));
+  AssertFalse(FProject.IsDestinationTextPanel(tbOrigem));
+  AssertFalse(FProject.IsDestinationTextPanel(tbConsulta2));
 end;
 initialization
   RegisterTest(TDefaultVerseModeTests);

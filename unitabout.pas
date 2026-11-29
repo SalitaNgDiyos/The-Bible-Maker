@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.018 (64-bit Edition) - 2026-11-29' + LineEnding +
+  '- Improved: Clicking the Edit check box on destination text panels now opens the verse editor directly in Raw editing mode (double-clicking a verse continues to open Visual mode).' + LineEnding +
+  LineEnding +
   'Version 2.0.0.017 (64-bit Edition) - 2026-11-29' + LineEnding +
   '- New: Added Project -> Copy links from another project... to copy word associations (and optionally verse statuses) from Destination 1 or Destination 2 of another .tbm or .bib project into Destination 1, Destination 2, or Both across any selected verse range, automatically remapping word indices when tokenization differs slightly.' + LineEnding +
   LineEnding +
