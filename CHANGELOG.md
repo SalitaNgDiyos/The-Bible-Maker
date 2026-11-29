@@ -6,7 +6,14 @@
 
 ## Version History
 
-### 0. Version 2.0.0.010 (2026-11-29) — Apply Patch Book Tree Follows the Skin
+### 0. Version 2.0.0.011 (2026-11-29) — LXX (Rahlfs) Versification Support
+
+* **New project versification (`FormNewProject.pas`, `project_setup_model.pas`, `project_database_bootstrap.pas`):** Added an **OT Versification** choice (**KJV (Masoretic OT)** or **LXX (Rahlfs)**) when creating OT or Whole Bible projects, stored in `project.versification`.
+* **Rahlfs 1935 canon & preserved KJV references (`lxx_rahlfs_versification.pas`, `include/lxx_rahlfs_defs.inc`, `bible_versification.pas`):** Supports all 53 Rahlfs OT + Deuterocanon books (29,204 verses, including Sirach `Prologue` and 259 lettered verses such as `3 Kgdms 2:35a–o`), while storing each verse's KJV reference in `pare_ref` so no export-time conversion is required.
+* **Bible tree, Chapter View, Go to Verse, import, export, and sync (`bible_tree_coordinator.pas`, `chapterview.pas`, `verse_lookup.pas`, `FormGoToVerse.pas`, `Project.pas`, `project_exporter.pas`, `formprincipal.pas`):** Displays LXX book names, order, and lettered verses across the tree, Chapter View, and Go to Verse lookup; displays the KJV reference alongside the LXX reference; maps KJV module imports directly onto `pare_ref`; and uses `pare_ref` directly for `theWord` exports and `theWord` / `Timotheos` sync.
+* **Project converter & data attributions (`scripts/convert_project_to_rahlfs.py`, `NOTICE.md`, `unitabout.pas`, `release/THIRD-PARTY-NOTICES.txt`):** Added a converter for existing KJV-numbered `.bib`/`.tbm` projects preserving texts, word links, statuses, and `pare_ref`, plus STEPBible TVTMS (`CC BY 4.0`, Tyndale House Cambridge) and Eliran Wong `LXX-Rahlfs-1935` / CATSS attributions.
+
+### 0a. Version 2.0.0.010 (2026-11-29) — Apply Patch Book Tree Follows the Skin
 
 * **Apply patch (`FormApplyPatch.pas`):** Fixed: The book tree in the Apply patch window now uses the colours of the current skin (dark, night, sepia), as it already did in Export patch. Before, its names kept the default text colour and were hard to read on a dark skin.
 

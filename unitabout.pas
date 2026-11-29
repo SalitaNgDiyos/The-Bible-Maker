@@ -117,6 +117,11 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.011 (64-bit Edition) - 2026-11-29' + LineEnding +
+  '- New: Added LXX (Rahlfs) OT versification alongside KJV when creating a project, supporting all 53 Rahlfs OT + Deuterocanon books (29,204 verses, Sirach Prologue, and lettered verses such as 3 Kgdms 2:35a-o).' + LineEnding +
+  '- New: Each verse in an LXX project preserves its KJV reference in pare_ref (displayed next to the LXX reference and used directly for KJV module import, theWord export, and theWord/Timotheos sync without export-time conversion).' + LineEnding +
+  '- New: Updated the Bible tree, Chapter View, Go to Verse lookup, About/NOTICE attributions (STEPBible TVTMS CC BY 4.0 and Eliran Wong LXX-Rahlfs-1935 / CATSS), and added scripts/convert_project_to_rahlfs.py for existing projects.' + LineEnding +
+  LineEnding +
   'Version 2.0.0.010 (64-bit Edition) - 2026-11-29' + LineEnding +
   '- Fixed: The book tree in the Apply patch window now uses the colours of the current skin (dark, night, sepia), as it already did in Export patch. Before, its names kept the default text colour and were hard to read on a dark skin.' + LineEnding +
   LineEnding +
@@ -771,6 +776,12 @@ const
     'CONTRIBUTORS:' + sLineBreak +
     '  * Edmund P. Valdez <malayangbiblia@gmail.com>: https://github.com/SalitaNgDiyos' + sLineBreak +
     '  * Rúbio R. C. Terra <rubio.terra@gmail.com>: https://github.com/rubiot/ibiblia' + sLineBreak +
+    '' + sLineBreak +
+    'DATA ATTRIBUTIONS:' + sLineBreak +
+    '  * LXX (Rahlfs) <-> KJV versification mapping: TVTMS by www.STEPBible.org' + sLineBreak +
+    '    based on work at Tyndale House Cambridge (CC BY 4.0),' + sLineBreak +
+    '    source: https://STEPBible.github.io/STEPBible-Data' + sLineBreak +
+    '  * LXX (Rahlfs 1935) verse list: Eliran Wong (LXX-Rahlfs-1935) / CATSS' + sLineBreak +
     '------------------------------------------';
 
 { TFormAbout }

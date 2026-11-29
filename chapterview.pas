@@ -427,7 +427,7 @@ resourcestring
 implementation
 
 uses
-  performance_debug, unitskins, apocrypha_books;
+  performance_debug, unitskins, apocrypha_books, lxx_rahlfs_versification;
 
 var
   TranslatorNoteInfoLiveCount: Integer = 0;
@@ -898,6 +898,17 @@ begin
   else
     b := Blocks;
 
+  if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(FProject.BookID) then
+    with b.AddHyperlink(RahlfsVerseLabel(FProject.BookID, FProject.Chapter, number) + ' ',
+      Format('%d,%d,%d', [FProject.BookID, FProject.Chapter, number])) do
+    begin
+      OnClick := @HandleReferenceClick;
+      TextStyle.Font.Name  := 'default';
+      TextStyle.Font.Size  := FFontSize-2;
+      TextStyle.Font.Style := [fsBold];
+      TextStyle.Font.Color := NonBibleTextColor;
+    end
+  else
   with b.AddHyperlink(Format('%d ', [number]), Format('%d,%d,%d', [FProject.BookID, FProject.Chapter, number])) do
   begin
     OnClick := @HandleReferenceClick;
@@ -2365,9 +2376,12 @@ end;
 
 { Chapters in a book: 1.1.0's table for books 1-66, the project's own count
   for apocrypha books (67+). }
-function ChapterCountOf(BookID: Integer): Integer;
+function ChapterCountOf(BookID: Integer;
+  Versification: TBibleVersification = bvKJV): Integer;
 begin
-  if BookID >= FIRST_APOCRYPHA_BOOK then
+  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+    Result := RahlfsChapterCount(BookID)
+  else if BookID >= FIRST_APOCRYPHA_BOOK then
     Result := ApocryphaChapterCount(BookID)
   else if (BookID >= 1) and (BookID <= 66) then
     Result := QCapitulosONT[BookID]
@@ -2511,10 +2525,19 @@ end;
 
 procedure TChapterView.RenderChapterHeader;
 var
-  c: integer;
+  c, chIdx, chNum: integer;
+  HeaderText, ChLabel: string;
 begin
   { current chapter }
-  with Blocks.AddTextBlock(SysUtils.Format('%s %d', [FProject.Book, FProject.Chapter])).TextStyle.Font do
+  if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(FProject.BookID) then
+    HeaderText := SysUtils.Format('%s %s', [
+      RahlfsBookName(FProject.BookID),
+      RahlfsChapterLabel(FProject.BookID, FProject.Chapter)
+    ])
+  else
+    HeaderText := SysUtils.Format('%s %d', [FProject.Book, FProject.Chapter]);
+
+  with Blocks.AddTextBlock(HeaderText).TextStyle.Font do
   begin
     Name := 'default';
     Size := Self.TextStyle.Font.Size+2;
@@ -2527,7 +2550,35 @@ begin
     Blocks.AddParagraph(); //.ParaStyle.HAlign := halLeft;
 
     { chapter list }
-    for c:=1 to ChapterCountOf(FProject.BookID) do
+    if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(FProject.BookID) then
+    begin
+      for chIdx := 0 to RahlfsChapterCount(FProject.BookID) - 1 do
+      begin
+        if chIdx > 0 then
+          Blocks.AddTextBlock(' ');
+        chNum := RahlfsChapterNumberAt(FProject.BookID, chIdx);
+        ChLabel := RahlfsChapterLabel(FProject.BookID, chNum);
+        if chNum = FProject.Chapter then
+          with Blocks.AddTextBlock(ChLabel).TextStyle.Font do
+          begin
+            Name := 'default';
+            Size := Self.TextStyle.Font.Size-2;
+            Bold := true;
+            Color := NonBibleTextColor;
+          end
+        else
+          with Blocks.AddHyperlink(ChLabel, Format('%d,%d,1', [FProject.BookID, chNum])) do
+          begin
+            OnClick := @HandleReferenceClick;
+            TextStyle.Font.Name  := 'default';
+            TextStyle.Font.Size  := Self.TextStyle.Font.Size-2;
+            TextStyle.Font.Bold  := false;
+            TextStyle.Font.Color := ChapterNumberColor;
+          end;
+      end;
+    end
+    else
+    for c:=1 to ChapterCountOf(FProject.BookID, FProject.Versification) do
     begin
       if c > 1 then
         Blocks.AddTextBlock(' ');
@@ -2560,6 +2611,14 @@ begin
 end;
 
 procedure TChapterView.RenderChapterFooter;
+  function DisplayBookChapter(ABook, AChapter: Integer): string;
+  begin
+    if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(ABook) then
+      Result := Format('%s %s', [RahlfsBookName(ABook), RahlfsChapterLabel(ABook, AChapter)])
+    else
+      Result := Format('%s %d', [LocalizedBookNameByID(ABook), AChapter]);
+  end;
+
   function GetFirstBook: integer;
   begin
     if FProject.Escopo = etNT then
@@ -2569,7 +2628,35 @@ procedure TChapterView.RenderChapterFooter;
   end;
 
   procedure GetPreviousChapter(var book: integer; var chapter: integer);
+  var
+    OrdIdx, ChIdx, CurChIdx: Integer;
   begin
+    if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(FProject.BookID) then
+    begin
+      CurChIdx := -1;
+      for ChIdx := 0 to RahlfsChapterCount(FProject.BookID) - 1 do
+        if RahlfsChapterNumberAt(FProject.BookID, ChIdx) = FProject.Chapter then
+        begin
+          CurChIdx := ChIdx;
+          Break;
+        end;
+      if CurChIdx > 0 then
+      begin
+        book := FProject.BookID;
+        chapter := RahlfsChapterNumberAt(book, CurChIdx - 1);
+      end
+      else
+      begin
+        OrdIdx := RahlfsBookOrderIndex(FProject.BookID);
+        if OrdIdx > 0 then
+        begin
+          book := RahlfsOTBookOrder[OrdIdx - 1];
+          chapter := RahlfsChapterNumberAt(book, RahlfsChapterCount(book) - 1);
+        end;
+      end;
+      Exit;
+    end;
+
     if (FProject.BookID = GetFirstBook) and (FProject.Chapter = 1) then
        exit;
     // apocrypha books: move only within the book
@@ -2578,8 +2665,17 @@ procedure TChapterView.RenderChapterFooter;
 
     if FProject.Chapter = 1 then
     begin
-      book := FProject.BookID - 1;
-      chapter := ChapterCountOf(book);
+      if (FProject.Versification = bvLXXRahlfs) and (FProject.BookID = 40) and
+         (FProject.Escopo = etONT) then
+      begin
+        book := RahlfsOTBookOrder[RAHLFS_OT_BOOK_COUNT - 1];
+        chapter := RahlfsChapterNumberAt(book, RahlfsChapterCount(book) - 1);
+      end
+      else
+      begin
+        book := FProject.BookID - 1;
+        chapter := ChapterCountOf(book, FProject.Versification);
+      end;
     end else
     begin
       book := FProject.BookID;
@@ -2596,14 +2692,48 @@ procedure TChapterView.RenderChapterFooter;
   end;
 
   procedure GetNextChapter(var book: integer; var chapter: integer);
+  var
+    OrdIdx, ChIdx, CurChIdx, TotalCh: Integer;
   begin
+    if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(FProject.BookID) then
+    begin
+      TotalCh := RahlfsChapterCount(FProject.BookID);
+      CurChIdx := -1;
+      for ChIdx := 0 to TotalCh - 1 do
+        if RahlfsChapterNumberAt(FProject.BookID, ChIdx) = FProject.Chapter then
+        begin
+          CurChIdx := ChIdx;
+          Break;
+        end;
+      if (CurChIdx >= 0) and (CurChIdx + 1 < TotalCh) then
+      begin
+        book := FProject.BookID;
+        chapter := RahlfsChapterNumberAt(book, CurChIdx + 1);
+      end
+      else
+      begin
+        OrdIdx := RahlfsBookOrderIndex(FProject.BookID);
+        if (OrdIdx >= 0) and (OrdIdx + 1 < RAHLFS_OT_BOOK_COUNT) then
+        begin
+          book := RahlfsOTBookOrder[OrdIdx + 1];
+          chapter := RahlfsChapterNumberAt(book, 0);
+        end
+        else if FProject.Escopo = etONT then
+        begin
+          book := 40;
+          chapter := 1;
+        end;
+      end;
+      Exit;
+    end;
+
     if (FProject.BookID >= FIRST_APOCRYPHA_BOOK) and
-       (FProject.Chapter >= ChapterCountOf(FProject.BookID)) then
+       (FProject.Chapter >= ChapterCountOf(FProject.BookID, FProject.Versification)) then
        exit;
-    if (FProject.BookID = GetLastBook) and (FProject.Chapter = ChapterCountOf(FProject.BookID)) then
+    if (FProject.BookID = GetLastBook) and (FProject.Chapter = ChapterCountOf(FProject.BookID, FProject.Versification)) then
        exit;
 
-    if FProject.Chapter = ChapterCountOf(FProject.BookID) then
+    if FProject.Chapter = ChapterCountOf(FProject.BookID, FProject.Versification) then
     begin
       book := FProject.BookID + 1;
       chapter := 1;
@@ -2624,7 +2754,7 @@ begin
   GetPreviousChapter(pbook, pchapter);
 
   if pbook <> 0 then
-    with Blocks.AddHyperlink(Format('<< %s %d', [LocalizedBookNameByID(pbook), pchapter]), Format('%d,%d,1', [pbook, pchapter])) do
+    with Blocks.AddHyperlink('<< ' + DisplayBookChapter(pbook, pchapter), Format('%d,%d,1', [pbook, pchapter])) do
     begin
       OnClick := @HandleReferenceClick;
       TextStyle.Font.Name  := 'default';
@@ -2652,7 +2782,7 @@ begin
   if nbook <> 0 then
   begin
     Blocks.AddTextBlock(' | ');
-    with Blocks.AddHyperlink(Format('%s %d >>', [LocalizedBookNameByID(nbook), nchapter]), Format('%d,%d,1', [nbook, nchapter])) do
+    with Blocks.AddHyperlink(DisplayBookChapter(nbook, nchapter) + ' >>', Format('%d,%d,1', [nbook, nchapter])) do
     begin
       OnClick := @HandleReferenceClick;
       TextStyle.Font.Name  := 'default';

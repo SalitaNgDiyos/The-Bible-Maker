@@ -3,6 +3,11 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.011 (64-bit Edition) - 2026-11-29
+- New: Added LXX (Rahlfs) OT versification alongside KJV when creating a project, supporting all 53 Rahlfs OT + Deuterocanon books (29,204 verses, Sirach Prologue, and lettered verses such as 3 Kgdms 2:35a-o).
+- New: Each verse in an LXX project preserves its KJV reference in pare_ref (displayed next to the LXX reference and used directly for KJV module import, theWord export, and theWord/Timotheos sync without export-time conversion).
+- New: Updated the Bible tree, Chapter View, Go to Verse lookup, About/NOTICE attributions (STEPBible TVTMS CC BY 4.0 and Eliran Wong LXX-Rahlfs-1935 / CATSS), and added scripts/convert_project_to_rahlfs.py for existing projects.
+
 Version 2.0.0.010 (64-bit Edition) - 2026-11-29
 - Fixed: The book tree in the Apply patch window now uses the colours of the current skin (dark, night, sepia), as it already did in Export patch. Before, its names kept the default text colour and were hard to read on a dark skin.
 

@@ -13,13 +13,15 @@ type
     class procedure RequireValidScope(const Scope: TEscopoTexto); static;
     class procedure CreateSchema(Connection: TSQLite3Connection); static;
     class procedure InsertEmptyPair(InsertQuery: TSQLQuery;
-      const ReferenceID: string); static;
+      const ReferenceID: string; const KJVReferenceID: string = ''); static;
     class procedure PopulatePairs(Connection: TSQLite3Connection;
       Transaction: TSQLTransaction; const Scope: TEscopoTexto;
+      const Versification: TBibleVersification = bvKJV;
       PairLimit: Integer = 0); static;
   public
     class procedure CreateProjectDatabase(const FileName: string;
-      const Scope: TEscopoTexto); static;
+      const Scope: TEscopoTexto;
+      const Versification: TBibleVersification = bvKJV); static;
     {$IFDEF FPCUNIT}
     class procedure CreateProjectDatabaseFixture(const FileName: string;
       const Scope: TEscopoTexto; PairCount: Integer); static;
@@ -118,10 +120,16 @@ begin
 end;
 
 class procedure TProjectDatabaseBootstrap.InsertEmptyPair(
-  InsertQuery: TSQLQuery; const ReferenceID: string);
+  InsertQuery: TSQLQuery; const ReferenceID: string;
+  const KJVReferenceID: string);
 begin
   InsertQuery.Params.ParamByName('pare_id').AsString := ReferenceID;
-  InsertQuery.Params.ParamByName('pare_ref').AsString := ReferenceID;
+  if KJVReferenceID <> '' then
+    InsertQuery.Params.ParamByName('pare_ref').AsString := KJVReferenceID
+  else if Pos(',', ReferenceID) > 0 then
+    InsertQuery.Params.ParamByName('pare_ref').AsString := ''
+  else
+    InsertQuery.Params.ParamByName('pare_ref').AsString := ReferenceID;
   InsertQuery.Params.ParamByName('pare_texto_origem').AsString := '';
   InsertQuery.Params.ParamByName('pare_texto_destino').AsString := '';
   InsertQuery.Params.ParamByName('pare_texto_consulta1').AsString := '';
@@ -134,14 +142,15 @@ end;
 
 class procedure TProjectDatabaseBootstrap.PopulatePairs(
   Connection: TSQLite3Connection; Transaction: TSQLTransaction;
-  const Scope: TEscopoTexto; PairLimit: Integer);
+  const Scope: TEscopoTexto; const Versification: TBibleVersification;
+  PairLimit: Integer);
 var
   InsertQuery: TSQLQuery;
   Enumerator: TBibleReferenceEnumerator;
   InsertedCount: Integer;
 begin
   InsertQuery := TSQLQuery.Create(nil);
-  Enumerator := TBibleReferenceEnumerator.Create(Scope);
+  Enumerator := TBibleReferenceEnumerator.Create(Scope, Versification);
   InsertedCount := 0;
   try
     InsertQuery.DataBase := Connection;
@@ -161,7 +170,12 @@ begin
     while Enumerator.MoveNext and
       ((PairLimit = 0) or (InsertedCount < PairLimit)) do
     begin
-      InsertEmptyPair(InsertQuery, Enumerator.ReferenceID);
+      if Versification = bvLXXRahlfs then
+        InsertEmptyPair(InsertQuery, Enumerator.ReferenceID,
+          Enumerator.KJVReferenceID)
+      else
+        InsertEmptyPair(InsertQuery, Enumerator.ReferenceID,
+          Enumerator.ReferenceID);
       Inc(InsertedCount);
     end;
   finally
@@ -171,7 +185,8 @@ begin
 end;
 
 class procedure TProjectDatabaseBootstrap.CreateProjectDatabase(
-  const FileName: string; const Scope: TEscopoTexto);
+  const FileName: string; const Scope: TEscopoTexto;
+  const Versification: TBibleVersification);
 var
   Connection: TSQLite3Connection;
   Transaction: TSQLTransaction;
@@ -191,7 +206,10 @@ begin
     Transaction.StartTransaction;
     try
       CreateSchema(Connection);
-      PopulatePairs(Connection, Transaction, Scope);
+      PopulatePairs(Connection, Transaction, Scope, Versification);
+      if Versification = bvLXXRahlfs then
+        Connection.ExecuteDirect(
+          'INSERT INTO info (id, valor) VALUES (''project.versification'', ''lxx_rahlfs'')');
       Transaction.Commit;
     except
       on E: Exception do
@@ -240,7 +258,7 @@ begin
     Transaction.StartTransaction;
     try
       CreateSchema(Connection);
-      PopulatePairs(Connection, Transaction, Scope, PairCount);
+      PopulatePairs(Connection, Transaction, Scope, bvKJV, PairCount);
       Transaction.Commit;
     except
       on E: Exception do

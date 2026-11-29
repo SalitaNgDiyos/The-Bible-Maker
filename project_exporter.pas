@@ -82,6 +82,7 @@ type
   TProjectExporter = class
   private
     FScope: TEscopoTexto;
+    FVersification: TBibleVersification;
     FVerseRepository: TProjectVerseRepository;
     FVerseRenderBuffer: TVerseRenderBuffer;
     FActiveConcordance: TConcordance;
@@ -111,6 +112,9 @@ type
       Errors: TStringList; const FileName: string); static;
 
     class function IsApocryphaReference(const ReferenceID: string): Boolean; static;
+    function BuildKJVLineIndexMap(Lines: TStringList): TFPHashList;
+    procedure AppendLineForExport(Lines, ApocLines, ApocRefs: TStringList;
+      KjvMap: TFPHashList; const RefID, KjvRefID, RenderedLine: string);
     procedure AddIndexedConcordanceOccurrence(
       const Data: TConcordanceOccurrenceData);
     function PlainVerseText(const XML: string): string;
@@ -130,7 +134,8 @@ type
     constructor Create(AScope: TEscopoTexto; AVerseRepository: TProjectVerseRepository;
       AVerseRenderBuffer: TVerseRenderBuffer);
     procedure Attach(AScope: TEscopoTexto; AVerseRepository: TProjectVerseRepository;
-      AVerseRenderBuffer: TVerseRenderBuffer);
+      AVerseRenderBuffer: TVerseRenderBuffer;
+      AVersification: TBibleVersification = bvKJV);
     { Partial export: only these verses ("book,chapter,verse", the list must be
       Sorted) are written; the others are left blank (theWord keeps its
       line positions) or left out (e-Sword, MySword, USFM, USFX). nil: all. }
@@ -167,6 +172,9 @@ const
 
 implementation
 
+uses
+  bible_versification;
+
 resourcestring
   SExportWarningReportFailed = 'Could not save the export warnings report: %s';
 
@@ -178,11 +186,80 @@ begin
 end;
 
 procedure TProjectExporter.Attach(AScope: TEscopoTexto;
-  AVerseRepository: TProjectVerseRepository; AVerseRenderBuffer: TVerseRenderBuffer);
+  AVerseRepository: TProjectVerseRepository; AVerseRenderBuffer: TVerseRenderBuffer;
+  AVersification: TBibleVersification);
 begin
   FScope := AScope;
+  FVersification := AVersification;
   FVerseRepository := AVerseRepository;
   FVerseRenderBuffer := AVerseRenderBuffer;
+end;
+
+function TProjectExporter.BuildKJVLineIndexMap(Lines: TStringList): TFPHashList;
+var
+  Enum: TBibleReferenceEnumerator;
+  Idx: PtrUInt;
+begin
+  Result := nil;
+  if FVersification <> bvLXXRahlfs then
+    Exit;
+  Result := TFPHashList.Create;
+  Enum := TBibleReferenceEnumerator.Create(FScope, bvKJV);
+  try
+    Idx := 0;
+    while Enum.MoveNext do
+    begin
+      Lines.Add('');
+      Inc(Idx);
+      Result.Add(Enum.ReferenceID, Pointer(Idx));
+    end;
+  finally
+    Enum.Free;
+  end;
+end;
+
+procedure TProjectExporter.AppendLineForExport(Lines, ApocLines, ApocRefs: TStringList;
+  KjvMap: TFPHashList; const RefID, KjvRefID, RenderedLine: string);
+var
+  RawPtr: Pointer;
+  LineIdx: PtrUInt;
+begin
+  if Assigned(KjvMap) then
+  begin
+    if Trim(KjvRefID) <> '' then
+    begin
+      RawPtr := KjvMap.Find(Trim(KjvRefID));
+      if RawPtr <> nil then
+      begin
+        LineIdx := PtrUInt(RawPtr) - 1;
+        if LineIdx < PtrUInt(Lines.Count) then
+        begin
+          if Lines[LineIdx] = '' then
+            Lines[LineIdx] := RenderedLine
+          else if Trim(RenderedLine) <> '' then
+            Lines[LineIdx] := Lines[LineIdx] + ' ' + RenderedLine;
+          Exit;
+        end;
+      end;
+    end;
+    if IsApocryphaReference(RefID) and (Trim(RenderedLine) <> '') then
+    begin
+      ApocLines.Add(RenderedLine);
+      ApocRefs.Add(RefID);
+    end;
+    Exit;
+  end;
+
+  if IsApocryphaReference(RefID) then
+  begin
+    if Trim(RenderedLine) <> '' then
+    begin
+      ApocLines.Add(RenderedLine);
+      ApocRefs.Add(RefID);
+    end;
+  end
+  else
+    Lines.Add(RenderedLine);
 end;
 
 function TProjectExporter.IsSelected(const ReferenceID: string): Boolean;
@@ -528,6 +605,7 @@ var
   ProjectionBaseMessage: string;
   Reference: string;
   FirstLine: Integer;
+  KjvMap: TFPHashList;
   Staging: TExportFileStaging;
 begin
   Result := Default(TExportResult);
@@ -535,15 +613,17 @@ begin
   ApocLines := nil;
   ApocRefs := nil;
   Errors := nil;
+  KjvMap := nil;
   Staging := nil;
   try
     try
     RequireDependencies;
-    ConfigureProgressBar(ProgressBar, QLinhas[FScope]);
+    ConfigureProgressBar(ProgressBar, DeclaredBibleVerseCount(FScope, FVersification));
     Lines := TStringList.Create;
     ApocLines := TStringList.Create;
     ApocRefs := TStringList.Create;
     Errors := TStringList.Create;
+    KjvMap := BuildKJVLineIndexMap(Lines);
 
     if Assigned(StartSession) then
       StartSession;
@@ -598,16 +678,9 @@ begin
           end;
         end;
 
-        if IsApocryphaReference(FVerseRepository.CurrentReferenceID) then
-        begin
-          if Trim(RenderedLine) <> '' then
-          begin
-            ApocLines.Add(RenderedLine);
-            ApocRefs.Add(FVerseRepository.CurrentReferenceID);
-          end;
-        end
-        else
-          Lines.Add(RenderedLine);
+        AppendLineForExport(Lines, ApocLines, ApocRefs, KjvMap,
+          FVerseRepository.CurrentReferenceID,
+          FVerseRepository.CurrentKJVReferenceID, RenderedLine);
 
         AdvanceProgressBar(ProgressBar, 50);
         FVerseRepository.Next;
@@ -675,6 +748,7 @@ var
   CorruptionDetails: string;
   RenderMode: TRenderInterlinearMode;
   Selected: Boolean;
+  KjvMap: TFPHashList;
   Staging: TExportFileStaging;
 begin
   Result := Default(TExportResult);
@@ -682,15 +756,17 @@ begin
   ApocLines := nil;
   ApocRefs := nil;
   Errors := nil;
+  KjvMap := nil;
   Staging := nil;
   try
     try
     RequireDependencies;
-    ConfigureProgressBar(ProgressBar, QLinhas[FScope]);
+    ConfigureProgressBar(ProgressBar, DeclaredBibleVerseCount(FScope, FVersification));
     Lines := TStringList.Create;
     ApocLines := TStringList.Create;
     ApocRefs := TStringList.Create;
     Errors := TStringList.Create;
+    KjvMap := BuildKJVLineIndexMap(Lines);
     if SameText(ExtractFileExt(FileName), '.mybible') then
       RenderMode := rimMySword
     else
@@ -738,16 +814,9 @@ begin
             end;
           end;
 
-        if IsApocryphaReference(FVerseRepository.CurrentReferenceID) then
-        begin
-          if Trim(RenderedLine) <> '' then
-          begin
-            ApocLines.Add(RenderedLine);
-            ApocRefs.Add(FVerseRepository.CurrentReferenceID);
-          end;
-        end
-        else
-          Lines.Add(RenderedLine);
+        AppendLineForExport(Lines, ApocLines, ApocRefs, KjvMap,
+          FVerseRepository.CurrentReferenceID,
+          FVerseRepository.CurrentKJVReferenceID, RenderedLine);
 
         AdvanceProgressBar(ProgressBar, 50);
         FVerseRepository.Next;

@@ -29,6 +29,7 @@ type
     ProjectName: string;
     ProjectFileName: string;
     Scope: TEscopoTexto;
+    Versification: TBibleVersification;
     TokenizerVersion: Integer;
     HasCustomStatusCatalog: Boolean;
     StatusDefinitions: TStatusDefinitions;
@@ -57,6 +58,7 @@ begin
   Result.ProjectName := ProjectName;
   Result.ProjectFileName := '';
   Result.Scope := etNT;
+  Result.Versification := bvKJV;
   Result.TokenizerVersion := TTokenizerFactory.LATEST_VERSION;
   Result.HasCustomStatusCatalog := False;
   SetLength(Result.StatusDefinitions, 0);

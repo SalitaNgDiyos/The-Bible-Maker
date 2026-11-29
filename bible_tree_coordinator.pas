@@ -39,6 +39,7 @@ type
   TBibleTreeCoordinator = class
   private
     FTree: TTreeView;
+    FVersification: TBibleVersification;
     FKeyMap: specialize TFPGMap<PtrUInt, TTreeNode>;
     FCanon: array of PtrUInt;      // every verse key in the standard order
     FCanonText: string;            // the standard order as order text
@@ -67,6 +68,8 @@ type
   public
     destructor Destroy; override;
     constructor Create(ATree: TTreeView = nil);
+    property Versification: TBibleVersification read FVersification
+      write FVersification;
     { After books, chapters or verses were deleted the tree lists only what
       is still in the project. Nil: every verse of the Bible is listed. }
     procedure SetExistingReferences(Refs: TStrings);
@@ -104,6 +107,9 @@ type
   end;
 
 implementation
+
+uses
+  lxx_rahlfs_versification;
 
 const
   LAST_OT_BOOK_ID = 39;   // Malachi; the apocrypha books follow it
@@ -201,20 +207,36 @@ begin
   case Node.Level of
     0:
       begin
-        BookIndex := Integer(NodeValue) - OffsetLivros[Scope] - 1;
-        if (BookIndex >= 0) and (BookIndex < QLivros[Scope]) then
-          Result := LocalizedBookName(Scope, BookIndex)
+        if (FVersification = bvLXXRahlfs) and IsRahlfsOTBook(Integer(NodeValue)) then
+          Result := RahlfsBookName(Integer(NodeValue))
         else
-          Result := Node.Text;
+        begin
+          BookIndex := Integer(NodeValue) - OffsetLivros[Scope] - 1;
+          if (BookIndex >= 0) and (BookIndex < QLivros[Scope]) then
+            Result := LocalizedBookName(Scope, BookIndex)
+          else
+            Result := Node.Text;
+        end;
       end;
     1:
       if NodeValue > 0 then
-        Result := IntToStr(TreeKeyChapter(NodeValue))
+      begin
+        if (FVersification = bvLXXRahlfs) and IsRahlfsOTBook(TreeKeyBook(NodeValue)) then
+          Result := RahlfsChapterLabel(TreeKeyBook(NodeValue), TreeKeyChapter(NodeValue))
+        else
+          Result := IntToStr(TreeKeyChapter(NodeValue));
+      end
       else
         Result := Node.Text;
     2:
       if NodeValue > 0 then
-        Result := IntToStr(TreeKeyVerse(NodeValue))
+      begin
+        if (FVersification = bvLXXRahlfs) and IsRahlfsOTBook(TreeKeyBook(NodeValue)) then
+          Result := RahlfsVerseLabel(TreeKeyBook(NodeValue),
+            TreeKeyChapter(NodeValue), TreeKeyVerse(NodeValue))
+        else
+          Result := IntToStr(TreeKeyVerse(NodeValue));
+      end
       else
         Result := Node.Text;
   else
@@ -385,6 +407,51 @@ var
     end;
   end;
 
+  procedure PopulateRahlfsOT;
+  var
+    I, ChIdx, VIdx, BookID, ChapterNum, VerseCount: Integer;
+    BNode, CNode, VNode: TTreeNode;
+  begin
+    for I := 0 to RAHLFS_OT_BOOK_COUNT - 1 do
+    begin
+      BookID := RahlfsOTBookOrder[I];
+      BNode := FTree.Items.Add(nil, RahlfsBookName(BookID));
+      BNode.Data := Pointer(PtrUInt(BookID));
+      SetNodeStatus(BNode, InitialStatus);
+      for ChIdx := 0 to RahlfsChapterCount(BookID) - 1 do
+      begin
+        ChapterNum := RahlfsChapterNumberAt(BookID, ChIdx);
+        CNode := FTree.Items.AddChild(BNode, RahlfsChapterLabel(BookID, ChapterNum));
+        CNode.Data := Pointer(TreeChapterKey(BookID, ChapterNum));
+        SetNodeStatus(CNode, InitialStatus);
+        VerseCount := RahlfsVerseCount(BookID, ChapterNum);
+        for VIdx := 1 to VerseCount do
+        begin
+          if not HasRow(BookID, ChapterNum, VIdx) then
+            Continue;
+          VNode := FTree.Items.AddChild(CNode,
+            RahlfsVerseLabel(BookID, ChapterNum, VIdx));
+          VNode.Data := Pointer(TreeVerseKey(BookID, ChapterNum, VIdx));
+          SetNodeStatus(VNode, InitialStatus);
+        end;
+        if CNode.Count = 0 then
+        begin
+          CNode.Delete;
+          Continue;
+        end;
+        ApplyAggregateStatus(Scope, CNode, StatusDefinitions,
+          AggregateImageResolver);
+      end;
+      if BNode.Count = 0 then
+      begin
+        BNode.Delete;
+        Continue;
+      end;
+      ApplyAggregateStatus(Scope, BNode, StatusDefinitions,
+        AggregateImageResolver);
+    end;
+  end;
+
 begin
   if not Assigned(FTree) then
     Exit;
@@ -396,7 +463,65 @@ begin
   begin
     FTree.BeginUpdate;
     try
-      for BookIndex := 0 to QLivros[Scope] - 1 do
+      if FVersification = bvLXXRahlfs then
+      begin
+        if Scope in [etOT, etONT] then
+          PopulateRahlfsOT;
+        AddApocryphaBooks;
+        ApocryphaAdded := True;
+        if Scope in [etNT, etONT] then
+        begin
+          for BookIndex := 0 to QLivros[etNT] - 1 do
+          begin
+            BookNode := FTree.Items.Add(nil, LocalizedBookName(etNT, BookIndex));
+            BookNode.Data := Pointer(PtrUInt(BookIndex + OffsetLivros[etNT] + 1));
+            SetNodeStatus(BookNode, InitialStatus);
+            for ChapterIndex := 0 to QCapitulos[etNT][BookIndex] - 1 do
+            begin
+              ChapterNode := FTree.Items.AddChild(BookNode, IntToStr(ChapterIndex + 1));
+              ChapterNode.Data := Pointer(TreeChapterKey(
+                BookIndex + OffsetLivros[etNT] + 1, ChapterIndex + 1));
+              SetNodeStatus(ChapterNode, InitialStatus);
+              for VerseIndex := 0 to QVersiculos[etNT][QCapLivros[etNT][BookIndex] + ChapterIndex - 1] - 1 do
+              begin
+                if not HasRow(BookIndex + OffsetLivros[etNT] + 1, ChapterIndex + 1,
+                  VerseIndex + 1) then
+                  Continue;
+                VerseNode := FTree.Items.AddChild(ChapterNode, IntToStr(VerseIndex + 1));
+                VerseNode.Data := Pointer(TreeVerseKey(
+                  BookIndex + OffsetLivros[etNT] + 1, ChapterIndex + 1, VerseIndex + 1));
+                SetNodeStatus(VerseNode, InitialStatus);
+              end;
+              if ChapterNode.Count = 0 then
+              begin
+                ChapterNode.Delete;
+                Continue;
+              end;
+              ApplyAggregateStatus(Scope, ChapterNode, StatusDefinitions,
+                AggregateImageResolver);
+            end;
+            if BookNode.Count = 0 then
+            begin
+              BookNode.Delete;
+              Continue;
+            end;
+            ApplyAggregateStatus(Scope, BookNode, StatusDefinitions,
+              AggregateImageResolver);
+          end;
+        end;
+        RebuildKeyMap;
+        FCanon := nil;
+        for VerseNode in FTree.Items do
+          if VerseNode.Level = 2 then
+          begin
+            SetLength(FCanon, Length(FCanon) + 1);
+            FCanon[High(FCanon)] := PtrUInt(VerseNode.Data);
+          end;
+        FCanonText := BuildCanonicalText;
+      end
+      else
+      begin
+        for BookIndex := 0 to QLivros[Scope] - 1 do
       begin
         { the apocrypha books go between Malachi and Matthew }
         if (not ApocryphaAdded) and
@@ -444,6 +569,7 @@ begin
         AddApocryphaBooks;
       RebuildKeyMap;
       FCanonText := BuildOrderText;
+      end;
     finally
       FTree.EndUpdate;
     end;
