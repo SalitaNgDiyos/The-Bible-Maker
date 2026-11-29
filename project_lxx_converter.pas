@@ -47,9 +47,24 @@ var
   Pid, RahlfsID, KjvID, ColListSql, ParamListSql, ColType: string;
   Parts: TStringArray;
   Enum: TBibleReferenceEnumerator;
+  OldMarker, NewMarker: string;
   RawPtr: Pointer;
   SourceIdx: PtrUInt;
   MatchedRow: TRowCells;
+
+  procedure ClearTableIfExists(const TableName: string);
+  var
+    HasTable: Boolean;
+  begin
+    Qry.Close;
+    Qry.SQL.Text := 'SELECT 1 FROM sqlite_master WHERE type = ''table'' AND name = :name';
+    Qry.Params.ParamByName('name').AsUTF8String := TableName;
+    Qry.Open;
+    HasTable := not Qry.EOF;
+    Qry.Close;
+    if HasTable then
+      Conn.ExecuteDirect('DELETE FROM ' + TableName);
+  end;
 
   procedure BindRowAndExec(const Cells: TRowCells);
   var
@@ -250,6 +265,54 @@ begin
 
       Conn.ExecuteDirect(
         'INSERT OR REPLACE INTO info (id, valor) VALUES (''project.versification'', ''lxx_rahlfs'')');
+
+      { Clear stale KJV association memory so OpenProject rebuilds it from the
+        new Rahlfs verse IDs without orphaned amo_reference rows. }
+      ClearTableIfExists('association_memory_occurrences');
+      ClearTableIfExists('traducoes');
+      ClearTableIfExists('sintagmas_locucoes_origem');
+      ClearTableIfExists('sintagmas_locucoes_destino');
+      ClearTableIfExists('locucoes_origem');
+      ClearTableIfExists('locucoes_destino');
+
+      Conn.ExecuteDirect(
+        'INSERT OR REPLACE INTO info (id, valor) VALUES (''association.memory.built_revision'', ''0'')');
+      Conn.ExecuteDirect(
+        'INSERT OR REPLACE INTO info (id, valor) VALUES (''tree.order'', '''')');
+
+      { Remap saved bookmark (marcador) if its old KJV pare_id moved or disappeared. }
+      Qry.Close;
+      Qry.SQL.Text := 'SELECT valor FROM info WHERE id = ''marcador''';
+      Qry.Open;
+      if not Qry.EOF then
+        OldMarker := Trim(Qry.Fields[0].AsUTF8String)
+      else
+        OldMarker := '';
+      Qry.Close;
+
+      if OldMarker <> '' then
+      begin
+        Qry.SQL.Text := 'SELECT 1 FROM pares WHERE pare_id = :id';
+        Qry.Params.ParamByName('id').AsUTF8String := OldMarker;
+        Qry.Open;
+        if Qry.EOF then
+        begin
+          Qry.Close;
+          Qry.SQL.Text := 'SELECT pare_id FROM pares WHERE pare_ref = :ref LIMIT 1';
+          Qry.Params.ParamByName('ref').AsUTF8String := OldMarker;
+          Qry.Open;
+          if not Qry.EOF then
+            NewMarker := Qry.Fields[0].AsUTF8String
+          else
+            NewMarker := '1,1,1';
+          Qry.Close;
+          Qry.SQL.Text := 'INSERT OR REPLACE INTO info (id, valor) VALUES (''marcador'', :val)';
+          Qry.Params.ParamByName('val').AsUTF8String := NewMarker;
+          Qry.ExecSQL;
+        end
+        else
+          Qry.Close;
+      end;
 
       Trans.Commit;
       Conn.Close;
