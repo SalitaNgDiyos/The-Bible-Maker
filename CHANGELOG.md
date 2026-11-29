@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.008 (2026-11-29) — Destination 2: Same Replace Question for Both Destinations
+### 0. Version 2.0.0.009 (2026-11-29) — Updates No Longer Fail on "No Checksum"
+
+* **Updater (`app_updater.pas`):** Fixed: an update could fail with "No checksum for TheBibleMaker-...-linux-x86_64.zip in SHA256SUMS.txt" even though the file is listed there. The updater now checks the download against the SHA-256 that GitHub itself lists for the file, and uses SHA256SUMS.txt as the second source (also when that file has stray characters before a line). A failed check now shows what was received, so the cause can be found.
+
+### 0a. Version 2.0.0.008 (2026-11-29) — Destination 2: Same Replace Question for Both Destinations
 
 * **Replace / clear text (`FormProjectProperties.pas`, `Project.pas`, `current_verse_workspace.pas`, `project_patch_applier.pas`):** Destination 2: replacing or clearing the text of either destination now asks the same question as the Destination always did: Yes keeps the word links by remapping them to the new text, No replaces the text and clears that destination's links, Cancel keeps the current text. This works whether it is the destination you are working on or not. Before, the destination you were not working on was treated as Reference 1 (no question, links left as they were), and Destination 2 always kept its links.
 * **Names (`FormProjectProperties.pas`):** Destination 2: Project Properties names the two texts Destination 1 and Destination 2 (tabs, Replace and Clear buttons and their messages) instead of Destination and Reference 1.

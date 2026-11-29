@@ -46,6 +46,7 @@ type
     AssetUrl: string;
     AssetSize: Int64;
     SumsUrl: string;
+    AssetDigest: string;  // SHA-256 GitHub lists for the package ('' if none)
   end;
 
   TUpdateProgressEvent = procedure(ADone, ATotal: Int64) of object;
@@ -478,6 +479,12 @@ begin
             Info.AssetName := Name;
             Info.AssetUrl := TJSONObject(A).Get('browser_download_url', '');
             Info.AssetSize := TJSONObject(A).Get('size', Int64(0));
+            { GitHub lists each file's SHA-256 as "sha256:<hex>" }
+            Info.AssetDigest := LowerCase(Trim(TJSONObject(A).Get('digest', '')));
+            if Copy(Info.AssetDigest, 1, 7) = 'sha256:' then
+              Delete(Info.AssetDigest, 1, 7)
+            else
+              Info.AssetDigest := '';
           end
           else if SameText(Name, UpdateSumsAsset) then
             Info.SumsUrl := TJSONObject(A).Get('browser_download_url', '');
@@ -499,6 +506,17 @@ begin
 end;
 
 { Finds "<hash>  <name>" in a sha256sum-style listing. }
+function IsHex64(const S: string): Boolean;
+var
+  i: Integer;
+begin
+  Result := Length(S) = 64;
+  if Result then
+    for i := 1 to 64 do
+      if not (S[i] in ['0'..'9', 'a'..'f', 'A'..'F']) then
+        Exit(False);
+end;
+
 function HashFromSums(const Sums, FileName: string): string;
 var
   L: TStringList;
@@ -521,6 +539,24 @@ begin
       if SameText(Nm, FileName) then
       begin
         Result := LowerCase(Copy(Line, 1, p - 1));
+        Exit;
+      end;
+    end;
+    { tolerate stray bytes before the hash (a byte-order mark, other text):
+      the 64 hex characters just before the file name }
+    for i := 0 to L.Count - 1 do
+    begin
+      Line := L[i];
+      p := Pos(FileName, Line);
+      if p = 0 then
+        Continue;
+      Nm := TrimRight(Copy(Line, 1, p - 1));
+      if (Nm <> '') and (Nm[Length(Nm)] = '*') then
+        Delete(Nm, Length(Nm), 1);
+      Nm := TrimRight(Nm);
+      if (Length(Nm) >= 64) and IsHex64(Copy(Nm, Length(Nm) - 63, 64)) then
+      begin
+        Result := LowerCase(Copy(Nm, Length(Nm) - 63, 64));
         Exit;
       end;
     end;
@@ -552,7 +588,7 @@ begin
   StageDir := '';
   Tracker := nil;
   try
-    if (Info.AssetUrl = '') or (Info.SumsUrl = '') then
+    if (Info.AssetUrl = '') or ((Info.SumsUrl = '') and not IsHex64(Info.AssetDigest)) then
       raise Exception.Create('The release has no ' + UpdateSumsAsset +
         ' or no package for this platform, so it cannot be verified.');
     Root := IncludeTrailingPathDelimiter(WorkRoot) + Info.Version + PathDelim;
@@ -566,7 +602,15 @@ begin
     Client := NewClient;
     Tracker := TDownloadTracker.Create;
     try
-      Sums := Client.Get(Info.SumsUrl);
+      Sums := '';
+      if Info.SumsUrl <> '' then
+      try
+        Sums := Client.Get(Info.SumsUrl);
+      except
+        { GitHub's own checksum below is enough on its own }
+        if not IsHex64(Info.AssetDigest) then
+          raise;
+      end;
       Client.OnDataReceived := @Tracker.DataReceived;
       Tracker.OnProgress := AProgress;
       F := TFileStream.Create(Zip, fmCreate);
@@ -579,10 +623,20 @@ begin
       Client.Free;
     end;
 
-    Want := HashFromSums(Sums, Info.AssetName);
-    if Want = '' then
-      raise Exception.Create('No checksum for ' + Info.AssetName + ' in ' + UpdateSumsAsset + '.');
+    { GitHub's listed SHA-256 first, then the release's SHA256SUMS.txt }
     Got := Sha256OfFile(Zip);
+    Want := '';
+    if IsHex64(Info.AssetDigest) then
+      Want := Info.AssetDigest;
+    if (Want = '') or not SameText(Want, Got) then
+      if SameText(HashFromSums(Sums, Info.AssetName), Got) then
+        Want := Got
+      else if Want = '' then
+        Want := HashFromSums(Sums, Info.AssetName);
+    if Want = '' then
+      raise Exception.Create('No checksum for ' + Info.AssetName + ' in ' + UpdateSumsAsset +
+        '. Received: ' + Copy(StringReplace(StringReplace(Sums, #13, ' ', [rfReplaceAll]),
+        #10, ' ', [rfReplaceAll]), 1, 160));
     if not SameText(Want, Got) then
       raise Exception.Create('Download is corrupt (checksum mismatch); it was discarded.');
 
