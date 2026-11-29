@@ -20,7 +20,11 @@ type
 
   TTranslationAlternativeData = record
     Translation: string;
+    { Total uses: this project's links plus LinkedOccurrences. }
     Occurrences: Integer;
+    { Uses found in linked (read-only) projects. They have no verses in this
+      project, so they are not part of Matches. }
+    LinkedOccurrences: Integer;
     Matches: TTranslationPairMatchArray;
   end;
 
@@ -104,6 +108,13 @@ type
     FNextBulkSourcePhraseId: Integer;
     FNextBulkTargetPhraseId: Integer;
     FOnRebuildProgress: TAssociationMemoryRebuildProgressEvent;
+    FDatabasePath: string;
+    FLinkedDatabases: TFPList;
+    FLastLinkedCheck: QWord;
+    procedure CloseLinkedDatabases;
+    procedure CheckLinkedDatabasesChanged(Force: Boolean);
+    procedure AddLinkedAlternatives(var Alternatives: TTranslationAlternativeDataArray;
+      const Key: string);
     function GetOrCreateSourcePhraseId(const Phrase: string): Integer;
     function FindSourcePhraseId(const Phrase: string): Integer;
     function InsertSourcePhraseId(const Phrase: string): Integer;
@@ -172,6 +183,16 @@ type
       Handler: TConcordanceOccurrenceEvent);
     function GetUnindexedAssociatedReferences: TStringList;
     function GetTranslationAlternatives(Syntagm: TSyntagm): string;
+    { Live, read-only links to the association memory of other .tbm/.bib
+      projects. Their word links are offered next to this project's own in
+      the translation memory and in statistical suggestions. The linked files
+      are never written. Returns a report line for every path. }
+    function SetLinkedDatabases(Paths: TStrings): string;
+    function LinkedDatabaseCount: Integer;
+    { Re-reads linked projects that were saved since the last lookup. }
+    procedure RefreshLinkedMemory;
+    class function InspectLinkedDatabase(const Path: string;
+      out PairCount: Integer; out ErrorMessage: string): Boolean; static;
     property OnRebuildProgress: TAssociationMemoryRebuildProgressEvent
       read FOnRebuildProgress write FOnRebuildProgress;
   end;
@@ -208,7 +229,8 @@ end;
 
 procedure AddTranslationAlternative(
   var Alternatives: TTranslationAlternativeDataArray;
-  const SourcePhrase, Translation: string; Occurrences: Integer);
+  const SourcePhrase, Translation: string; Occurrences: Integer;
+  IsLinked: Boolean = False);
 var
   AlternativeIndex: Integer;
 begin
@@ -216,16 +238,25 @@ begin
     if Alternatives[AlternativeIndex].Translation = Translation then
     begin
       Inc(Alternatives[AlternativeIndex].Occurrences, Occurrences);
-      AddTranslationPairMatch(Alternatives[AlternativeIndex].Matches,
-        SourcePhrase, Translation, Occurrences);
+      if IsLinked then
+        Inc(Alternatives[AlternativeIndex].LinkedOccurrences, Occurrences)
+      else
+        AddTranslationPairMatch(Alternatives[AlternativeIndex].Matches,
+          SourcePhrase, Translation, Occurrences);
       Exit;
     end;
   AlternativeIndex := Length(Alternatives);
   SetLength(Alternatives, AlternativeIndex + 1);
   Alternatives[AlternativeIndex].Translation := Translation;
   Alternatives[AlternativeIndex].Occurrences := Occurrences;
-  AddTranslationPairMatch(Alternatives[AlternativeIndex].Matches,
-    SourcePhrase, Translation, Occurrences);
+  if IsLinked then
+    Alternatives[AlternativeIndex].LinkedOccurrences := Occurrences
+  else
+  begin
+    Alternatives[AlternativeIndex].LinkedOccurrences := 0;
+    AddTranslationPairMatch(Alternatives[AlternativeIndex].Matches,
+      SourcePhrase, Translation, Occurrences);
+  end;
 end;
 
 procedure SortTranslationAlternatives(
@@ -326,6 +357,331 @@ procedure SetTaggedKeyRange(Params: TParams; const FirstName,
 begin
   Params.ParamByName(FirstName).AsString := Key + '<';
   Params.ParamByName(AfterName).AsString := Key + '=';
+end;
+
+type
+  { Read-only live handle to another .tbm/.bib file's association memory. }
+  TLinkedMemorySource = class
+  private
+    FPath: string;
+    FDisplayName: string;
+    FLastTime: Int64;
+    FLastSize: Int64;
+    FLastWalTime: Int64;
+    FLastWalSize: Int64;
+    FConn: TSQLite3Connection;
+    FTrans: TSQLTransaction;
+    class procedure GetFileStamp(const Path: string;
+      out FileTime, FileSize: Int64); static;
+    procedure OpenConnection;
+    procedure CloseConnection;
+    procedure EndReadTransaction;
+  public
+    constructor Create(const APath: string);
+    destructor Destroy; override;
+    function HasRequiredTables: Boolean;
+    function HasChangedOnDisk: Boolean;
+    procedure Reopen;
+    procedure QueryAlternatives(const Key: string;
+      var Alternatives: TTranslationAlternativeDataArray);
+    procedure PreloadAlternatives(MissingKeys: TStringList;
+      Cache: TStringList);
+    procedure CollectSuggestions(const Key, KeyWithoutMorph: string;
+      Candidates: TStringList);
+    property Path: string read FPath;
+    property DisplayName: string read FDisplayName;
+  end;
+
+class procedure TLinkedMemorySource.GetFileStamp(const Path: string;
+  out FileTime, FileSize: Int64);
+var
+  SR: TSearchRec;
+begin
+  FileTime := 0;
+  FileSize := -1;
+  if SysUtils.FindFirst(Path, faAnyFile, SR) = 0 then
+  begin
+    FileTime := SR.Time;
+    FileSize := SR.Size;
+    SysUtils.FindClose(SR);
+  end;
+end;
+
+procedure TLinkedMemorySource.OpenConnection;
+begin
+  GetFileStamp(FPath, FLastTime, FLastSize);
+  GetFileStamp(FPath + '-wal', FLastWalTime, FLastWalSize);
+  if not FileExists(FPath) then
+    Exit;
+
+  FTrans := TSQLTransaction.Create(nil);
+  FConn := TSQLite3Connection.Create(nil);
+  try
+    FConn.DatabaseName := FPath;
+    FConn.CharSet := 'UTF8';
+    FConn.OpenFlags := [sofReadOnly];
+    FConn.Transaction := FTrans;
+    FConn.Open;
+    TSQLite3ConnectionAccess(FConn).execsql('pragma query_only = on');
+    TSQLite3ConnectionAccess(FConn).execsql('pragma busy_timeout = 500');
+  except
+    CloseConnection;
+    raise;
+  end;
+end;
+
+procedure TLinkedMemorySource.CloseConnection;
+begin
+  if Assigned(FConn) then
+  begin
+    try
+      EndReadTransaction;
+    except
+    end;
+    try
+      if FConn.Connected then
+        FConn.Close;
+    except
+    end;
+    try
+      FConn.Transaction := nil;
+    except
+    end;
+    FreeAndNil(FConn);
+  end;
+  FreeAndNil(FTrans);
+end;
+
+procedure TLinkedMemorySource.EndReadTransaction;
+begin
+  if Assigned(FTrans) and FTrans.Active then
+    FTrans.Rollback;
+end;
+
+constructor TLinkedMemorySource.Create(const APath: string);
+begin
+  inherited Create;
+  FPath := ExpandFileName(APath);
+  FDisplayName := ChangeFileExt(ExtractFileName(FPath), '');
+  OpenConnection;
+end;
+
+destructor TLinkedMemorySource.Destroy;
+begin
+  CloseConnection;
+  inherited Destroy;
+end;
+
+function TLinkedMemorySource.HasRequiredTables: Boolean;
+var
+  Q: TSQLQuery;
+begin
+  Result := False;
+  if not Assigned(FConn) or not FConn.Connected then
+    Exit;
+  Q := TSQLQuery.Create(nil);
+  try
+    try
+      Q.DataBase := FConn;
+      Q.Transaction := FTrans;
+      Q.SQL.Text :=
+        'select count(*) from sqlite_master where type = ''table'' ' +
+        'and name in (''traducoes'', ''locucoes_origem'', ' +
+        '''locucoes_destino'', ''sintagmas_locucoes_origem'')';
+      Q.Open;
+      Result := not Q.EOF and (Q.Fields[0].AsInteger = 4);
+      Q.Close;
+    except
+      Result := False;
+    end;
+  finally
+    EndReadTransaction;
+    Q.Free;
+  end;
+end;
+
+function TLinkedMemorySource.HasChangedOnDisk: Boolean;
+var
+  CurTime, CurSize, CurWalTime, CurWalSize: Int64;
+begin
+  GetFileStamp(FPath, CurTime, CurSize);
+  GetFileStamp(FPath + '-wal', CurWalTime, CurWalSize);
+  Result := (CurTime <> FLastTime) or (CurSize <> FLastSize) or
+    (CurWalTime <> FLastWalTime) or (CurWalSize <> FLastWalSize);
+end;
+
+procedure TLinkedMemorySource.Reopen;
+begin
+  CloseConnection;
+  try
+    OpenConnection;
+    if Assigned(FConn) and not HasRequiredTables then
+      CloseConnection;
+  except
+    CloseConnection;
+  end;
+end;
+
+procedure TLinkedMemorySource.QueryAlternatives(const Key: string;
+  var Alternatives: TTranslationAlternativeDataArray);
+var
+  Q: TSQLQuery;
+begin
+  if not Assigned(FConn) or not FConn.Connected or (Key = '') then
+    Exit;
+  Q := TSQLQuery.Create(nil);
+  try
+    try
+      Q.DataBase := FConn;
+      Q.Transaction := FTrans;
+      Q.SQL.Text :=
+        'select lori_locucao, ldes_locucao, trad_ocorrencias ' +
+        'from sintagmas_locucoes_origem, traducoes, locucoes_origem, ' +
+        'locucoes_destino ' +
+        'where (slor_sori_id = :sori or (' +
+        'slor_sori_id >= :sori_first and slor_sori_id < :sori_after)) and ' +
+        'slor_ordem = 0 and slor_lori_id = trad_lori_id ' +
+        'and slor_lori_id = lori_id and trad_ldes_id = ldes_id ' +
+        'and trad_ocorrencias > 0';
+      Q.Params.ParamByName('sori').AsString := Key;
+      SetTaggedKeyRange(Q.Params, 'sori_first', 'sori_after', Key);
+      Q.Open;
+      while not Q.EOF do
+      begin
+        AddTranslationAlternative(Alternatives,
+          Q.Fields[0].AsString, Q.Fields[1].AsString, Q.Fields[2].AsInteger, True);
+        Q.Next;
+      end;
+      Q.Close;
+    except
+      { Leave local alternatives intact if an external file is temporarily busy. }
+    end;
+  finally
+    EndReadTransaction;
+    Q.Free;
+  end;
+end;
+
+procedure TLinkedMemorySource.PreloadAlternatives(MissingKeys: TStringList;
+  Cache: TStringList);
+var
+  Q: TSQLQuery;
+  KeyIndex, CacheIndex: Integer;
+  SQLText, StoredSuggestionKey: string;
+  CacheItem: TTranslationAlternativeCacheItem;
+begin
+  if not Assigned(FConn) or not FConn.Connected or
+     not Assigned(MissingKeys) or (MissingKeys.Count = 0) then
+    Exit;
+  Q := TSQLQuery.Create(nil);
+  try
+    try
+      Q.DataBase := FConn;
+      Q.Transaction := FTrans;
+      SQLText := 'select o.lori_locucao, d.ldes_locucao, ' +
+        't.trad_ocorrencias, cast(s.slor_sori_id as text) ' +
+        'from sintagmas_locucoes_origem s ' +
+        'join traducoes t on t.trad_lori_id = s.slor_lori_id ' +
+        'join locucoes_origem o on o.lori_id = s.slor_lori_id ' +
+        'join locucoes_destino d on d.ldes_id = t.trad_ldes_id ' +
+        'where s.slor_ordem = 0 and t.trad_ocorrencias > 0 and (';
+      for KeyIndex := 0 to MissingKeys.Count - 1 do
+      begin
+        if KeyIndex > 0 then
+          SQLText := SQLText + ' or ';
+        SQLText := SQLText + '(s.slor_sori_id = :key' + IntToStr(KeyIndex) +
+          ' or (s.slor_sori_id >= :key_first' + IntToStr(KeyIndex) +
+          ' and s.slor_sori_id < :key_after' + IntToStr(KeyIndex) + '))';
+      end;
+      Q.SQL.Text := SQLText + ')';
+      for KeyIndex := 0 to MissingKeys.Count - 1 do
+      begin
+        Q.Params.ParamByName('key' + IntToStr(KeyIndex)).AsString :=
+          MissingKeys[KeyIndex];
+        SetTaggedKeyRange(Q.Params,
+          'key_first' + IntToStr(KeyIndex),
+          'key_after' + IntToStr(KeyIndex), MissingKeys[KeyIndex]);
+      end;
+      Q.Open;
+      while not Q.EOF do
+      begin
+        StoredSuggestionKey := Q.Fields[3].AsString;
+        for KeyIndex := 0 to MissingKeys.Count - 1 do
+          if SuggestionKeyMatches(MissingKeys[KeyIndex], StoredSuggestionKey) then
+          begin
+            CacheIndex := Cache.IndexOf(MissingKeys[KeyIndex]);
+            if CacheIndex >= 0 then
+            begin
+              CacheItem := TTranslationAlternativeCacheItem(
+                Cache.Objects[CacheIndex]);
+              AddTranslationAlternative(CacheItem.Data,
+                Q.Fields[0].AsString, Q.Fields[1].AsString,
+                Q.Fields[2].AsInteger, True);
+            end;
+          end;
+        Q.Next;
+      end;
+      Q.Close;
+    except
+    end;
+  finally
+    EndReadTransaction;
+    Q.Free;
+  end;
+end;
+
+procedure TLinkedMemorySource.CollectSuggestions(
+  const Key, KeyWithoutMorph: string; Candidates: TStringList);
+var
+  Q: TSQLQuery;
+begin
+  if not Assigned(FConn) or not FConn.Connected or (Key = '') then
+    Exit;
+  Q := TSQLQuery.Create(nil);
+  try
+    try
+      Q.DataBase := FConn;
+      Q.Transaction := FTrans;
+      Q.SQL.Text :=
+        'select lori_locucao, ldes_locucao ' +
+        'from sintagmas_locucoes_origem, traducoes, locucoes_origem, ' +
+        'locucoes_destino ' +
+        'where slor_sori_id = :sori and slor_ordem = 0 ' +
+        'and slor_lori_id = trad_lori_id and slor_lori_id = lori_id ' +
+        'and trad_ldes_id = ldes_id and trad_ocorrencias > 0 ' +
+        'order by lori_qtde_sintagmas desc, trad_ocorrencias desc';
+      Q.Params.ParamByName('sori').AsString := Key;
+      Q.Open;
+      if Q.EOF and (KeyWithoutMorph <> '') then
+      begin
+        Q.Close;
+        Q.SQL.Text :=
+          'select lori_locucao, ldes_locucao ' +
+          'from sintagmas_locucoes_origem, traducoes, locucoes_origem, ' +
+          'locucoes_destino ' +
+          'where (slor_sori_id = :sori or (' +
+          'slor_sori_id >= :sori_first and slor_sori_id < :sori_after)) ' +
+          'and slor_ordem = 0 and slor_lori_id = trad_lori_id ' +
+          'and slor_lori_id = lori_id and trad_ldes_id = ldes_id ' +
+          'and trad_ocorrencias > 0 ' +
+          'order by lori_qtde_sintagmas desc, trad_ocorrencias desc';
+        Q.Params.ParamByName('sori').AsString := KeyWithoutMorph;
+        SetTaggedKeyRange(Q.Params, 'sori_first', 'sori_after',
+          KeyWithoutMorph);
+        Q.Open;
+      end;
+      while not Q.EOF do
+      begin
+        Candidates.Add(Q.Fields[0].AsString + #9 + Q.Fields[1].AsString);
+        Q.Next;
+      end;
+      Q.Close;
+    except
+    end;
+  finally
+    EndReadTransaction;
+    Q.Free;
+  end;
 end;
 
 procedure TSuggestionManager.EnsureOccurrenceSchema;
@@ -516,10 +872,15 @@ begin
   FTranslationAlternativeCache.Sorted := True;
   FTranslationAlternativeCache.CaseSensitive := True;
   FTranslationAlternativeCache.UseLocale := False;
+  FLinkedDatabases := TFPList.Create;
+  FLastLinkedCheck := 0;
+  if (FDatabasePath = '') and (Connection is TSQLite3Connection) then
+    FDatabasePath := TSQLite3Connection(Connection).DatabaseName;
 end;
 
 constructor TSuggestionManager.Create(const DatabasePath: string);
 begin
+  FDatabasePath := DatabasePath;
   FTemporaryConnection := TSQLite3Connection.Create(nil);
   FTemporaryConnection.DatabaseName := DatabasePath;
   FTemporaryConnection.Transaction := TSQLTransaction.Create(nil);
@@ -636,6 +997,8 @@ begin
 
   FDelimitedValues.Free;
   FVerbList.Free;
+  CloseLinkedDatabases;
+  FLinkedDatabases.Free;
   ClearTranslationAlternativeCache;
   FTranslationAlternativeCache.Free;
   FBulkOccurrenceCounts.Free;
@@ -643,6 +1006,238 @@ begin
   FBulkTargetPhraseIds.Free;
   FBulkSourcePhraseIds.Free;
   inherited Destroy;
+end;
+
+procedure TSuggestionManager.CloseLinkedDatabases;
+var
+  I: Integer;
+begin
+  if not Assigned(FLinkedDatabases) then
+    Exit;
+  for I := 0 to FLinkedDatabases.Count - 1 do
+    TLinkedMemorySource(FLinkedDatabases[I]).Free;
+  FLinkedDatabases.Clear;
+end;
+
+procedure TSuggestionManager.CheckLinkedDatabasesChanged(Force: Boolean);
+var
+  NowTick: QWord;
+  I: Integer;
+  Src: TLinkedMemorySource;
+  AnyChanged: Boolean;
+begin
+  if not Assigned(FLinkedDatabases) or (FLinkedDatabases.Count = 0) then
+    Exit;
+  NowTick := GetTickCount64;
+  if not Force and (NowTick - FLastLinkedCheck < 2000) then
+    Exit;
+  FLastLinkedCheck := NowTick;
+  AnyChanged := False;
+  for I := 0 to FLinkedDatabases.Count - 1 do
+  begin
+    Src := TLinkedMemorySource(FLinkedDatabases[I]);
+    if Src.HasChangedOnDisk then
+    begin
+      Src.Reopen;
+      AnyChanged := True;
+    end;
+  end;
+  if AnyChanged then
+    ClearTranslationAlternativeCache;
+end;
+
+procedure TSuggestionManager.AddLinkedAlternatives(
+  var Alternatives: TTranslationAlternativeDataArray; const Key: string);
+var
+  I: Integer;
+begin
+  if not Assigned(FLinkedDatabases) then
+    Exit;
+  for I := 0 to FLinkedDatabases.Count - 1 do
+    TLinkedMemorySource(FLinkedDatabases[I]).QueryAlternatives(Key, Alternatives);
+end;
+
+function TSuggestionManager.LinkedDatabaseCount: Integer;
+begin
+  if Assigned(FLinkedDatabases) then
+    Result := FLinkedDatabases.Count
+  else
+    Result := 0;
+end;
+
+procedure TSuggestionManager.RefreshLinkedMemory;
+begin
+  CheckLinkedDatabasesChanged(True);
+end;
+
+function SameProjectFilePath(const A, B: string): Boolean;
+begin
+  if (A = '') or (B = '') then
+    Exit(False);
+  {$IFDEF WINDOWS}
+  Result := SameText(A, B);
+  {$ELSE}
+  Result := A = B;
+  {$ENDIF}
+end;
+
+function TSuggestionManager.SetLinkedDatabases(Paths: TStrings): string;
+var
+  ReportLines, Seen: TStringList;
+  I, J: Integer;
+  RawPath, Expanded, CurrentExpanded: string;
+  Src: TLinkedMemorySource;
+  Duplicate: Boolean;
+begin
+  Result := '';
+  CloseLinkedDatabases;
+  ClearTranslationAlternativeCache;
+  if not Assigned(Paths) or (Paths.Count = 0) then
+  begin
+    FLastLinkedCheck := GetTickCount64;
+    Exit;
+  end;
+
+  CurrentExpanded := '';
+  if (FDatabasePath <> '') and (FDatabasePath <> ':memory:') then
+    CurrentExpanded := ExpandFileName(FDatabasePath);
+
+  ReportLines := TStringList.Create;
+  Seen := TStringList.Create;
+  try
+    for I := 0 to Paths.Count - 1 do
+    begin
+      RawPath := Trim(Paths[I]);
+      if RawPath = '' then
+        Continue;
+      Expanded := ExpandFileName(RawPath);
+      if SameProjectFilePath(Expanded, CurrentExpanded) then
+      begin
+        ReportLines.Add('Skipped self: ' + RawPath);
+        Continue;
+      end;
+      Duplicate := False;
+      for J := 0 to Seen.Count - 1 do
+        if SameProjectFilePath(Expanded, Seen[J]) then
+        begin
+          Duplicate := True;
+          Break;
+        end;
+      if Duplicate then
+        Continue;
+      Seen.Add(Expanded);
+
+      if not FileExists(Expanded) then
+      begin
+        ReportLines.Add('Missing file: ' + RawPath);
+        Continue;
+      end;
+
+      Src := nil;
+      try
+        Src := TLinkedMemorySource.Create(Expanded);
+        if Src.HasRequiredTables then
+        begin
+          FLinkedDatabases.Add(Src);
+          Src := nil;
+        end
+        else
+        begin
+          ReportLines.Add('No association memory in: ' + RawPath);
+          FreeAndNil(Src);
+        end;
+      except
+        on E: Exception do
+        begin
+          FreeAndNil(Src);
+          ReportLines.Add('Could not open ' + RawPath + ': ' + E.Message);
+        end;
+      end;
+    end;
+    Result := TrimRight(ReportLines.Text);
+  finally
+    Seen.Free;
+    ReportLines.Free;
+  end;
+  FLastLinkedCheck := GetTickCount64;
+end;
+
+class function TSuggestionManager.InspectLinkedDatabase(const Path: string;
+  out PairCount: Integer; out ErrorMessage: string): Boolean;
+var
+  Expanded: string;
+  Conn: TSQLite3Connection;
+  Trans: TSQLTransaction;
+  Q: TSQLQuery;
+begin
+  Result := False;
+  PairCount := 0;
+  ErrorMessage := '';
+  Expanded := Trim(Path);
+  if Expanded = '' then
+  begin
+    ErrorMessage := 'No project file selected.';
+    Exit;
+  end;
+  Expanded := ExpandFileName(Expanded);
+  if not FileExists(Expanded) then
+  begin
+    ErrorMessage := 'File not found.';
+    Exit;
+  end;
+
+  Conn := TSQLite3Connection.Create(nil);
+  Trans := TSQLTransaction.Create(nil);
+  Q := TSQLQuery.Create(nil);
+  try
+    try
+      Conn.DatabaseName := Expanded;
+      Conn.CharSet := 'UTF8';
+      Conn.OpenFlags := [sofReadOnly];
+      Conn.Transaction := Trans;
+      Conn.Open;
+      TSQLite3ConnectionAccess(Conn).execsql('pragma query_only = on');
+      TSQLite3ConnectionAccess(Conn).execsql('pragma busy_timeout = 500');
+      Q.DataBase := Conn;
+      Q.Transaction := Trans;
+      Q.SQL.Text :=
+        'select count(*) from sqlite_master where type = ''table'' ' +
+        'and name in (''traducoes'', ''locucoes_origem'', ' +
+        '''locucoes_destino'', ''sintagmas_locucoes_origem'')';
+      Q.Open;
+      if Q.EOF or (Q.Fields[0].AsInteger < 4) then
+      begin
+        ErrorMessage := 'This file does not contain association memory tables.';
+        Exit;
+      end;
+      Q.Close;
+      Q.SQL.Text :=
+        'select count(*) from traducoes where trad_ocorrencias > 0';
+      Q.Open;
+      if not Q.EOF then
+        PairCount := Q.Fields[0].AsInteger;
+      Q.Close;
+      Result := True;
+    except
+      on E: Exception do
+        ErrorMessage := E.Message;
+    end;
+  finally
+    try
+      if Trans.Active then
+        Trans.Rollback;
+    except
+    end;
+    try
+      if Conn.Connected then
+        Conn.Close;
+    except
+    end;
+    Q.Free;
+    Conn.Transaction := nil;
+    Conn.Free;
+    Trans.Free;
+  end;
 end;
 
 procedure TSuggestionManager.AddPair(const Source, Target: string);
@@ -1251,28 +1846,118 @@ procedure TSuggestionManager.SuggestAssociations(SourceVerse: TVerse);
 
 var
   SourceStartIndex: SmallInt;
-  SourceScanIndex: SmallInt;
-  SourcePhraseIndex: SmallInt;
-  TargetPhraseIndex: SmallInt;
-  TargetStartIndex: SmallInt;
-  TargetScanIndex: SmallInt;
   SelectedSyntagm: TSyntagm;
   TargetVerse: TVerse;
   Associated: Boolean;
   Suggestions: TSQLQuery;
   SourcePhrase: TStringList;
   TargetPhrase: TStringList;
+  LinkedCandidates: TStringList;
+  StartKey, StartKeyNoMorph, CandidateLine, CandSource, CandTarget: string;
+  CandIdx, TabPos: Integer;
+
+  function TryMatchCandidate(const SourcePhraseStr,
+    TargetPhraseStr: string): Boolean;
+  var
+    SourceScanIndex: SmallInt;
+    SourcePhraseIndex: SmallInt;
+    TargetPhraseIndex: SmallInt;
+    TargetStartIndex: SmallInt;
+    TargetScanIndex: SmallInt;
+    CandidateSyntagm: TSyntagm;
+  begin
+    Result := False;
+    SourceVerse.ClearSelection;
+    SourceVerse.Syntagms[SourceStartIndex].AddToSelection;
+
+    SourcePhrase.DelimitedText := SourcePhraseStr;
+    SourceScanIndex := SourceStartIndex + 1;
+    SourcePhraseIndex := 1;
+    while (SourceScanIndex < SourceVerse.Syntagms.Count) and
+          (SourcePhraseIndex < SourcePhrase.Count) do
+    begin
+      if (SourceVerse.Syntagms[SourceScanIndex].Kind = skSyntagm) and
+         (SourceVerse.Syntagms[SourceScanIndex].IsItalic = False) then
+      begin
+        if not CompareSource(
+             SourceVerse.Syntagms[SourceScanIndex].GetSuggestionKey(plMetaData),
+             SourcePhrase.Strings[SourcePhraseIndex]) then
+          Break;
+
+        SourceVerse.Syntagms[SourceScanIndex].AddToSelection;
+        Inc(SourcePhraseIndex);
+      end;
+      Inc(SourceScanIndex);
+    end;
+
+    if SourcePhraseIndex <> SourcePhrase.Count then
+      Exit;
+
+    DebugLn('source phrase %s found in source text', [SourcePhraseStr]);
+    TargetPhrase.DelimitedText := TargetPhraseStr;
+    for TargetStartIndex := 0 to TargetVerse.Syntagms.Count - 1 do
+    begin
+      TargetVerse.ClearSelection;
+      CandidateSyntagm := TargetVerse.Syntagms[TargetStartIndex];
+      if (CandidateSyntagm.Kind <> skSyntagm) or CandidateSyntagm.IsItalic or
+         (CandidateSyntagm.Pairs.Count > 0) then
+        Continue;
+
+      if CompareTarget(CandidateSyntagm.GetSuggestionKey(plMetaData),
+           TargetPhrase.Strings[0]) then
+      begin
+        DebugLn('target phrase start %s found in target text',
+          [TargetPhrase.Strings[0]]);
+        CandidateSyntagm.AddToSelection;
+        TargetScanIndex := TargetStartIndex + 1;
+        TargetPhraseIndex := 1;
+        DebugLn('    searching remaining terms of phrase %s',
+          [TargetPhrase.DelimitedText]);
+        while (TargetScanIndex < TargetVerse.Syntagms.Count) and
+              (TargetPhraseIndex < TargetPhrase.Count) do
+        begin
+          if TargetVerse.Syntagms[TargetScanIndex].Kind = skSyntagm then
+          begin
+            DebugLn('    searching phrase term: %s',
+              [TargetPhrase.Strings[TargetPhraseIndex]]);
+            if CompareTarget(
+                 TargetVerse.Syntagms[TargetScanIndex].GetSuggestionKey(plMetaData),
+                 TargetPhrase.Strings[TargetPhraseIndex]) then
+              TargetVerse.Syntagms[TargetScanIndex].AddToSelection
+            else
+              Break;
+            Inc(TargetPhraseIndex);
+          end;
+          Inc(TargetScanIndex);
+        end;
+
+        if TargetPhraseIndex = TargetPhrase.Count then
+        begin
+          DebugLn('target phrase %s found in target text', [TargetPhraseStr]);
+          SourceVerse.AssociateSyntagms;
+          Exit(True);
+        end;
+      end;
+    end;
+  end;
+
 begin
   DebugLn(#13#10'starting association suggestion');
 
+  TargetVerse := SourceVerse.PairedVerse;
+  if not Assigned(TargetVerse) then
+    Exit;
+
+  CheckLinkedDatabasesChanged(False);
+
   SourcePhrase := TStringList.Create;
   TargetPhrase := TStringList.Create;
+  LinkedCandidates := TStringList.Create;
   SourcePhrase.Delimiter := ';';
   SourcePhrase.StrictDelimiter := True;
   TargetPhrase.Delimiter := ';';
   TargetPhrase.StrictDelimiter := True;
 
-  TargetVerse := SourceVerse.PairedVerse;
   SourceStartIndex := -1;
   Suggestions := nil;
   try
@@ -1289,84 +1974,44 @@ begin
       SelectedSyntagm.AddToSelection;
       DebugLn('new unassociated source syntagm: %s', [SelectedSyntagm.Text]);
 
-      Suggestions := GetSuggestions(SelectedSyntagm.GetSuggestionKey(plMetaData));
+      StartKey := SelectedSyntagm.GetSuggestionKey(plMetaData);
+      Suggestions := GetSuggestions(StartKey);
 
       while not Suggestions.EOF do
       begin
-        DebugLn('testing suggestion: %s => %s', [Suggestions.Fields[0].AsString, Suggestions.Fields[1].AsString]);
-
-        SourcePhrase.DelimitedText := Suggestions.Fields[0].AsString;
-
-        SourceScanIndex := SourceStartIndex + 1;
-        SourcePhraseIndex := 1;
-        while (SourceScanIndex < SourceVerse.Syntagms.Count) and
-              (SourcePhraseIndex < SourcePhrase.Count) do
+        DebugLn('testing suggestion: %s => %s',
+          [Suggestions.Fields[0].AsString, Suggestions.Fields[1].AsString]);
+        if TryMatchCandidate(Suggestions.Fields[0].AsString,
+             Suggestions.Fields[1].AsString) then
         begin
-          if (SourceVerse.Syntagms[SourceScanIndex].Kind = skSyntagm) and
-             (SourceVerse.Syntagms[SourceScanIndex].IsItalic = False) then
-          begin
-            if not CompareSource(
-                 SourceVerse.Syntagms[SourceScanIndex].GetSuggestionKey(plMetaData),
-                 SourcePhrase.Strings[SourcePhraseIndex]) then
-              Break;
-
-            SourceVerse.Syntagms[SourceScanIndex].AddToSelection;
-            Inc(SourcePhraseIndex);
-          end;
-          Inc(SourceScanIndex);
-        end;
-
-        if SourcePhraseIndex = SourcePhrase.Count then
-        begin
-          DebugLn('source phrase %s found in source text', [Suggestions.Fields[0].AsString]);
-          TargetPhrase.DelimitedText := Suggestions.Fields[1].AsString;
-          for TargetStartIndex := 0 to TargetVerse.Syntagms.Count - 1 do
-          begin
-            TargetVerse.ClearSelection;
-            SelectedSyntagm := TargetVerse.Syntagms[TargetStartIndex];
-            if (SelectedSyntagm.Kind <> skSyntagm) or SelectedSyntagm.IsItalic or
-               (SelectedSyntagm.Pairs.Count > 0) then
-              Continue;
-
-            if CompareTarget(SelectedSyntagm.GetSuggestionKey(plMetaData), TargetPhrase.Strings[0]) then
-            begin
-              DebugLn('target phrase start %s found in target text', [TargetPhrase.Strings[0]]);
-              SelectedSyntagm.AddToSelection;
-              TargetScanIndex := TargetStartIndex + 1;
-              TargetPhraseIndex := 1;
-              DebugLn('    searching remaining terms of phrase %s', [TargetPhrase.DelimitedText]);
-              while (TargetScanIndex < TargetVerse.Syntagms.Count) and
-                    (TargetPhraseIndex < TargetPhrase.Count) do
-              begin
-                if TargetVerse.Syntagms[TargetScanIndex].Kind = skSyntagm then
-                begin
-                  DebugLn('    searching phrase term: %s', [TargetPhrase.Strings[TargetPhraseIndex]]);
-                  if CompareTarget(
-                       TargetVerse.Syntagms[TargetScanIndex].GetSuggestionKey(plMetaData),
-                       TargetPhrase.Strings[TargetPhraseIndex]) then
-                    TargetVerse.Syntagms[TargetScanIndex].AddToSelection
-                  else
-                    Break;
-                  Inc(TargetPhraseIndex);
-                end;
-                Inc(TargetScanIndex);
-              end;
-
-              if TargetPhraseIndex = TargetPhrase.Count then
-              begin
-                DebugLn('target phrase %s found in target text', [Suggestions.Fields[1].AsString]);
-                SourceVerse.AssociateSyntagms;
-                Associated := True;
-                Break;
-              end;
-            end;
-          end;
-        end;
-
-        if Associated then
+          Associated := True;
           Break;
-
+        end;
         Suggestions.Next;
+      end;
+
+      if not Associated and Assigned(FLinkedDatabases) and
+         (FLinkedDatabases.Count > 0) then
+      begin
+        LinkedCandidates.Clear;
+        StartKeyNoMorph := FRemoveMorphologyRegex.Replace(StartKey, '');
+        for CandIdx := 0 to FLinkedDatabases.Count - 1 do
+          TLinkedMemorySource(FLinkedDatabases[CandIdx]).CollectSuggestions(
+            StartKey, StartKeyNoMorph, LinkedCandidates);
+        for CandIdx := 0 to LinkedCandidates.Count - 1 do
+        begin
+          CandidateLine := LinkedCandidates[CandIdx];
+          TabPos := Pos(#9, CandidateLine);
+          if TabPos <= 0 then
+            Continue;
+          CandSource := Copy(CandidateLine, 1, TabPos - 1);
+          CandTarget := Copy(CandidateLine, TabPos + 1, MaxInt);
+          if TryMatchCandidate(CandSource, CandTarget) then
+          begin
+            Associated := True;
+            Break;
+          end;
+        end;
       end;
     end;
   finally
@@ -1375,6 +2020,7 @@ begin
     SourceVerse.ClearSelection;
     if Assigned(TargetVerse) then
       TargetVerse.ClearSelection;
+    LinkedCandidates.Free;
     SourcePhrase.Free;
     TargetPhrase.Free;
   end;
@@ -1903,7 +2549,7 @@ function TSuggestionManager.GetTranslationAlternatives(Syntagm: TSyntagm): strin
 var
   Alternatives: TTranslationAlternativeDataArray;
   Alternative: TTranslationAlternativeData;
-  Phrase: string;
+  Phrase, CountLabel: string;
   Key: string;
 begin
   Result := '';
@@ -1915,8 +2561,15 @@ begin
     Syntagm.GetSuggestionKey(plStrong));
   for Alternative in Alternatives do
   begin
-    Phrase := AnsiReplaceStr(Alternative.Translation, ';', ' ') +
-              Format(' (%d)', [Alternative.Occurrences]);
+    if Alternative.LinkedOccurrences <= 0 then
+      CountLabel := Format(' (%d)', [Alternative.Occurrences])
+    else if Alternative.LinkedOccurrences >= Alternative.Occurrences then
+      CountLabel := Format(' (%d, linked)', [Alternative.Occurrences])
+    else
+      CountLabel := Format(' (%d, +%d linked)', [
+        Alternative.Occurrences - Alternative.LinkedOccurrences,
+        Alternative.LinkedOccurrences]);
+    Phrase := AnsiReplaceStr(Alternative.Translation, ';', ' ') + CountLabel;
     Result := Format('%s\par\li0 {\b\''95  } %s', [Result, UnicodeToRtf(Phrase)]);
   end;
 end;
@@ -1931,6 +2584,8 @@ begin
   Result := nil;
   if Key.IsEmpty then
     Exit;
+
+  CheckLinkedDatabasesChanged(False);
 
   CacheIndex := FTranslationAlternativeCache.IndexOf(Key);
   if CacheIndex >= 0 then
@@ -1956,6 +2611,7 @@ begin
         Suggestions.Fields[2].AsInteger);
       Suggestions.Next;
     end;
+    AddLinkedAlternatives(Result, Key);
     SortTranslationAlternatives(Result);
     CacheItem.Data := Result;
     FTranslationAlternativeCache.AddObject(Key, CacheItem);
@@ -2149,6 +2805,8 @@ begin
   if not Assigned(Keys) or (Keys.Count = 0) then
     Exit;
 
+  CheckLinkedDatabasesChanged(False);
+
   if FTranslationAlternativeCache.Count + Keys.Count >
      TRANSLATION_ALTERNATIVE_CACHE_LIMIT then
     ClearTranslationAlternativeCache;
@@ -2218,6 +2876,11 @@ begin
             end;
           Query.Next;
         end;
+
+        if Assigned(FLinkedDatabases) then
+          for KeyIndex := 0 to FLinkedDatabases.Count - 1 do
+            TLinkedMemorySource(FLinkedDatabases[KeyIndex]).PreloadAlternatives(
+              MissingKeys, FTranslationAlternativeCache);
 
         for KeyIndex := 0 to MissingKeys.Count - 1 do
         begin

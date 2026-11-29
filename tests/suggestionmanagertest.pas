@@ -64,6 +64,8 @@ type
     procedure AffectedPairValidationChecksOnlyTheChangedPair;
     procedure ConcordanceOccurrenceEnumerationUsesReferenceIndex;
     procedure ConcordanceOccurrenceIndexReportsUnsafeFallbacks;
+    procedure LinkedDatabaseMergesTranslationMemoryAndStaysReadOnly;
+    procedure LinkedDatabaseDetectsLiveUpdatesAndSkipsInvalid;
   end;
 
 implementation
@@ -1499,6 +1501,218 @@ begin
     AssertEquals('1,1,3', References[0]);
   finally
     References.Free;
+  end;
+end;
+
+procedure CreateLinkedMemoryTestDatabase(const FileName: string);
+var
+  Conn: TSQLite3Connection;
+  Trans: TSQLTransaction;
+  Mgr: TSuggestionManager;
+  I: Integer;
+begin
+  Conn := TSQLite3Connection.Create(nil);
+  Trans := TSQLTransaction.Create(Conn);
+  try
+    Conn.Transaction := Trans;
+    Conn.DatabaseName := FileName;
+    Conn.Open;
+    Trans.StartTransaction;
+    Conn.ExecuteDirect('create table traducoes (' +
+      'trad_lori_id integer not null, trad_ldes_id integer not null, ' +
+      'trad_ocorrencias integer)');
+    Conn.ExecuteDirect('create table sintagmas_locucoes_origem (' +
+      'slor_lori_id integer not null, slor_sori_id integer not null, ' +
+      'slor_ordem integer not null)');
+    Conn.ExecuteDirect('create table sintagmas_locucoes_destino (' +
+      'slde_ldes_id integer not null, slde_sdes_id integer not null, ' +
+      'slde_ordem integer not null)');
+    Conn.ExecuteDirect('create table locucoes_origem (' +
+      'lori_id integer not null primary key, lori_qtde_sintagmas integer, ' +
+      'lori_locucao varchar(200) unique)');
+    Conn.ExecuteDirect('create table locucoes_destino (' +
+      'ldes_id integer not null primary key, ldes_qtde_sintagmas integer, ' +
+      'ldes_locucao varchar(200) unique)');
+    Conn.ExecuteDirect(
+      'create unique index trad_uk on traducoes(trad_lori_id, trad_ldes_id)');
+    Conn.ExecuteDirect(
+      'create unique index slor_uk on sintagmas_locucoes_origem' +
+      '(slor_lori_id, slor_sori_id, slor_ordem)');
+    Conn.ExecuteDirect(
+      'create unique index slde_uk on sintagmas_locucoes_destino' +
+      '(slde_ldes_id, slde_sdes_id, slde_ordem)');
+
+    Mgr := TSuggestionManager.Create(nil, Conn);
+    try
+      for I := 1 to 10 do
+        Mgr.AddPair('<wg2316><wtn-nsm>', 'diyos');
+      for I := 1 to 5 do
+        Mgr.AddPair('<wg2316><wtn-nsm>', 'panginoon');
+      for I := 1 to 7 do
+        Mgr.AddPair('<wg26><wtn-nsf>', 'pagsinta');
+    finally
+      Mgr.Free;
+    end;
+    Trans.Commit;
+  finally
+    Trans.Free;
+    Conn.Free;
+  end;
+end;
+
+procedure TSuggestionManagerTest.
+  LinkedDatabaseMergesTranslationMemoryAndStaysReadOnly;
+var
+  LinkedPath, Report, ErrMsg, PopupRtf: string;
+  Paths, PreloadKeys: TStringList;
+  PairCount: Integer;
+  SRBefore, SRAfter: TSearchRec;
+  Alternatives: TTranslationAlternativeDataArray;
+  SourceVerse, DestinationVerse: TVerse;
+  Entries: TTranslationMemoryEntryArray;
+begin
+  LinkedPath := GetTempFileName('', 'tbm_linked_') + '.bib';
+  Paths := TStringList.Create;
+  PreloadKeys := TStringList.Create;
+  SourceVerse := TVerse.Create;
+  DestinationVerse := TVerse.Create;
+  try
+    CreateLinkedMemoryTestDatabase(LinkedPath);
+
+    AssertTrue(TSuggestionManager.InspectLinkedDatabase(
+      LinkedPath, PairCount, ErrMsg));
+    AssertEquals(3, PairCount);
+
+    AssertEquals(0, SysUtils.FindFirst(LinkedPath, faAnyFile, SRBefore));
+    SysUtils.FindClose(SRBefore);
+
+    FManager.AddPair('<wg2316><wtn-nsm>', 'diyos');
+    FManager.AddPair('<wg2316><wtn-nsm>', 'diyos');
+
+    Paths.Add(LinkedPath);
+    Report := FManager.SetLinkedDatabases(Paths);
+    AssertEquals('', Report);
+    AssertEquals(1, FManager.LinkedDatabaseCount);
+
+    Alternatives := FManager.GetTranslationAlternativeData('<wg2316>');
+    AssertEquals(2, Length(Alternatives));
+    AssertEquals('diyos', Alternatives[0].Translation);
+    AssertEquals(12, Alternatives[0].Occurrences);
+    AssertEquals(10, Alternatives[0].LinkedOccurrences);
+    AssertEquals(1, Length(Alternatives[0].Matches));
+    AssertEquals(2, Alternatives[0].Matches[0].Occurrences);
+
+    AssertEquals('panginoon', Alternatives[1].Translation);
+    AssertEquals(5, Alternatives[1].Occurrences);
+    AssertEquals(5, Alternatives[1].LinkedOccurrences);
+    AssertEquals(0, Length(Alternatives[1].Matches));
+
+    { Clear cache via a harmless mutation, then test Preload path on <wg26> }
+    FManager.AddPair('<wg9999>', 'temp');
+    PreloadKeys.Add('<wg2316>');
+    PreloadKeys.Add('<wg26>');
+    FManager.PreloadTranslationAlternativeData(PreloadKeys);
+
+    Alternatives := FManager.GetTranslationAlternativeData('<wg26>');
+    AssertEquals(1, Length(Alternatives));
+    AssertEquals('pagsinta', Alternatives[0].Translation);
+    AssertEquals(7, Alternatives[0].Occurrences);
+    AssertEquals(7, Alternatives[0].LinkedOccurrences);
+    AssertEquals(0, Length(Alternatives[0].Matches));
+
+    SourceVerse.PairedVerse := DestinationVerse;
+    DestinationVerse.PairedVerse := SourceVerse;
+    SourceVerse.Text := 'theos<WG2316><WTN-NSM> agape<WG26><WTN-NSF>';
+    DestinationVerse.Text := 'diyos pagsinta';
+
+    Entries := TTranslationMemoryModel.Build(SourceVerse, FManager);
+    AssertEquals(2, Length(Entries));
+    AssertEquals('diyos', Entries[0].Alternatives[0].Translation);
+    AssertEquals(12, Entries[0].Alternatives[0].Occurrences);
+    AssertEquals('panginoon', Entries[0].Alternatives[1].Translation);
+    AssertEquals(5, Entries[0].Alternatives[1].Occurrences);
+    AssertEquals('pagsinta', Entries[1].Alternatives[0].Translation);
+    AssertEquals(7, Entries[1].Alternatives[0].Occurrences);
+
+    PopupRtf := FManager.GetTranslationAlternatives(SourceVerse.Syntagms[0]);
+    AssertTrue('Hover RTF shows local + linked badge: ' + PopupRtf,
+      Pos('2, +10 linked', PopupRtf) > 0);
+    AssertTrue('Hover RTF shows linked-only badge: ' + PopupRtf,
+      Pos('5, linked', PopupRtf) > 0);
+
+    FManager.SuggestAssociations(SourceVerse);
+    AssertEquals(1, SourceVerse.Syntagms[2].Pairs.Count);
+    AssertEquals('pagsinta', SourceVerse.Syntagms[2].Pairs[0].Text);
+
+    AssertEquals(0, SysUtils.FindFirst(LinkedPath, faAnyFile, SRAfter));
+    SysUtils.FindClose(SRAfter);
+    AssertEquals(SRBefore.Size, SRAfter.Size);
+    AssertEquals(SRBefore.Time, SRAfter.Time);
+  finally
+    DestinationVerse.Free;
+    SourceVerse.Free;
+    PreloadKeys.Free;
+    Paths.Free;
+    if FileExists(LinkedPath) then
+      DeleteFile(LinkedPath);
+  end;
+end;
+
+procedure TSuggestionManagerTest.
+  LinkedDatabaseDetectsLiveUpdatesAndSkipsInvalid;
+var
+  LinkedPath, MissingPath, Report: string;
+  Paths: TStringList;
+  Conn: TSQLite3Connection;
+  Trans: TSQLTransaction;
+  Mgr: TSuggestionManager;
+  Alternatives: TTranslationAlternativeDataArray;
+  I: Integer;
+begin
+  LinkedPath := GetTempFileName('', 'tbm_live_') + '.bib';
+  MissingPath := LinkedPath + '.missing.bib';
+  Paths := TStringList.Create;
+  try
+    CreateLinkedMemoryTestDatabase(LinkedPath);
+    Paths.Add(LinkedPath);
+    Paths.Add(MissingPath);
+    Report := FManager.SetLinkedDatabases(Paths);
+    AssertEquals(1, FManager.LinkedDatabaseCount);
+    AssertTrue(Pos('Missing file', Report) > 0);
+
+    Alternatives := FManager.GetTranslationAlternativeData('<wg5547>');
+    AssertEquals(0, Length(Alternatives));
+
+    Sleep(1100);
+    Conn := TSQLite3Connection.Create(nil);
+    Trans := TSQLTransaction.Create(Conn);
+    try
+      Conn.Transaction := Trans;
+      Conn.DatabaseName := LinkedPath;
+      Conn.Open;
+      Trans.StartTransaction;
+      Mgr := TSuggestionManager.Create(nil, Conn);
+      try
+        for I := 1 to 4 do
+          Mgr.AddPair('<wg5547><wtn-nsm>', 'cristo');
+      finally
+        Mgr.Free;
+      end;
+      Trans.Commit;
+    finally
+      Trans.Free;
+      Conn.Free;
+    end;
+
+    FManager.RefreshLinkedMemory;
+    Alternatives := FManager.GetTranslationAlternativeData('<wg5547>');
+    AssertEquals(1, Length(Alternatives));
+    AssertEquals('cristo', Alternatives[0].Translation);
+    AssertEquals(4, Alternatives[0].Occurrences);
+  finally
+    Paths.Free;
+    if FileExists(LinkedPath) then
+      DeleteFile(LinkedPath);
   end;
 end;
 

@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.015 (64-bit Edition) - 2026-11-29' + LineEnding +
+  '- New: Added Project -> Linked association memory... to attach other .tbm or .bib projects as live, read-only sources for Translation Memory and Statistical Auto-Suggest without modifying those external files.' + LineEnding +
+  LineEnding +
   'Version 2.0.0.014 (64-bit Edition) - 2026-11-29' + LineEnding +
   '- Fixed: Replaced linear change-tracking scans in project persistence with hash-indexed lookup so bulk edits across tens of thousands of verses (such as Find & Replace -> Replace All on an entire Reference text) finish in under a second instead of freezing the window.' + LineEnding +
   LineEnding +

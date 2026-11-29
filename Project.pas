@@ -326,6 +326,7 @@ type
     procedure ReconcileEditedVerseAssociationMemory;
     function ReconcileChangedVerseAssociations: Boolean;
     procedure PendingEditorChanged(Sender: TObject);
+    procedure ApplyLinkedMemoryConfig(Target: TSuggestionManager);
     function PersistAICredentialsAfterSave: Boolean;
     procedure HandleVerseChanged;
     procedure InvalidateChapterSnapshot;
@@ -595,6 +596,10 @@ type
       const Matches: TTranslationPairMatchArray; Limit: Integer;
       out Occurrences: TTranslationOccurrencePage;
       out ErrorMessage: string): Boolean;
+    procedure GetLinkedMemoryPaths(Dest: TStrings);
+    function SetLinkedMemoryPaths(Paths: TStrings): string;
+    function LinkedMemoryCount: Integer;
+    procedure RefreshLinkedMemory;
     function GetChapterText: TStringList;
     function GetChapterSnapshot: TChapterSnapshot;
     procedure CompileInterlinearVerseRules(var rulesRx: TRegexList; var replaceTo: TStringList; mode: TInterlinearMode; exporting: boolean);
@@ -5695,6 +5700,7 @@ begin
 
   FreeAndNil(FSuggestionManager);
   FSuggestionManager := TSuggestionManager.Create(Nome);
+  ApplyLinkedMemoryConfig(FSuggestionManager);
 
   FTblPares := FPersistence.PairsTable;
 
@@ -6466,6 +6472,7 @@ begin
     NewTextIndexes[tbConsulta2] := NewPersistence.PairsTable.FieldByName('pare_texto_consulta2').Index;
     NewConfig := TProjectConfig.Create(NewPersistence);
     NewSuggester := TSuggestionManager.Create(NewFileName);
+    ApplyLinkedMemoryConfig(NewSuggester);
     NewMemory := TAssociationMemoryService.Create;
     NewMemory.Attach(NewConfig, NewSuggester, FVerseRenderBuffer);
     NewMemory.ValidateCurrentCache;
@@ -8806,6 +8813,73 @@ begin
   if EnsureAssociationMemoryFresh then
     Exit('');
   result := FSuggestionManager.GetTranslationAlternatives(syntagm);
+end;
+
+procedure TProject.GetLinkedMemoryPaths(Dest: TStrings);
+begin
+  if not Assigned(Dest) then
+    Exit;
+  Dest.Clear;
+  if Assigned(FConfig) then
+    FConfig.ReadLinkedMemoryPaths(Dest);
+end;
+
+function TProject.SetLinkedMemoryPaths(Paths: TStrings): string;
+var
+  DetailsList: TStringList;
+  I: Integer;
+begin
+  Result := '';
+  if not Assigned(FConfig) then
+    Exit;
+  FConfig.WriteLinkedMemoryPaths(Paths);
+  if Assigned(FSuggestionManager) then
+    Result := FSuggestionManager.SetLinkedDatabases(Paths);
+
+  DetailsList := TStringList.Create;
+  try
+    if Assigned(Paths) then
+      for I := 0 to Paths.Count - 1 do
+        if Trim(Paths[I]) <> '' then
+          DetailsList.Add(Trim(Paths[I]));
+    if DetailsList.Count = 0 then
+      LogProjectChange('Settings', 'Cleared linked association memory projects')
+    else
+      LogProjectChange('Settings',
+        Format('Updated linked association memory (%d project(s))', [DetailsList.Count]),
+        TrimRight(DetailsList.Text));
+  finally
+    DetailsList.Free;
+  end;
+end;
+
+function TProject.LinkedMemoryCount: Integer;
+begin
+  if Assigned(FSuggestionManager) then
+    Result := FSuggestionManager.LinkedDatabaseCount
+  else
+    Result := 0;
+end;
+
+procedure TProject.RefreshLinkedMemory;
+begin
+  if Assigned(FSuggestionManager) then
+    FSuggestionManager.RefreshLinkedMemory;
+end;
+
+procedure TProject.ApplyLinkedMemoryConfig(Target: TSuggestionManager);
+var
+  Paths: TStringList;
+begin
+  if not Assigned(Target) or not Assigned(FConfig) then
+    Exit;
+  Paths := TStringList.Create;
+  try
+    FConfig.ReadLinkedMemoryPaths(Paths);
+    Target.SetLinkedDatabases(Paths);
+  finally
+    Paths.Free;
+  end;
 end;
 
 function TProject.TryGetCurrentVerseTranslationMemory(

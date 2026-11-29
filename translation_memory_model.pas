@@ -302,6 +302,9 @@ begin
     Inc(Entry.Alternatives[AlternativeIndex].Occurrences,
       Match.Occurrences);
   end;
+  if Alternative.LinkedOccurrences > 0 then
+    Inc(Entry.Alternatives[AlternativeIndex].Occurrences,
+      Alternative.LinkedOccurrences);
 end;
 
 function CurrentTranslation(Syntagm: TSyntagm): string;
