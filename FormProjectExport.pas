@@ -564,7 +564,7 @@ begin
     Extensions.Free;
   end;
   SaveBibleModuleDialog.DefaultExt := '';
-  SaveBibleModuleDialog.Options := SaveBibleModuleDialog.Options + [ofOverwritePrompt, ofPathMustExist];
+  SaveBibleModuleDialog.Options := SaveBibleModuleDialog.Options + [ofOverwritePrompt, ofPathMustExist, ofForceShowHidden];
 end;
 
 procedure TProjectExportForm.ConfigureConcordanceSaveDialog;
@@ -584,7 +584,7 @@ begin
     SaveConcordanceDialog.FileName := Copy(SaveConcordanceDialog.FileName, 1,
       Length(SaveConcordanceDialog.FileName) - Length('.dct.twm'));
   SaveConcordanceDialog.DefaultExt := '';
-  SaveConcordanceDialog.Options := SaveConcordanceDialog.Options + [ofOverwritePrompt, ofPathMustExist];
+  SaveConcordanceDialog.Options := SaveConcordanceDialog.Options + [ofOverwritePrompt, ofPathMustExist, ofForceShowHidden];
 end;
 
 procedure TProjectExportForm.PersistTaggedDestinationOptions(Destination: Integer);

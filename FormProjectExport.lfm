@@ -272,6 +272,7 @@ object ProjectExportForm: TProjectExportForm
     Title = 'Save module as...'
     DefaultExt = '.nt'
     Filter = 'theWord Bible module (*.nt)|*.nt'
+    Options = [ofOverwritePrompt, ofPathMustExist, ofForceShowHidden, ofEnableSizing, ofViewDetail]
     Left = 728
     Top = 231
   end
@@ -279,6 +280,7 @@ object ProjectExportForm: TProjectExportForm
     Title = 'Save module as...'
     DefaultExt = '.dct.twm'
     Filter = 'theWord dictionary module (*.dct.twm)|*.dct.twm'
+    Options = [ofOverwritePrompt, ofPathMustExist, ofForceShowHidden, ofEnableSizing, ofViewDetail]
     Left = 589
     Top = 236
   end

@@ -4469,6 +4469,8 @@ begin
   SaveDlg := TSaveDialog.Create(nil);
   SaveDlg.DefaultExt := '.txt';
   SaveDlg.Title := SExportTextSaveDlgTitle;
+  SaveDlg.Options := SaveDlg.Options +
+    [ofOverwritePrompt, ofPathMustExist, ofForceShowHidden];
   destination := '';
   if SaveDlg.Execute then
     destination := SaveDlg.FileName;

@@ -5033,7 +5033,10 @@ end;
 
 procedure TMainForm.ActionExportDestinationWithStrongsExecute(Sender: TObject);
 begin
-  if (CurrentProject <> nil) and SaveDialog2.Execute then
+  if CurrentProject = nil then Exit;
+  SaveDialog2.Options := SaveDialog2.Options +
+    [ofOverwritePrompt, ofPathMustExist, ofForceShowHidden];
+  if SaveDialog2.Execute then
     ProjectExportForm.ShowExportResult(
       CurrentProject.ExportDestinationTextWithStrongs(SaveDialog2.FileName, []));
   //ProgressBar1.Visible := false;
@@ -5041,7 +5044,10 @@ end;
 
 procedure TMainForm.ActionExportInterlinearTextExecute(Sender: TObject);
 begin
-  if (CurrentProject <> nil) and SaveDialog2.Execute then
+  if CurrentProject = nil then Exit;
+  SaveDialog2.Options := SaveDialog2.Options +
+    [ofOverwritePrompt, ofPathMustExist, ofForceShowHidden];
+  if SaveDialog2.Execute then
     ProjectExportForm.ShowExportResult(
       CurrentProject.ExportInterlinearText(SaveDialog2.FileName, []));
   //ProgressBar1.Visible := false;
@@ -5062,6 +5068,8 @@ begin
     SaveDlg.DefaultExt := '.ibpatch';
     SaveDlg.Filter := SIBibliaPatchFiles + '|*.ibpatch';
     SaveDlg.Title := SExportTextSaveDlgTitle;
+    SaveDlg.Options := SaveDlg.Options +
+      [ofOverwritePrompt, ofPathMustExist, ofForceShowHidden];
     if SaveDlg.Execute then
       destination := SaveDlg.FileName
     else

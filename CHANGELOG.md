@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.019 (2026-11-29) — Raw Edit Checkbox on All 4 Panels & Fix Docked Dictionary Popup Position
+### 0. Version 2.0.0.020 (2026-11-30) — Export Modules into Hidden Folders
+
+* **Save dialogs (`FormProjectExport.pas`, `FormProjectExport.lfm`, `formprincipal.pas`, `formprincipal.lfm`, `Project.pas`):** Enabled `ofForceShowHidden` on the Bible module, concordance, text export, and patch export save dialogs so hidden folders (such as Linux dot-directories like `~/.local/share/Timotheos` / `~/.sword` / `~/.wine`, and Windows hidden folders like `AppData`) are visible and selectable when browsing or remembering export destinations.
+
+### 0a. Version 2.0.0.019 (2026-11-29) — Raw Edit Checkbox on All 4 Panels & Fix Docked Dictionary Popup Position
 
 * **All 4 Bible panels (`formprincipal.pas`):** Clicking the bottom **Edit** check box on any of the 4 Bible panels (Source, Destination, Reference 1, Reference 2) now opens the verse editor directly in **Raw** editing mode (while double-clicking continues to open Visual mode).
 * **Docked dictionary popup position (`FormDictionaryPopup.pas`, `formprincipal.pas`):** Fixed right-edge (and left-edge) docked `TFrmDictionaryPopup` placement so it always docks cleanly flush against the main window edge (with workarea clamping) — stopped corrupted move-event offsets (`popup.dock.offset.*`) from drifting the docked position off-edge, added `ApplyWindowBounds` + GTK2 post-map re-application (`gtk_window_move`/`gtk_window_resize` and idle `QueueAsyncCall`) so X11/KWin/Mutter cannot misplace the popup when mapped, and updated `StateHeaderResize` to refresh either edge dock.
