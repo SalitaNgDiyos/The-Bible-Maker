@@ -30,6 +30,14 @@ The Bible Maker is made of two kinds of code, and they are not under the same te
 - **Third-party components** (PCRE, SQLite, OpenSSL, the Mozilla CA bundle, the
   PySword verse tables in `sword_canons.pas`, and the packages under `vendor/`)
   keep their own licences; see `release/THIRD-PARTY-NOTICES.txt` and `release/licenses/`.
+- **LXX (Rahlfs) versification data** (`include/lxx_rahlfs_defs.inc`):
+  - Rahlfs ↔ KJV versification mappings are derived from **TVTMS** (*Translators
+    Versification Traditions with Methodology for Standardisation*), created by
+    **www.STEPBible.org** based on work at **Tyndale House Cambridge**
+    (`CC BY 4.0`, source: `https://STEPBible.github.io/STEPBible-Data`).
+  - The 29,204-verse Rahlfs (1935) verse list is derived from **Eliran Wong's
+    `LXX-Rahlfs-1935`** (`https://github.com/eliranwong/LXX-Rahlfs-1935`) and
+    CATSS Septuagint data.
 
 This program is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A

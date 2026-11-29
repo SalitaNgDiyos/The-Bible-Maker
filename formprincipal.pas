@@ -5030,6 +5030,7 @@ begin
           ScrollBoxDstVerse, ScrollBoxRef1Verse, ScrollBoxRef2Verse],
           TreeView1, RadioGroupStatus, FActualCommentsMemo);
         CurrentProject.Escopo := Draft.Scope;
+        CurrentProject.Versification := Draft.Versification;
         CurrentProject.PalavrasComStrongEmNegrito :=
           FBoldStrongsEnabled;
         CurrentProject.MostrarQtdStrongs := FStrongsCountMode;
@@ -5614,7 +5615,7 @@ begin
     Exit;
   {$IFDEF WINDOWS}
   if FSyncTheWordToIBiblia and (CurrentProject <> nil) then
-    SyncTheWordVerse(CurrentProject.ID);
+    SyncTheWordVerse(CurrentProject.CurrentSyncReferenceID);
   {$ENDIF}
   SendVerseToTanglaw;
 end;
@@ -7605,14 +7606,18 @@ end;
 procedure TMainForm.SendVerseToTanglaw;
 var
   b, c, v: Integer;
+  SyncRef: string;
 begin
   if FInExternalSync or not FSyncTanglawToIBiblia or (CurrentProject = nil) then
     Exit;
+  SyncRef := CurrentProject.CurrentSyncReferenceID;
+  if SyncRef = '' then
+    SyncRef := CurrentProject.ID;
   b := 0; c := 0; v := 0;
-  if SScanf(CurrentProject.ID, '%d,%d,%d', [@b, @c, @v]) <> 3 then
+  if SScanf(SyncRef, '%d,%d,%d', [@b, @c, @v]) <> 3 then
     Exit;
   if FTheWordSyncThread <> nil then
-    FTheWordSyncThread.NotifyTanglawVerseSent(CurrentProject.ID);
+    FTheWordSyncThread.NotifyTanglawVerseSent(SyncRef);
   tanglaw_sync.SyncTanglawVerse(b, c, v);
 end;
 

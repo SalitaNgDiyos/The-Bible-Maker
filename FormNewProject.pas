@@ -62,6 +62,7 @@ type
     FProjectFileEdit: TLabeledEdit;
     FProjectFileButton: TButton;
     FProjectSaveDialog: TSaveDialog;
+    FVersificationRadio: TRadioGroup;
     FTextEdits: array[tbOrigem..tbConsulta2] of TLabeledEdit;
     FTextButtons: array[tbOrigem..tbConsulta2] of TBitBtn;
     FTextValidationLabels: array[tbOrigem..tbConsulta2] of TLabel;
@@ -92,6 +93,7 @@ type
     procedure NextButtonClick(Sender: TObject);
     procedure ProjectFileButtonClick(Sender: TObject);
     procedure ScenarioChanged(Sender: TObject);
+    procedure ScopeChanged(Sender: TObject);
     procedure SetTextModuleFilter;
     procedure UpdateDictionaryValidation(TextType: TTipoTextoBiblico;
       StrongDictionary: Boolean);
@@ -105,6 +107,7 @@ type
     function DictionaryEdit(TextType: TTipoTextoBiblico;
       StrongDictionary: Boolean): TLabeledEdit;
     function ScopeFromUI: TEscopoTexto;
+    function VersificationFromUI: TBibleVersification;
     function ScenarioFromUI: TProjectScenario;
     function SuggestedProjectName(Scenario: TProjectScenario): string;
     function TextEdit(TextType: TTipoTextoBiblico): TLabeledEdit;
@@ -179,6 +182,7 @@ resourcestring
   SProjectNameLabel = 'Project name';
   SProjectFileLabel = 'Project file (.tbm)';
   SScopeLabel = 'Scope';
+  SVersificationLabel = 'OT Versification';
   SSourceTextLabel = 'Source text';
   SDestinationTextLabelRequired = 'Destination text (required)';
   SDestinationTextLabelOptional = 'Destination text (optional)';
@@ -195,6 +199,7 @@ resourcestring
   SReviewProject = 'Project: %s';
   SReviewProjectFile = 'File: %s';
   SReviewScope = 'Scope: %s';
+  SReviewVersification = 'Versification: %s';
   SReviewTokenizer = 'Tokenizer: %s';
   SReviewText = '%s text: %s';
   SReviewDictionary = '%s %s dictionary: %s';
@@ -211,6 +216,7 @@ implementation
 
 uses
   bible_archive,
+  lxx_rahlfs_versification,
   module_conversion;
 
 { TFrmNewProject }
@@ -366,6 +372,15 @@ begin
   RadioGroupScope.ChildSizing.VerticalSpacing := 2;
   RadioGroupScope.ChildSizing.TopBottomSpacing := 2;
   RadioGroupScope.Caption := SScopeLabel;
+  RadioGroupScope.OnClick := @ScopeChanged;
+
+  FVersificationRadio := TRadioGroup.Create(Self);
+  FVersificationRadio.Parent := FTabProject;
+  FVersificationRadio.SetBounds(24, 240, 570, 58);
+  FVersificationRadio.Columns := 2;
+  FVersificationRadio.ChildSizing.VerticalSpacing := 2;
+  FVersificationRadio.ChildSizing.TopBottomSpacing := 2;
+  FVersificationRadio.Caption := SVersificationLabel;
 end;
 
 procedure TFrmNewProject.CreateTextPage;
@@ -737,6 +752,12 @@ begin
   end;
 end;
 
+procedure TFrmNewProject.ScopeChanged(Sender: TObject);
+begin
+  if Assigned(FVersificationRadio) then
+    FVersificationRadio.Enabled := ScopeFromUI <> etNT;
+end;
+
 function TFrmNewProject.ScopeFromUI: TEscopoTexto;
 begin
   case RadioGroupScope.ItemIndex of
@@ -746,6 +767,15 @@ begin
   else
     Result := etNT;
   end;
+end;
+
+function TFrmNewProject.VersificationFromUI: TBibleVersification;
+begin
+  if (ScopeFromUI <> etNT) and Assigned(FVersificationRadio) and
+     (FVersificationRadio.ItemIndex = 1) then
+    Result := bvLXXRahlfs
+  else
+    Result := bvKJV;
 end;
 
 function TFrmNewProject.TextModuleRequired(TextType: TTipoTextoBiblico): Boolean;
@@ -947,6 +977,9 @@ begin
     AppendLabelValueLine(Format(SReviewProjectFile, [Draft.ProjectFileName]));
     AppendLabelValueLine(Format(SReviewScope,
       [ProjectSetupScopeCaption(Draft.Scope)]));
+    if Draft.Scope <> etNT then
+      AppendLabelValueLine(Format(SReviewVersification,
+        [VersificationCaption(Draft.Versification)]));
     AppendLabelValueLine(Format(SReviewTokenizer, [
       TTokenizerFactory.GetVersionCaption(Draft.TokenizerVersion)]));
     AppendLabelValueLine(Format(SStatusCatalogReady,
@@ -1118,6 +1151,7 @@ begin
   Result.ProjectName := EditProjectName.Text;
   Result.ProjectFileName := FProjectFileEdit.Text;
   Result.Scope := ScopeFromUI;
+  Result.Versification := VersificationFromUI;
   Result.TokenizerVersion := GetTokenizerVersion;
   Result.HasCustomStatusCatalog := FStatusCatalogCustomized or
     (Result.Scenario = psTranslationProject);
@@ -1151,6 +1185,11 @@ begin
       FLastSuggestedProjectName := SuggestedProjectName(psAssociationProject);
     EditProjectName.Text := FLastSuggestedProjectName;
     RadioGroupScope.ItemIndex := 1;
+    if Assigned(FVersificationRadio) then
+    begin
+      FVersificationRadio.ItemIndex := 0;
+      FVersificationRadio.Enabled := False;
+    end;
     LoadTokenizerVersions(TTokenizerFactory.LATEST_VERSION);
     FStatusDefinitions := DefaultStatusDefinitions(psAssociationProject);
     FStatusCatalogCustomized := False;
@@ -1214,6 +1253,20 @@ begin
       ItemIndex := SelectedScope
     else
       ItemIndex := 1;
+  end;
+
+  if Assigned(FVersificationRadio) then
+  begin
+    SelectedVersion := FVersificationRadio.ItemIndex;
+    FVersificationRadio.Items.Clear;
+    FVersificationRadio.Items.Add(VersificationCaption(bvKJV));
+    FVersificationRadio.Items.Add(VersificationCaption(bvLXXRahlfs));
+    if SelectedVersion >= 0 then
+      FVersificationRadio.ItemIndex := SelectedVersion
+    else
+      FVersificationRadio.ItemIndex := 0;
+    FVersificationRadio.Caption := SVersificationLabel;
+    FVersificationRadio.Enabled := ScopeFromUI <> etNT;
   end;
 
   Caption := SNewProject;

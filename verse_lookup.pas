@@ -39,10 +39,12 @@ type
   vlsUnknownBook the out values hold what was understood so far. }
 function ParseVerseLookup(const Input: string; Scope: TEscopoTexto;
   CurrentBookID, CurrentChapter: Integer;
-  out BookID, Chapter, Verse: Integer): TVerseLookupStatus;
+  out BookID, Chapter, Verse: Integer;
+  Versification: TBibleVersification = bvKJV): TVerseLookupStatus;
 
 { Display name of a book for the preview line. }
-function VerseLookupBookName(BookID: Integer): string;
+function VerseLookupBookName(BookID: Integer;
+  Versification: TBibleVersification = bvKJV): string;
 
 { Absolute book number (1..66) for a book name or abbreviation in English,
   the interface language or Tagalog; 0 when nothing fits. }
@@ -51,7 +53,8 @@ function FindBookIDByName(const Name: string): Integer;
 implementation
 
 uses
-  LazUTF8, bible_book_names, bible_versification, apocrypha_books;
+  LazUTF8, bible_book_names, bible_versification, apocrypha_books,
+  lxx_rahlfs_versification;
 
 type
   TBookAlias = record
@@ -93,7 +96,7 @@ const
   );
 
   { Abbreviations that are not simply the first letters of the name. }
-  BookAliases: array[0..103] of TBookAlias = (
+  BookAliases: array[0..148] of TBookAlias = (
     (Key: 'gn'; BookID: 1),
     (Key: 'lv'; BookID: 3),
     (Key: 'nm'; BookID: 4),
@@ -197,7 +200,53 @@ const
     (Key: 're'; BookID: 66),
     (Key: 'apoc'; BookID: 66),
     (Key: 'apocalypse'; BookID: 66),
-    (Key: 'apocalipsis'; BookID: 66)
+    (Key: 'apocalipsis'; BookID: 66),
+    { LXX / Deuterocanon aliases }
+    (Key: '1kgdms'; BookID: 9),
+    (Key: '2kgdms'; BookID: 10),
+    (Key: '3kgdms'; BookID: 11),
+    (Key: '4kgdms'; BookID: 12),
+    (Key: '1kingdoms'; BookID: 9),
+    (Key: '2kingdoms'; BookID: 10),
+    (Key: '3kingdoms'; BookID: 11),
+    (Key: '4kingdoms'; BookID: 12),
+    (Key: '1par'; BookID: 13),
+    (Key: '2par'; BookID: 14),
+    (Key: '1paralipomenon'; BookID: 13),
+    (Key: '2paralipomenon'; BookID: 14),
+    (Key: '1esd'; BookID: 67),
+    (Key: '1esdr'; BookID: 67),
+    (Key: '1esdras'; BookID: 67),
+    (Key: '2esd'; BookID: 15),
+    (Key: '2esdr'; BookID: 15),
+    (Key: '2esdras'; BookID: 15),
+    (Key: 'tob'; BookID: 69),
+    (Key: 'tobit'; BookID: 69),
+    (Key: 'jdt'; BookID: 70),
+    (Key: 'judith'; BookID: 70),
+    (Key: '1macc'; BookID: 71),
+    (Key: '2macc'; BookID: 72),
+    (Key: '3macc'; BookID: 73),
+    (Key: '4macc'; BookID: 74),
+    (Key: '1ma'; BookID: 71),
+    (Key: '2ma'; BookID: 72),
+    (Key: '3ma'; BookID: 73),
+    (Key: '4ma'; BookID: 74),
+    (Key: 'wis'; BookID: 76),
+    (Key: 'wisdom'; BookID: 76),
+    (Key: 'sir'; BookID: 77),
+    (Key: 'sirach'; BookID: 77),
+    (Key: 'bar'; BookID: 78),
+    (Key: 'baruch'; BookID: 78),
+    (Key: 'epjer'; BookID: 79),
+    (Key: 'lje'; BookID: 79),
+    (Key: 'sus'; BookID: 81),
+    (Key: 'susanna'; BookID: 81),
+    (Key: 'bel'; BookID: 82),
+    (Key: 'pssol'; BookID: 85),
+    (Key: 'psalmsofsolomon'; BookID: 85),
+    (Key: 'odes'; BookID: 86),
+    (Key: 'ode'; BookID: 86)
   );
 
 function IsLetterChar(C: Char): Boolean;
@@ -223,25 +272,35 @@ begin
       Result := Result + Lowered[I];
 end;
 
-function BookAvailable(Scope: TEscopoTexto; BookID: Integer): Boolean;
+function BookAvailable(Scope: TEscopoTexto; BookID: Integer;
+  Versification: TBibleVersification): Boolean;
 begin
-  Result := BibleBookInScope(Scope, BookID) or IsApocryphaBook(BookID);
+  if Versification = bvLXXRahlfs then
+    Result := RahlfsBookInScope(Scope, BookID) or IsApocryphaBook(BookID)
+  else
+    Result := BibleBookInScope(Scope, BookID, bvKJV) or IsApocryphaBook(BookID);
 end;
 
-function LookupChapterCount(BookID: Integer): Integer;
+function LookupChapterCount(BookID: Integer;
+  Versification: TBibleVersification): Integer;
 begin
-  if IsApocryphaBook(BookID) then
+  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+    Result := RahlfsChapterCount(BookID)
+  else if IsApocryphaBook(BookID) then
     Result := ApocryphaChapterCount(BookID)
   else
-    Result := BibleChapterCount(BookID);
+    Result := BibleChapterCount(BookID, Versification);
 end;
 
-function LookupVerseCount(BookID, Chapter: Integer): Integer;
+function LookupVerseCount(BookID, Chapter: Integer;
+  Versification: TBibleVersification): Integer;
 begin
-  if IsApocryphaBook(BookID) then
+  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+    Result := RahlfsVerseCount(BookID, Chapter)
+  else if IsApocryphaBook(BookID) then
     Result := ApocryphaVerseCount(BookID, Chapter)
   else
-    Result := BibleVerseCount(BookID, Chapter);
+    Result := BibleVerseCount(BookID, Chapter, Versification);
 end;
 
 function NameMatches(const Name, Key: string; Exact: Boolean): Boolean;
@@ -261,11 +320,11 @@ end;
 { Remembers the first match that is in the project (Best) and the first one
   that is not (Fallback). }
 procedure ConsiderBook(Candidate: Integer; Scope: TEscopoTexto;
-  var Best, Fallback: Integer);
+  Versification: TBibleVersification; var Best, Fallback: Integer);
 begin
   if Candidate <= 0 then
     Exit;
-  if BookAvailable(Scope, Candidate) then
+  if BookAvailable(Scope, Candidate, Versification) then
   begin
     if Best = 0 then
       Best := Candidate;
@@ -274,7 +333,8 @@ begin
     Fallback := Candidate;
 end;
 
-function FindBookByKey(const Key: string; Scope: TEscopoTexto): Integer;
+function FindBookByKey(const Key: string; Scope: TEscopoTexto;
+  Versification: TBibleVersification): Integer;
 var
   Best, Fallback, I, Pass, Book: Integer;
   Exact, EnglishPass: Boolean;
@@ -287,7 +347,7 @@ begin
 
   for I := Low(BookAliases) to High(BookAliases) do
     if BookAliases[I].Key = Key then
-      ConsiderBook(BookAliases[I].BookID, Scope, Best, Fallback);
+      ConsiderBook(BookAliases[I].BookID, Scope, Versification, Best, Fallback);
   if Best > 0 then
     Exit(Best);
 
@@ -303,15 +363,24 @@ begin
       if EnglishPass then
       begin
         if NameMatches(EnglishBookNames[Book], Key, Exact) or
-           NameMatches(LocalizedBookNameByID(Book), Key, Exact) then
-          ConsiderBook(Book, Scope, Best, Fallback);
+           NameMatches(LocalizedBookNameByID(Book), Key, Exact) or
+           ((Versification = bvLXXRahlfs) and IsRahlfsOTBook(Book) and
+            NameMatches(RahlfsBookName(Book), Key, Exact)) then
+          ConsiderBook(Book, Scope, Versification, Best, Fallback);
       end
       else if NameMatches(TagalogBookNames[Book], Key, Exact) then
-        ConsiderBook(Book, Scope, Best, Fallback);
+        ConsiderBook(Book, Scope, Versification, Best, Fallback);
     if EnglishPass then
+    begin
+      if Versification = bvLXXRahlfs then
+        for I := 0 to RAHLFS_OT_BOOK_COUNT - 1 do
+          if RahlfsOTBookOrder[I] >= FIRST_APOCRYPHA_BOOK then
+            if NameMatches(RahlfsBookName(RahlfsOTBookOrder[I]), Key, Exact) then
+              ConsiderBook(RahlfsOTBookOrder[I], Scope, Versification, Best, Fallback);
       for I := 0 to ApocryphaBookCount - 1 do
         if NameMatches(ApocryphaBookAt(I).Name, Key, Exact) then
-          ConsiderBook(ApocryphaBookAt(I).BookID, Scope, Best, Fallback);
+          ConsiderBook(ApocryphaBookAt(I).BookID, Scope, Versification, Best, Fallback);
+    end;
     if Best > 0 then
       Exit(Best);
   end;
@@ -319,19 +388,20 @@ begin
   Result := Fallback;
 end;
 
-function FindBook(const Key: string; Scope: TEscopoTexto): Integer;
+function FindBook(const Key: string; Scope: TEscopoTexto;
+  Versification: TBibleVersification): Integer;
 begin
-  Result := FindBookByKey(Key, Scope);
+  Result := FindBookByKey(Key, Scope, Versification);
   { "Mga Gawa", "Mga Awit" }
   if (Result = 0) and (Length(Key) > 3) and (Copy(Key, 1, 3) = 'mga') then
-    Result := FindBookByKey(Copy(Key, 4, MaxInt), Scope);
+    Result := FindBookByKey(Copy(Key, 4, MaxInt), Scope, Versification);
   { Roman numerals: "I Cor", "II Tim", "III Jn" }
   if (Result = 0) and (Length(Key) > 3) and (Copy(Key, 1, 3) = 'iii') then
-    Result := FindBookByKey('3' + Copy(Key, 4, MaxInt), Scope);
+    Result := FindBookByKey('3' + Copy(Key, 4, MaxInt), Scope, Versification);
   if (Result = 0) and (Length(Key) > 2) and (Copy(Key, 1, 2) = 'ii') then
-    Result := FindBookByKey('2' + Copy(Key, 3, MaxInt), Scope);
+    Result := FindBookByKey('2' + Copy(Key, 3, MaxInt), Scope, Versification);
   if (Result = 0) and (Length(Key) > 1) and (Key[1] = 'i') then
-    Result := FindBookByKey('1' + Copy(Key, 2, MaxInt), Scope);
+    Result := FindBookByKey('1' + Copy(Key, 2, MaxInt), Scope, Versification);
 end;
 
 function FindBookIDByName(const Name: string): Integer;
@@ -341,24 +411,31 @@ begin
   Key := NormalizeBookKey(Name);
   if Key = '' then
     Exit(0);
-  Result := FindBook(Key, etONT);
+  Result := FindBook(Key, etONT, bvKJV);
   if Result > 66 then
     Result := 0;
 end;
 
-function VerseLookupBookName(BookID: Integer): string;
+function VerseLookupBookName(BookID: Integer;
+  Versification: TBibleVersification): string;
 begin
-  Result := LocalizedBookNameByID(BookID);
-  if (Result = '') and (BookID >= 1) and (BookID <= 66) then
-    Result := EnglishBookNames[BookID];
+  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+    Result := RahlfsBookName(BookID)
+  else
+  begin
+    Result := LocalizedBookNameByID(BookID);
+    if (Result = '') and (BookID >= 1) and (BookID <= 66) then
+      Result := EnglishBookNames[BookID];
+  end;
 end;
 
 function ParseVerseLookup(const Input: string; Scope: TEscopoTexto;
   CurrentBookID, CurrentChapter: Integer;
-  out BookID, Chapter, Verse: Integer): TVerseLookupStatus;
+  out BookID, Chapter, Verse: Integer;
+  Versification: TBibleVersification): TVerseLookupStatus;
 var
-  S, BookKey: string;
-  P, Q, L, NumberCount, Value, Digits: Integer;
+  S, BookKey, VerseSuffix, VerseLabel: string;
+  P, Q, L, NumberCount, Value, Digits, MaxCh, ResolvedVerse: Integer;
   Numbers: array[0..1] of Integer;
   VerseOnly: Boolean;
 begin
@@ -420,6 +497,7 @@ begin
   NumberCount := 0;
   Numbers[0] := 0;
   Numbers[1] := 0;
+  VerseSuffix := '';
   while (P <= L) and (NumberCount < 2) do
   begin
     if S[P] in ['0'..'9'] then
@@ -437,6 +515,12 @@ begin
       end;
       Numbers[NumberCount] := Value;
       Inc(NumberCount);
+      if ((NumberCount = 2) or ((NumberCount = 1) and VerseOnly)) and
+         (P <= L) and (S[P] in ['a'..'z']) then
+      begin
+        VerseSuffix := S[P];
+        Inc(P);
+      end;
     end
     else
       Inc(P);
@@ -444,17 +528,20 @@ begin
 
   if BookKey <> '' then
   begin
-    BookID := FindBook(BookKey, Scope);
+    BookID := FindBook(BookKey, Scope, Versification);
     if BookID = 0 then
       Exit(vlsUnknownBook);
     case NumberCount of
       0:
         begin
-          Chapter := 1;
+          if (Versification = bvLXXRahlfs) and (BookID = 77) then
+            Chapter := 0
+          else
+            Chapter := 1;
           Verse := 1;
         end;
       1:
-        if LookupChapterCount(BookID) = 1 then
+        if LookupChapterCount(BookID, Versification) = 1 then
         begin
           { One-chapter books: "jude 5" means verse 5. }
           Chapter := 1;
@@ -484,7 +571,7 @@ begin
         Chapter := CurrentChapter;
         Verse := Numbers[0];
       end
-      else if LookupChapterCount(BookID) = 1 then
+      else if LookupChapterCount(BookID, Versification) = 1 then
       begin
         Chapter := 1;
         Verse := Numbers[0];
@@ -502,11 +589,28 @@ begin
     end;
   end;
 
-  if not BookAvailable(Scope, BookID) then
+  if not BookAvailable(Scope, BookID, Versification) then
     Exit(vlsBookNotInProject);
-  if (Chapter < 1) or (Chapter > LookupChapterCount(BookID)) then
+  MaxCh := LookupChapterCount(BookID, Versification);
+  if (Versification = bvLXXRahlfs) and (BookID = 77) then
+  begin
+    if (Chapter < 0) or (Chapter > MaxCh - 1) then
+      Exit(vlsNoSuchChapter);
+  end
+  else if (Chapter < 1) or (Chapter > MaxCh) then
     Exit(vlsNoSuchChapter);
-  if (Verse < 1) or (Verse > LookupVerseCount(BookID, Chapter)) then
+
+  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+  begin
+    if (NumberCount >= 2) or VerseOnly then
+      VerseLabel := IntToStr(Verse) + VerseSuffix
+    else
+      VerseLabel := '1';
+    if not TryParseRahlfsVerseLabel(BookID, Chapter, VerseLabel, ResolvedVerse) then
+      Exit(vlsNoSuchVerse);
+    Verse := ResolvedVerse;
+  end
+  else if (Verse < 1) or (Verse > LookupVerseCount(BookID, Chapter, Versification)) then
     Exit(vlsNoSuchVerse);
   Result := vlsOk;
 end;

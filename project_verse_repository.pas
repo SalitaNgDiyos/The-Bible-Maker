@@ -73,6 +73,7 @@ type
     procedure Next;
     function EOF: Boolean;
     function CurrentReferenceID: string;
+    function CurrentKJVReferenceID: string;
     function CurrentText(TextIndex: Integer): string;
     function HasCurrentAssociations: Boolean;
     procedure ClearCurrentAssociations(ResetStatus: Boolean = False);
@@ -104,7 +105,7 @@ begin
   Parts := ReferenceID.Split(',');
   Result := (Length(Parts) = 3) and TryStrToInt(Parts[0], BookID) and
     TryStrToInt(Parts[1], Chapter) and TryStrToInt(Parts[2], VerseNumber) and
-    (BookID > 0) and (Chapter > 0) and (VerseNumber > 0);
+    (BookID > 0) and (Chapter >= 0) and (VerseNumber > 0);
 end;
 
 { TChapterSnapshot }
@@ -332,6 +333,12 @@ function TProjectVerseRepository.CurrentReferenceID: string;
 begin
   RequirePersistence;
   Result := FPersistence.CurrentPairId;
+end;
+
+function TProjectVerseRepository.CurrentKJVReferenceID: string;
+begin
+  RequirePersistence;
+  Result := FPersistence.CurrentFieldAsString('pare_ref');
 end;
 
 function TProjectVerseRepository.CurrentText(TextIndex: Integer): string;

@@ -211,6 +211,7 @@ type
     FAtrasoExibicao: Cardinal;
     FInterlinearMode: TInterlinearMode; // It's not there, I should check valid fields.
     FEscopo: TEscopoTexto;
+    FVersification: TBibleVersification;
     FPopupTrigger: TPopupTrigger;
     FVerseStrongsCountMode: TStrongsCountMode;
     FSuggestionMode: TSuggestionMode;
@@ -653,6 +654,7 @@ type
     property FormattedReference: string read GetFormattedReference;
     property Reference: TReference read FReference;
     property ID: string read GetID;
+    function CurrentSyncReferenceID: string;
     property CanGoBack: Boolean read GetCanGoBack;
     property CanGoForward: Boolean read GetCanGoForward;
     property Modificado: boolean read GetModificado;
@@ -679,6 +681,7 @@ type
       write SetAutomaticAssociationSuggestion;
     property PalavrasComStrongEmNegrito: boolean read FPalavrasComStrongEmNegrito write SetPalavrasComStrongEmNegrito;
     property Escopo: TEscopoTexto read FEscopo write FEscopo;
+    property Versification: TBibleVersification read FVersification write FVersification;
     property MostrarQtdStrongs: TStrongsCountMode read FVerseStrongsCountMode write SetVerseStrongsCountMode;
     property PopupTrigger: TPopupTrigger read FPopupTrigger write SetPopupTrigger;
     property DisplayTags: boolean read FDisplayTags write SetDisplayTags;
@@ -888,8 +891,8 @@ function TextTypeParticipatesInAssociations(
 
 implementation
 
-uses FormDictionaryPopup, FormVerseRules, formaiprocessing,
-  apocrypha_books, theword_module_encoding, performance_debug, status_visuals, ui_style,
+uses FormDictionaryPopup, FormVerseRules, formaiprocessing, Contnrs,
+  apocrypha_books, bible_versification, lxx_rahlfs_versification, theword_module_encoding, performance_debug, status_visuals, ui_style,
   project_save_staging, project_save_snapshot, sqlite_database_copy,
   unittexttospeech, project_change_log;
 
@@ -1320,11 +1323,13 @@ end;
 
 procedure TProject.CreateProject(nomedb, descricao: string; tokenizerVersion: Integer);
 begin
-  TProjectDatabaseBootstrap.CreateProjectDatabase(nomedb, FEscopo);
+  TProjectDatabaseBootstrap.CreateProjectDatabase(nomedb, FEscopo, FVersification);
 
   OpenProject(nomedb);
 
   SetInfo('descricao', descricao);
+  if FVersification = bvLXXRahlfs then
+    SetInfo(PROJECT_VERSIFICATION_CONFIG_KEY, VersificationToConfig(FVersification));
   ChangeTokenizerVersion(tokenizerVersion, nil, False);
   FExibirDefComCtrl := false;  //FTblInfo.ExecuteDirect('COMMIT;');
   FirstVerse;
@@ -1403,8 +1408,37 @@ begin
 end;
 
 function TProject.GetFormattedReference: string;
+var
+  KjvRef, KjvLabel: string;
 begin
-  result := format('%s %d:%d', [Book, Chapter, Verse]);
+  if (FVersification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+  begin
+    Result := Format('%s %s:%s', [
+      RahlfsBookName(BookID),
+      RahlfsChapterLabel(BookID, Chapter),
+      RahlfsVerseLabel(BookID, Chapter, Verse)
+    ]);
+    if Assigned(FPersistence) then
+    begin
+      KjvRef := Trim(FPersistence.CurrentFieldAsString('pare_ref'));
+      if (KjvRef <> '') and (KjvRef <> FPersistence.CurrentPairId) then
+      begin
+        KjvLabel := FormatKJVShortReference(KjvRef);
+        if KjvLabel <> '' then
+          Result := Result + '  [KJV: ' + KjvLabel + ']';
+      end;
+    end;
+  end
+  else
+    result := format('%s %d:%d', [Book, Chapter, Verse]);
+end;
+
+function TProject.CurrentSyncReferenceID: string;
+begin
+  if (FVersification = bvLXXRahlfs) and Assigned(FPersistence) then
+    Result := Trim(FPersistence.CurrentFieldAsString('pare_ref'))
+  else
+    Result := ID;
 end;
 
 function TProject.GetPairs: string;
@@ -1473,6 +1507,7 @@ begin
   end
   else
     FBibleTreeCoordinator.SetExistingReferences(nil);
+  FBibleTreeCoordinator.Versification := FVersification;
   FBibleTreeCoordinator.Populate(FEscopo, @OnMudancaVersiculo,
     GetStatusDefinitions, @GetAggregateStatusImageIndex);
 end;
@@ -5577,7 +5612,8 @@ procedure TProject.OpenProject(Nome: string);
       begin
         B := 0; C := 0; V := 0;
         SScanf(Qry.Fields[0].AsString, '%d,%d,%d', [@B, @C, @V]);
-        AddApocryphaVerse(B, C, V);
+        if (FVersification <> bvLXXRahlfs) or not IsRahlfsOTBook(B) then
+          AddApocryphaVerse(B, C, V);
         Qry.Next;
       end;
       Qry.Close;
@@ -5711,10 +5747,12 @@ begin
 
   if FEscopo = etNone then
     FEscopo := IdentificarEscopo;
+  FVersification := VersificationFromConfig(GetInfo(PROJECT_VERSIFICATION_CONFIG_KEY));
   RegisterApocryphaRows;
 
   if Assigned(FProjectExporter) then
-    FProjectExporter.Attach(FEscopo, FVerseRepository, FVerseRenderBuffer);
+    FProjectExporter.Attach(FEscopo, FVerseRepository, FVerseRenderBuffer,
+      FVersification);
 
   if assigned(FArvore) then
   begin
@@ -7236,6 +7274,11 @@ var
   LastProgressPulse: QWord;
   UsesActiveProgressForm: Boolean;
   WaitFormTemporarilyHidden: Boolean;
+  KjvLineMap: TFPHashList;
+  KjvEnum: TBibleReferenceEnumerator;
+  RawPtr: Pointer;
+  KjvRef, MappedLine: string;
+  ModIdx: PtrUInt;
 
   procedure SetFailure(const AMessage: string);
   begin
@@ -7565,7 +7608,8 @@ begin
 
       AvailableCount := CountAvailableProjectVerses;
       AImportResult.AvailableVerseCount := AvailableCount;
-      if AvailableCount < AImportResult.ExpectedVerseCount then
+      if (FVersification <> bvLXXRahlfs) and
+         (AvailableCount < AImportResult.ExpectedVerseCount) then
       begin
         SetFailure(Format(SModuleImportCapacityError,
           [AvailableCount, AImportResult.ExpectedVerseCount]));
@@ -7574,69 +7618,149 @@ begin
       LastProgressPulse := 0;
       PulseImportProgress(0, '', True);
 
-      SetLength(Snapshots, AImportResult.ExpectedVerseCount);
-      PositionAtFirstProjectVerse;
-      for I := FirstImportedModuleLineIndex(Layout) to
-        LastImportedModuleLineIndex(Layout) do
+      if FVersification = bvLXXRahlfs then
       begin
-        if FPersistence.EOF then
-          Break;
+        SetLength(Snapshots, AvailableCount);
+        KjvLineMap := TFPHashList.Create;
+        KjvEnum := TBibleReferenceEnumerator.Create(Layout.ModuleScope, bvKJV);
+        try
+          ModIdx := 0;
+          while KjvEnum.MoveNext and (Integer(ModIdx) < Modulo.Count) do
+          begin
+            Inc(ModIdx);
+            KjvLineMap.Add(KjvEnum.ReferenceID, Pointer(ModIdx));
+          end;
+          FPersistence.First;
+          while not FPersistence.EOF do
+          begin
+            KjvRef := Trim(FPersistence.CurrentFieldAsString('pare_ref'));
+            if KjvRef <> '' then
+            begin
+              RawPtr := KjvLineMap.Find(KjvRef);
+              if RawPtr <> nil then
+              begin
+                I := Integer(PtrUInt(RawPtr) - 1);
+                MappedLine := Modulo[I];
+                if Assigned(RxVerseRulesFrom) then
+                  for M := 0 to RxVerseRulesFrom.Count - 1 do
+                    MappedLine := RxVerseRulesFrom[M].Replace(MappedLine,
+                      RxVerseRulesTo[M]);
 
-        if Assigned(RxVerseRulesFrom) then
-          for M := 0 to RxVerseRulesFrom.Count - 1 do
-            Modulo[I] := RxVerseRulesFrom[M].Replace(Modulo[I],
-              RxVerseRulesTo[M]);
+                if SnapshotCount >= Length(Snapshots) then
+                  SetLength(Snapshots, SnapshotCount + 256);
+                Snapshots[SnapshotCount].ReferenceID :=
+                  FPersistence.CurrentPairId;
+                Snapshots[SnapshotCount].TextValue :=
+                  FPersistence.CurrentText(FACamposTexto[texto]);
+                Snapshots[SnapshotCount].PairsValue :=
+                  FPersistence.CurrentPairs;
+                Snapshots[SnapshotCount].StatusValue :=
+                  FPersistence.CurrentStatus;
+                if Destination2Enabled then
+                begin
+                  Snapshots[SnapshotCount].Pairs2Value :=
+                    FPersistence.CurrentFieldAsString(DEST_INACTIVE_PAIRS_FIELD);
+                  Snapshots[SnapshotCount].Status2Value :=
+                    FPersistence.CurrentFieldAsInteger(DEST_INACTIVE_STATUS_FIELD);
+                end;
+                Inc(SnapshotCount);
 
-        Snapshots[SnapshotCount].ReferenceID :=
-          FPersistence.CurrentPairId;
-        Snapshots[SnapshotCount].TextValue :=
-          FPersistence.CurrentText(FACamposTexto[texto]);
-        Snapshots[SnapshotCount].PairsValue :=
-          FPersistence.CurrentPairs;
-        Snapshots[SnapshotCount].StatusValue :=
-          FPersistence.CurrentStatus;
-        if Destination2Enabled then
-        begin
-          Snapshots[SnapshotCount].Pairs2Value :=
-            FPersistence.CurrentFieldAsString(DEST_INACTIVE_PAIRS_FIELD);
-          Snapshots[SnapshotCount].Status2Value :=
-            FPersistence.CurrentFieldAsInteger(DEST_INACTIVE_STATUS_FIELD);
+                if not TrySetVerseText(MappedLine, texto, replace,
+                  ImportError) then
+                begin
+                  if ImportError.IsEmpty then
+                    ImportError := SCorruptedData;
+                  raise Exception.Create(ImportError);
+                end;
+                Inc(AImportResult.ImportedVerseCount);
+                AImportResult.LastReference :=
+                  Snapshots[SnapshotCount - 1].ReferenceID;
+
+                if StagedBatchingEnabled and
+                  ((AImportResult.ImportedVerseCount mod
+                    THEWORD_STAGED_IMPORT_BATCH_SIZE) = 0) then
+                  CommitStagedPairChanges(AImportResult.ImportedVerseCount,
+                    AImportResult.LastReference);
+                PulseImportProgress(AImportResult.ImportedVerseCount,
+                  AImportResult.LastReference,
+                  (AImportResult.ImportedVerseCount mod 75) = 0);
+              end;
+            end;
+            FPersistence.Next;
+          end;
+          PulseImportProgress(AImportResult.ImportedVerseCount,
+            AImportResult.LastReference, True);
+        finally
+          KjvEnum.Free;
+          KjvLineMap.Free;
         end;
-        Inc(SnapshotCount);
-
-        if not TrySetVerseText(Modulo[I], texto, replace,
-          ImportError) then
-        begin
-          if ImportError.IsEmpty then
-            ImportError := SCorruptedData;
-          raise Exception.Create(ImportError);
-        end;
-        Inc(AImportResult.ImportedVerseCount);
-        AImportResult.LastReference :=
-          Snapshots[SnapshotCount - 1].ReferenceID;
-        FPersistence.Next;
-
-        if StagedBatchingEnabled and
-          ((AImportResult.ImportedVerseCount mod
-            THEWORD_STAGED_IMPORT_BATCH_SIZE) = 0) then
-          CommitStagedPairChanges(AImportResult.ImportedVerseCount,
-            AImportResult.LastReference);
-        PulseImportProgress(AImportResult.ImportedVerseCount,
-          AImportResult.LastReference,
-          ((AImportResult.ImportedVerseCount mod 75) = 0) or
-          (AImportResult.ImportedVerseCount =
-           AImportResult.ExpectedVerseCount));
-      end;
-
-      if AImportResult.ImportedVerseCount <>
-        AImportResult.ExpectedVerseCount then
+      end
+      else
       begin
-        RestoreSnapshots;
-        SetFailure(Format(SModuleImportIncompleteError,
-          [AImportResult.ImportedVerseCount,
-           AImportResult.ExpectedVerseCount,
-           AImportResult.LastReference]));
-        Exit;
+        SetLength(Snapshots, AImportResult.ExpectedVerseCount);
+        PositionAtFirstProjectVerse;
+        for I := FirstImportedModuleLineIndex(Layout) to
+          LastImportedModuleLineIndex(Layout) do
+        begin
+          if FPersistence.EOF then
+            Break;
+
+          if Assigned(RxVerseRulesFrom) then
+            for M := 0 to RxVerseRulesFrom.Count - 1 do
+              Modulo[I] := RxVerseRulesFrom[M].Replace(Modulo[I],
+                RxVerseRulesTo[M]);
+
+          Snapshots[SnapshotCount].ReferenceID :=
+            FPersistence.CurrentPairId;
+          Snapshots[SnapshotCount].TextValue :=
+            FPersistence.CurrentText(FACamposTexto[texto]);
+          Snapshots[SnapshotCount].PairsValue :=
+            FPersistence.CurrentPairs;
+          Snapshots[SnapshotCount].StatusValue :=
+            FPersistence.CurrentStatus;
+          if Destination2Enabled then
+          begin
+            Snapshots[SnapshotCount].Pairs2Value :=
+              FPersistence.CurrentFieldAsString(DEST_INACTIVE_PAIRS_FIELD);
+            Snapshots[SnapshotCount].Status2Value :=
+              FPersistence.CurrentFieldAsInteger(DEST_INACTIVE_STATUS_FIELD);
+          end;
+          Inc(SnapshotCount);
+
+          if not TrySetVerseText(Modulo[I], texto, replace,
+            ImportError) then
+          begin
+            if ImportError.IsEmpty then
+              ImportError := SCorruptedData;
+            raise Exception.Create(ImportError);
+          end;
+          Inc(AImportResult.ImportedVerseCount);
+          AImportResult.LastReference :=
+            Snapshots[SnapshotCount - 1].ReferenceID;
+          FPersistence.Next;
+
+          if StagedBatchingEnabled and
+            ((AImportResult.ImportedVerseCount mod
+              THEWORD_STAGED_IMPORT_BATCH_SIZE) = 0) then
+            CommitStagedPairChanges(AImportResult.ImportedVerseCount,
+              AImportResult.LastReference);
+          PulseImportProgress(AImportResult.ImportedVerseCount,
+            AImportResult.LastReference,
+            ((AImportResult.ImportedVerseCount mod 75) = 0) or
+            (AImportResult.ImportedVerseCount =
+             AImportResult.ExpectedVerseCount));
+        end;
+
+        if AImportResult.ImportedVerseCount <>
+          AImportResult.ExpectedVerseCount then
+        begin
+          RestoreSnapshots;
+          SetFailure(Format(SModuleImportIncompleteError,
+            [AImportResult.ImportedVerseCount,
+             AImportResult.ExpectedVerseCount,
+             AImportResult.LastReference]));
+          Exit;
+        end;
       end;
 
       if StagedBatchingEnabled and

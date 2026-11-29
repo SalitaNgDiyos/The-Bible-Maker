@@ -170,28 +170,28 @@ begin
     Exit;
 
   case ParseVerseLookup(FEdit.Text, FProject.Escopo, FProject.BookID,
-    FProject.Chapter, BookID, Chapter, Verse) of
+    FProject.Chapter, BookID, Chapter, Verse, FProject.Versification) of
     vlsOk:
       begin
         FTargetID := Format('%d,%d,%d', [BookID, Chapter, Verse]);
         FResultLabel.Caption := Format(SGoToResultFmt,
-          [VerseLookupBookName(BookID), Chapter, Verse]);
+          [VerseLookupBookName(BookID, FProject.Versification), Chapter, Verse]);
       end;
     vlsUnknownBook:
       FResultLabel.Caption := SGoToUnknownBook;
     vlsBookNotInProject:
       begin
-        BookName := VerseLookupBookName(BookID);
+        BookName := VerseLookupBookName(BookID, FProject.Versification);
         FResultLabel.Caption := Format(SGoToBookNotInProjectFmt, [BookName]);
       end;
     vlsNoSuchChapter:
       begin
-        BookName := VerseLookupBookName(BookID);
+        BookName := VerseLookupBookName(BookID, FProject.Versification);
         FResultLabel.Caption := Format(SGoToNoChapterFmt, [BookName, Chapter]);
       end;
     vlsNoSuchVerse:
       begin
-        BookName := VerseLookupBookName(BookID);
+        BookName := VerseLookupBookName(BookID, FProject.Versification);
         FResultLabel.Caption := Format(SGoToNoVerseFmt,
           [BookName, Chapter, Verse]);
       end;

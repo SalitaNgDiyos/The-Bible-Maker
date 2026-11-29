@@ -39,3 +39,12 @@ Redistribution notices and the modified LGPL runtime linking exception are in
 licenses/FPC-OPENSSL-BSD-NOTICE.txt, licenses/FPC-COPYING-EXCEPTION.txt and
 licenses/FPC-COPYING.txt. Corresponding source is in vendor/fpc-openssl/.
 No API keys, credentials, user projects or developer settings are included.
+
+LXX (Rahlfs) Versification Data (include/lxx_rahlfs_defs.inc)
+- Rahlfs <-> KJV versification mappings are derived from TVTMS (Translators
+  Versification Traditions with Methodology for Standardisation), created by
+  www.STEPBible.org based on work at Tyndale House Cambridge (CC BY 4.0).
+  Source: https://STEPBible.github.io/STEPBible-Data
+- The 29,204-verse Rahlfs (1935) verse list is derived from Eliran Wong's
+  LXX-Rahlfs-1935 (https://github.com/eliranwong/LXX-Rahlfs-1935) and CATSS
+  Septuagint data.
