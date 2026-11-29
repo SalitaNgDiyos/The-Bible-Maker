@@ -320,6 +320,7 @@ type
     FDest2EnableItem: TMenuItem;
     FConvertToLXXItem: TMenuItem;
     FLinkedMemoryItem: TMenuItem;
+    FImportLinksItem: TMenuItem;
     FDest2SwitchItem: TMenuItem;
     FPublishGitHubItem: TMenuItem;
     FCrashLogsItem: TMenuItem;
@@ -568,6 +569,8 @@ type
     procedure UpdateConvertToLXXMenu;
     procedure LinkedMemoryClick(Sender: TObject);
     procedure UpdateLinkedMemoryMenu;
+    procedure ImportLinksClick(Sender: TObject);
+    procedure UpdateImportLinksMenu;
     function ReopenProjectAround(const Step: string): Boolean;
     procedure ApplyDestinationPanelOrder;
     procedure UpdateDestination2Menu;
@@ -830,6 +833,13 @@ resourcestring
   SLinkedMemoryMenu = '&Linked association memory...';
   SLinkedMemoryMenuCountFmt = '&Linked association memory (%d)...';
   SLinkedMemoryTitle = 'Linked Association Memory';
+  SImportLinksMenu = 'Copy &links from another project...';
+  SImportLinksTitle = 'Copy Links From Another Project';
+  SImportLinksProgressMsg = 'Copying and remapping word links...';
+  SImportLinksBackupReason = 'copying links from another project';
+  SImportLinksSummaryFmt =
+    'Copied links for %d verse(s) (%d exact match, %d flagged for review).' +
+    LineEnding + 'Skipped: %d already linked, %d empty source, %d unmatched, %d failed.';
   SDest2SwitchTo2Caption = 'Work on Destination &2';
   SDest2SwitchTo1Caption = 'Work on Destination &1';
   SDest2Title = 'Destination 2';
@@ -862,7 +872,8 @@ uses FormNewProject, FormProjectProperties, FormProjectExport, FormMergeProjects
   project_backup, project_backup_ui, sqlite_database_copy,
   project_change_log, project_change_log_ui, crash_tracker, crash_tracker_ui,
   github_publisher, form_github_publish, bible_book_names, destination_slots,
-  project_lxx_converter, form_linked_memory;
+  project_lxx_converter, form_linked_memory, project_link_importer,
+  form_import_links;
 
 {$R *.lfm}
 
@@ -1798,6 +1809,17 @@ begin
   MenuItem1.Insert(FConvertToLXXItem.MenuIndex + 1, FLinkedMemoryItem);
   UpdateLinkedMemoryMenu;
 
+  if FImportLinksItem = nil then
+  begin
+    FImportLinksItem := TMenuItem.Create(MainMenu1);
+    FImportLinksItem.Caption := SImportLinksMenu;
+    FImportLinksItem.OnClick := @ImportLinksClick;
+  end
+  else if Assigned(FImportLinksItem.Parent) then
+    FImportLinksItem.Parent.Remove(FImportLinksItem);
+  MenuItem1.Insert(FLinkedMemoryItem.MenuIndex + 1, FImportLinksItem);
+  UpdateImportLinksMenu;
+
   if FDest2EnableItem = nil then
   begin
     FDest2Separator := TMenuItem.Create(MainMenu1);
@@ -1819,7 +1841,7 @@ begin
     if Assigned(FDest2SwitchItem.Parent) then
       FDest2SwitchItem.Parent.Remove(FDest2SwitchItem);
   end;
-  MenuItem1.Insert(FLinkedMemoryItem.MenuIndex + 1, FDest2Separator);
+  MenuItem1.Insert(FImportLinksItem.MenuIndex + 1, FDest2Separator);
   MenuItem1.Insert(FDest2Separator.MenuIndex + 1, FDest2EnableItem);
   MenuItem1.Insert(FDest2EnableItem.MenuIndex + 1, FDest2SwitchItem);
   UpdateDestination2Menu;
@@ -2114,6 +2136,67 @@ begin
     FLinkedMemoryItem.Caption := Format(SLinkedMemoryMenuCountFmt, [Count])
   else
     FLinkedMemoryItem.Caption := SLinkedMemoryMenu;
+end;
+
+procedure TMainForm.UpdateImportLinksMenu;
+begin
+  if Assigned(FImportLinksItem) then
+  begin
+    FImportLinksItem.Caption := SImportLinksMenu;
+    FImportLinksItem.Enabled := Assigned(CurrentProject);
+  end;
+end;
+
+procedure TMainForm.ImportLinksClick(Sender: TObject);
+var
+  Options: TLinkImportOptions;
+  Res: TLinkImportResult;
+  Summary: string;
+begin
+  if not Assigned(CurrentProject) then
+    Exit;
+  if not RunImportLinksDialog(Self, CurrentProject.FileName,
+      CurrentProject.Escopo, CurrentProject.Versification,
+      CurrentProject.Destination2Enabled, CurrentProject.ActiveDestination,
+      CurrentProject.BookID, CurrentProject.Chapter, Options) then
+    Exit;
+
+  if CurrentProject.Modificado then
+    CurrentProject.SaveProject;
+  if not OfferProjectBackup(CurrentProject, SImportLinksBackupReason) then
+    Exit;
+
+  FormPleaseWait.BeginOperation(Self, SImportLinksTitle,
+    SImportLinksProgressMsg, 1, ExtractFileName(Options.SourceProjectFile));
+  try
+    if not CurrentProject.ImportLinksFromProject(
+        Options, FormPleaseWait.ProgressBar1, Res) then
+    begin
+      FormPleaseWait.FinishOperation;
+      MessageDlg(SImportLinksTitle, Res.ErrorMessage, mtError, [mbOK], 0);
+      Exit;
+    end;
+  finally
+    FormPleaseWait.FinishOperation;
+  end;
+
+  CurrentProject.SaveProject;
+  FChapterView.RefreshTranslationMemory;
+  UpdateStateHeader;
+  UpdateStatusReviewPanel;
+  UpdateVersePanelStrips;
+
+  Summary := Format(SImportLinksSummaryFmt, [
+    Res.CopiedCount, Res.ExactCount, Res.ReviewCount,
+    Res.SkippedExistingTarget, Res.SkippedEmptySource,
+    Res.SkippedNoMatch, Res.FailedCount]);
+  if Res.ReviewRefs <> '' then
+    Summary := Summary + LineEnding + LineEnding +
+      'Flagged for review: ' + Res.ReviewRefs;
+  if Res.FailedRefs <> '' then
+    Summary := Summary + LineEnding + LineEnding +
+      'Failed: ' + Res.FailedRefs;
+  MessageDlg(SImportLinksTitle, Summary, mtInformation, [mbOK], 0);
 end;
 
 procedure TMainForm.LinkedMemoryClick(Sender: TObject);
@@ -5056,6 +5139,7 @@ begin
   ActionApplyPatch.Enabled := false;
   UpdateConvertToLXXMenu;
   UpdateLinkedMemoryMenu;
+  UpdateImportLinksMenu;
   if Assigned(ActionLlmOptions) then ActionLlmOptions.Enabled := true;
   FChapterView.Enabled := false;
   FChapterView.Clear;
@@ -7957,6 +8041,7 @@ begin
   if Assigned(FConvertToLXXItem) then
     FConvertToLXXItem.Caption := SConvertToLXXMenu;
   UpdateLinkedMemoryMenu;
+  UpdateImportLinksMenu;
   if Assigned(FActionGoToVerse) then
   begin
     FActionGoToVerse.Caption := SGoToVerseMenu;
@@ -8185,6 +8270,7 @@ begin
   ActionApplyPatch.Enabled := true;
   UpdateConvertToLXXMenu;
   UpdateLinkedMemoryMenu;
+  UpdateImportLinksMenu;
   if Assigned(ActionLlmOptions) then ActionLlmOptions.Enabled := true;
   //ActionExportDestinationWithStrongs.Enabled := true;
   //ActionExportInterlinearText.Enabled := true;

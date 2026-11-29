@@ -28,7 +28,7 @@ uses
   navigation_history, text_direction, text_edit_provenance,
   rf_note_scanner, association_highlight_projection,
   theword_module_import_layout, ai_credential_store, ai_effective_settings,
-  ai_settings_types, destination_slots;
+  ai_settings_types, destination_slots, project_link_importer;
 type
   TSearchScope = (ssDestination, ssSource, ssReference1, ssReference2, ssStrongs, ssComments, ssAll);
 
@@ -600,6 +600,8 @@ type
     function SetLinkedMemoryPaths(Paths: TStrings): string;
     function LinkedMemoryCount: Integer;
     procedure RefreshLinkedMemory;
+    function ImportLinksFromProject(const Options: TLinkImportOptions;
+      pb: TProgressBar; out Res: TLinkImportResult): Boolean;
     function GetChapterText: TStringList;
     function GetChapterSnapshot: TChapterSnapshot;
     procedure CompileInterlinearVerseRules(var rulesRx: TRegexList; var replaceTo: TStringList; mode: TInterlinearMode; exporting: boolean);
@@ -8880,6 +8882,53 @@ begin
   finally
     Paths.Free;
   end;
+end;
+
+function TProject.ImportLinksFromProject(const Options: TLinkImportOptions;
+  pb: TProgressBar; out Res: TLinkImportResult): Boolean;
+var
+  OriginalScrollEventsEnabled, OriginalExporting: Boolean;
+  SavedRef: string;
+begin
+  Result := False;
+  Res := Default(TLinkImportResult);
+  if not Assigned(FPersistence) then
+  begin
+    Res.ErrorMessage := 'Project is not open.';
+    Exit;
+  end;
+  CancelDefaultVerseModeRequest;
+  SavedRef := ID;
+  OriginalScrollEventsEnabled := FScrollEventsEnabled;
+  OriginalExporting := FExportando;
+  StartScrollingSession;
+  try
+    Result := ImportProjectLinksIntoOpenProject(
+      FPersistence, ActiveDestination, Destination2Enabled, TokenizerVersion,
+      Options, pb, Res);
+    if Result and (Res.CopiedCount > 0) and
+       (Options.TargetSlot = ActiveDestination) then
+    begin
+      if Assigned(FAssociationMemory) then
+      begin
+        FAssociationMemory.MarkSourceDirty;
+        FAssociationMemory.MarkCacheOutdated;
+        FAssociationMemory.InvalidateReplay;
+        RebuildAssociationMemory(pb);
+      end;
+    end;
+  finally
+    if not SavedRef.IsEmpty then
+      GoToReference(SavedRef);
+    FScrollEventsEnabled := OriginalScrollEventsEnabled;
+    FExportando := OriginalExporting;
+  end;
+  UpdateTree;
+  if Result and (Res.CopiedCount > 0) then
+    LogProjectChange('Import links',
+      Format('Copied links for %d verse(s) from %s (Destination %d -> Destination %d)',
+        [Res.CopiedCount, ExtractFileName(Options.SourceProjectFile),
+         Options.SourceSlot, Options.TargetSlot]));
 end;
 
 function TProject.TryGetCurrentVerseTranslationMemory(
