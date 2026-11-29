@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.016 (2026-11-29) — LXX Plain Export Mapping & Chapter 0 Timotheos Sync
+### 0. Version 2.0.0.017 (2026-11-29) — Copy Links from Another Project (With Word-Index Remapping)
+
+* **Cross-project link importer (`project_link_importer.pas`, `Project.pas`):** Added `InspectLinkImportSource`, `RemapVerseAssociations`, `CopyProjectLinksToFile`, and `ImportProjectLinksIntoOpenProject` to copy word associations (and optionally verse statuses) from any slot (Destination 1 or Destination 2) of an external `.tbm` / `.bib` project into Destination 1, Destination 2, or Both of the active project across any chosen verse range (`Book Chapter:Verse`). Automatically re-splits source and target texts via the active tokenizer and aligns tokens via LCS + context scoring so links remap cleanly even when word numbering differs slightly, optionally skipping already-linked verses and preserving existing Source/Destination text untouched.
+* **Project menu & dialog (`form_import_links.pas`, `formprincipal.pas`):** Added **Project → Copy links from another project...** with a dark-skin dialog to choose the external `.tbm`/`.bib` file, source slot, destination target, verse range, and overwrite/status options, offering automatic backup before applying.
+
+### 0a. Version 2.0.0.016 (2026-11-29) — LXX Plain Export Mapping & Chapter 0 Timotheos Sync
 
 * **Plain Source export (`project_exporter.pas`):** Updated `ExportPlainSourceText` to map `bvLXXRahlfs` projects onto KJV line slots via `BuildKJVLineIndexMap` and `CurrentKJVReferenceID` (matching `ExportDestinationTextWithStrongs` and `ExportInterlinearText`), fixed `ExportConcordance` progress totals via `DeclaredBibleVerseCount`, and freed `KjvMap` cleanly in `finally` blocks.
 * **Chapter 0 Timotheos sync (`tanglaw_sync.pas`):** Allowed Chapter `0` (`Sirach Prologue` and `Lamentations 0`) in bidirectional Timotheos verse sync (`SyncTanglawVerse` and `GetTanglawCurrentRef`), including `Prologue` / `Intro` window title parsing.

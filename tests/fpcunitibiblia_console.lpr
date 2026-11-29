@@ -26,6 +26,7 @@ uses
   llm_options_form_test,
   flow_examples_form_test,
   project_patch_applier_test,
+  project_link_importer_test,
   export_file_staging_test,
   export_in_use_test,
   export_sqlite_publisher_test,
