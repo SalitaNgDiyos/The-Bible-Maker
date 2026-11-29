@@ -678,7 +678,7 @@ var
   RefRegex: IRegex;
   WroteAny, Running: Boolean;
 begin
-  if (BookID <= 0) or (Chapter <= 0) or (Verse <= 0) then
+  if (BookID <= 0) or (Chapter < 0) or (Verse <= 0) then
     Exit;
 
   if BookID >= FIRST_APOCRYPHA_BOOK then
@@ -806,7 +806,7 @@ begin
 
     // 1. Pick the freshest ibiblia-sync-out.json across all candidate directories
     BestB := 0;
-    BestC := 0;
+    BestC := -1;
     BestV := 0;
     BestBookName := '';
     BestScore := -1;
@@ -823,9 +823,9 @@ begin
       if Match.Success then
       begin
         b := StrToIntDef(Match.Groups[1].Value, 0);
-        c := StrToIntDef(Match.Groups[2].Value, 0);
+        c := StrToIntDef(Match.Groups[2].Value, -1);
         v := StrToIntDef(Match.Groups[3].Value, 0);
-        if (b <= 0) or (c <= 0) or (v <= 0) then
+        if (b <= 0) or (c < 0) or (v <= 0) then
           Continue;
 
         Score := 0;
@@ -851,14 +851,14 @@ begin
       end;
     end;
 
-    if (BestB > 0) and (BestC > 0) and (BestV > 0) then
+    if (BestB > 0) and (BestC >= 0) and (BestV > 0) then
     begin
       if (GetTickCount64 < LastWriteTick + 1200) and
          (Format('%d,%d,%d', [BestB, BestC, BestV]) = LastWrittenRef) then
         Exit(LastWrittenProjectRef);
 
       FromTimotheosBookAndChapter(BestB, BestC, BestBookName, MappedB, MappedC);
-      if (MappedB > 0) and (MappedC > 0) then
+      if (MappedB > 0) and (MappedC >= 0) then
         Exit(Format('%d,%d,%d', [MappedB, MappedC, BestV]));
     end;
 
@@ -869,7 +869,7 @@ begin
     Title := Trim(StrPas(TitleBuf));
     if Title <> '' then
     begin
-      TitleRegex := RegexCreate('^(.*?)\s+(\d+):(\d+)\s+(?:-|–|—)\s*(?:Timotheos|Tanglaw)',
+      TitleRegex := RegexCreate('^(.*?)\s+(Prologue|Intro|\d+):(\d+)\s+(?:-|–|—)\s*(?:Timotheos|Tanglaw)',
         [rcoUTF8, rcoIgnoreCase]);
       Match := TitleRegex.Match(Title);
       if Match.Success then
@@ -878,10 +878,13 @@ begin
         if BookNum <> '' then
         begin
           b := StrToIntDef(BookNum, 0);
-          c := StrToIntDef(Match.Groups[2].Value, 0);
+          if SameText(Match.Groups[2].Value, 'Prologue') or SameText(Match.Groups[2].Value, 'Intro') then
+            c := 0
+          else
+            c := StrToIntDef(Match.Groups[2].Value, -1);
           v := StrToIntDef(Match.Groups[3].Value, 0);
           FromTimotheosBookAndChapter(b, c, Trim(Match.Groups[1].Value), MappedB, MappedC);
-          if (MappedB > 0) and (MappedC > 0) and (v > 0) then
+          if (MappedB > 0) and (MappedC >= 0) and (v > 0) then
             Exit(Format('%d,%d,%d', [MappedB, MappedC, v]));
         end;
       end;
@@ -890,7 +893,7 @@ begin
 
     // 3. settings.json fallback, unless it still holds the verse we just sent
     BestB := 0;
-    BestC := 0;
+    BestC := -1;
     BestV := 0;
     BestScore := -1;
     for Index := 0 to Dirs.Count - 1 do
@@ -906,10 +909,10 @@ begin
       if Match.Success then
       begin
         b := StrToIntDef(Match.Groups[1].Value, 0);
-        c := StrToIntDef(Match.Groups[2].Value, 0);
+        c := StrToIntDef(Match.Groups[2].Value, -1);
         v := StrToIntDef(Match.Groups[3].Value, 0);
         Score := FileAge(OutPath);
-        if (b > 0) and (c > 0) and (v > 0) and (Score > BestScore) then
+        if (b > 0) and (c >= 0) and (v > 0) and (Score > BestScore) then
         begin
           BestScore := Score;
           BestB := b;
@@ -919,13 +922,13 @@ begin
       end;
     end;
 
-    if (BestB > 0) and (BestC > 0) and (BestV > 0) then
+    if (BestB > 0) and (BestC >= 0) and (BestV > 0) then
     begin
       if (GetTickCount64 < LastWriteTick + 1200) and
          (Format('%d,%d,%d', [BestB, BestC, BestV]) = LastWrittenRef) then
         Exit(LastWrittenProjectRef);
       FromTimotheosBookAndChapter(BestB, BestC, '', MappedB, MappedC);
-      if (MappedB > 0) and (MappedC > 0) then
+      if (MappedB > 0) and (MappedC >= 0) then
         Exit(Format('%d,%d,%d', [MappedB, MappedC, BestV]));
     end;
   finally

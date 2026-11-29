@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.015 (2026-11-29) — Live Read-Only Linked Association Memory Across Projects
+### 0. Version 2.0.0.016 (2026-11-29) — LXX Plain Export Mapping & Chapter 0 Timotheos Sync
+
+* **Plain Source export (`project_exporter.pas`):** Updated `ExportPlainSourceText` to map `bvLXXRahlfs` projects onto KJV line slots via `BuildKJVLineIndexMap` and `CurrentKJVReferenceID` (matching `ExportDestinationTextWithStrongs` and `ExportInterlinearText`), fixed `ExportConcordance` progress totals via `DeclaredBibleVerseCount`, and freed `KjvMap` cleanly in `finally` blocks.
+* **Chapter 0 Timotheos sync (`tanglaw_sync.pas`):** Allowed Chapter `0` (`Sirach Prologue` and `Lamentations 0`) in bidirectional Timotheos verse sync (`SyncTanglawVerse` and `GetTanglawCurrentRef`), including `Prologue` / `Intro` window title parsing.
+
+### 0a. Version 2.0.0.015 (2026-11-29) — Live Read-Only Linked Association Memory Across Projects
 
 * **Linked association memory (`SuggestionManager.pas`, `translation_memory_model.pas`, `project_config.pas`, `Project.pas`):** Added live, read-only links to external `.tbm` / `.bib` projects stored in `association.memory.linked_projects`. Queries in the Translation Memory panel, hover popups, and Statistical Auto-Suggest check the current project's memory first and merge matches from any attached external projects (e.g., drawing AMB NT word links while working on AMB OT in Greek). Linked files are never modified, release read locks immediately after each lookup, and automatically refresh when saved on disk.
 * **Project menu & dialog (`form_linked_memory.pas`, `formprincipal.pas`):** Added **Project → Linked association memory...** with a dark-skin dialog to add, remove, reorder, and inspect external `.tbm` / `.bib` files (showing pair counts or missing-file warnings).
