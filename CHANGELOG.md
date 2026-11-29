@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.011 (2026-11-29) — LXX (Rahlfs) Versification Support
+### 0. Version 2.0.0.012 (2026-11-29) — In-App KJV to LXX (Rahlfs) Project Converter
+
+* **Project converter (`project_lxx_converter.pas`, `formprincipal.pas`):** Added **Project → Convert to LXX (Rahlfs)...** (enabled for open KJV OT and Whole Bible projects). Saves a converted `.tbm`/`.bib` copy with all 29,204 Rahlfs OT + Deuterocanon verses, preserves texts, word links (including Destination 2), statuses, and comments, records each verse's KJV reference in `pare_ref`, preserves NT/extra rows, keeps the original file untouched, and offers to open the converted copy immediately.
+
+### 0a. Version 2.0.0.011 (2026-11-29) — LXX (Rahlfs) Versification Support
 
 * **New project versification (`FormNewProject.pas`, `project_setup_model.pas`, `project_database_bootstrap.pas`):** Added an **OT Versification** choice (**KJV (Masoretic OT)** or **LXX (Rahlfs)**) when creating OT or Whole Bible projects, stored in `project.versification`.
 * **Rahlfs 1935 canon & preserved KJV references (`lxx_rahlfs_versification.pas`, `include/lxx_rahlfs_defs.inc`, `bible_versification.pas`):** Supports all 53 Rahlfs OT + Deuterocanon books (29,204 verses, including Sirach `Prologue` and 259 lettered verses such as `3 Kgdms 2:35a–o`), while storing each verse's KJV reference in `pare_ref` so no export-time conversion is required.

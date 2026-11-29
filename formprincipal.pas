@@ -318,6 +318,7 @@ type
     FProjectChangeLogItem: TMenuItem;
     FDest2Separator: TMenuItem;
     FDest2EnableItem: TMenuItem;
+    FConvertToLXXItem: TMenuItem;
     FDest2SwitchItem: TMenuItem;
     FPublishGitHubItem: TMenuItem;
     FCrashLogsItem: TMenuItem;
@@ -562,6 +563,8 @@ type
     procedure ProjectChangeLogClick(Sender: TObject);
     procedure Dest2EnableClick(Sender: TObject);
     procedure Dest2SwitchClick(Sender: TObject);
+    procedure ConvertToLXXClick(Sender: TObject);
+    procedure UpdateConvertToLXXMenu;
     function ReopenProjectAround(const Step: string): Boolean;
     procedure ApplyDestinationPanelOrder;
     procedure UpdateDestination2Menu;
@@ -814,6 +817,13 @@ resourcestring
   SPanelLabelDestination1Idle = 'Destination 1 (F6 to work on it)';
   SPanelLabelDestination2Idle = 'Destination 2 (F6 to work on it)';
   SDest2EnableCaption = 'Use Reference 1 as &Destination 2';
+  SConvertToLXXMenu = 'Convert to &LXX (Rahlfs)...';
+  SConvertToLXXTitle = 'Convert to LXX (Rahlfs)';
+  SConvertToLXXSaveFilter = 'The Bible Maker project (*.tbm)|*.tbm|iBiblia project (*.bib)|*.bib';
+  SConvertToLXXSameFile = 'Please choose a different file name so your original project stays untouched.';
+  SConvertToLXXSaveFirst = 'Save pending changes before converting a copy to LXX (Rahlfs)?';
+  SConvertToLXXSuccess = 'Saved LXX (Rahlfs) copy (%d OT/Deuterocanon verses, %d matched from source, %d NT verses).' + LineEnding + LineEnding + 'Open the converted project now?';
+  SConvertToLXXFailed = 'Could not convert the project to LXX (Rahlfs): %s';
   SDest2SwitchTo2Caption = 'Work on Destination &2';
   SDest2SwitchTo1Caption = 'Work on Destination &1';
   SDest2Title = 'Destination 2';
@@ -845,7 +855,8 @@ uses FormNewProject, FormProjectProperties, FormProjectExport, FormMergeProjects
   FormNewFeaturesGuide, FormDictionaryPopup, project_book_import,
   project_backup, project_backup_ui, sqlite_database_copy,
   project_change_log, project_change_log_ui, crash_tracker, crash_tracker_ui,
-  github_publisher, form_github_publish, bible_book_names, destination_slots;
+  github_publisher, form_github_publish, bible_book_names, destination_slots,
+  project_lxx_converter;
 
 {$R *.lfm}
 
@@ -1759,6 +1770,17 @@ begin
   FProjectChangeLogItem.Enabled := Assigned(CurrentProject);
   MenuItem1.Insert(MenuItemLlmOptions.MenuIndex + 1, FProjectChangeLogItem);
 
+  if FConvertToLXXItem = nil then
+  begin
+    FConvertToLXXItem := TMenuItem.Create(MainMenu1);
+    FConvertToLXXItem.Caption := SConvertToLXXMenu;
+    FConvertToLXXItem.OnClick := @ConvertToLXXClick;
+  end
+  else if Assigned(FConvertToLXXItem.Parent) then
+    FConvertToLXXItem.Parent.Remove(FConvertToLXXItem);
+  MenuItem1.Insert(FProjectChangeLogItem.MenuIndex + 1, FConvertToLXXItem);
+  UpdateConvertToLXXMenu;
+
   if FDest2EnableItem = nil then
   begin
     FDest2Separator := TMenuItem.Create(MainMenu1);
@@ -1780,7 +1802,7 @@ begin
     if Assigned(FDest2SwitchItem.Parent) then
       FDest2SwitchItem.Parent.Remove(FDest2SwitchItem);
   end;
-  MenuItem1.Insert(FProjectChangeLogItem.MenuIndex + 1, FDest2Separator);
+  MenuItem1.Insert(FConvertToLXXItem.MenuIndex + 1, FDest2Separator);
   MenuItem1.Insert(FDest2Separator.MenuIndex + 1, FDest2EnableItem);
   MenuItem1.Insert(FDest2EnableItem.MenuIndex + 1, FDest2SwitchItem);
   UpdateDestination2Menu;
@@ -2046,8 +2068,17 @@ begin
   end;
   if Assigned(FProjectChangeLogItem) then
     FProjectChangeLogItem.Enabled := Assigned(CurrentProject);
+  UpdateConvertToLXXMenu;
   UpdateDestination2Menu;
   UpdateTheWordSyncUI;
+end;
+
+procedure TMainForm.UpdateConvertToLXXMenu;
+begin
+  if Assigned(FConvertToLXXItem) then
+    FConvertToLXXItem.Enabled := Assigned(CurrentProject) and
+      (CurrentProject.Versification = bvKJV) and
+      (CurrentProject.Escopo in [etOT, etONT]);
 end;
 
 procedure TMainForm.UpdateDestination2Menu;
@@ -2145,6 +2176,79 @@ begin
   if (CurrentProject = nil) or not CurrentProject.Destination2Enabled then
     Exit;
   ReopenProjectAround('switch');
+end;
+
+procedure TMainForm.ConvertToLXXClick(Sender: TObject);
+var
+  SaveDlg: TSaveDialog;
+  TargetFile, ErrMsg: string;
+  TotalRahlfs, Matched, PreservedNT: Integer;
+  Reply: TModalResult;
+begin
+  if (CurrentProject = nil) or (CurrentProject.Versification <> bvKJV) or
+     not (CurrentProject.Escopo in [etOT, etONT]) then
+    Exit;
+
+  if CurrentProject.Modificado then
+  begin
+    Reply := MessageDlg(SConvertToLXXTitle, SConvertToLXXSaveFirst,
+      mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+    if Reply = mrCancel then
+      Exit;
+    if Reply = mrYes then
+      CurrentProject.Commit;
+  end;
+
+  SaveDlg := TSaveDialog.Create(Self);
+  try
+    SaveDlg.Title := SConvertToLXXTitle;
+    SaveDlg.Filter := SConvertToLXXSaveFilter;
+    SaveDlg.DefaultExt := 'tbm';
+    SaveDlg.Options := SaveDlg.Options + [ofOverwritePrompt];
+    SaveDlg.InitialDir := ExtractFilePath(CurrentProject.Caminho);
+    SaveDlg.FileName := ChangeFileExt(ExtractFileName(CurrentProject.Caminho), '') +
+      '_LXX-Rahlfs.tbm';
+    if not SaveDlg.Execute then
+      Exit;
+    TargetFile := SaveDlg.FileName;
+  finally
+    SaveDlg.Free;
+  end;
+
+  if SamePhysicalFile(CurrentProject.Caminho, TargetFile) then
+  begin
+    MessageDlg(SConvertToLXXTitle, SConvertToLXXSameFile, mtWarning, [mbOK], 0);
+    Exit;
+  end;
+
+  Screen.Cursor := crHourGlass;
+  Application.ProcessMessages;
+  try
+    if not ConvertProjectToLXXRahlfs(CurrentProject.Caminho, TargetFile,
+        TotalRahlfs, Matched, PreservedNT, ErrMsg) then
+    begin
+      MessageDlg(SConvertToLXXTitle, Format(SConvertToLXXFailed, [ErrMsg]),
+        mtError, [mbOK], 0);
+      Exit;
+    end;
+  finally
+    Screen.Cursor := crDefault;
+  end;
+
+  RecordProjectChange(TargetFile, 'Convert to LXX (Rahlfs)',
+    Format('Converted copy of %s to LXX (Rahlfs)',
+      [ExtractFileName(CurrentProject.Caminho)]),
+    Format('%d Rahlfs OT/Deuterocanon verses (%d matched from source), %d NT verses',
+      [TotalRahlfs, Matched, PreservedNT]));
+
+  if MessageDlg(SConvertToLXXTitle,
+      Format(SConvertToLXXSuccess, [TotalRahlfs, Matched, PreservedNT]),
+      mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+  begin
+    ActionCloseProjectExecute(nil);
+    if CurrentProject = nil then
+      DoOpenProject(TargetFile);
+  end;
 end;
 
 { The Destination panel always holds the destination being worked on. While
@@ -4892,6 +4996,7 @@ begin
   ActionRebuildSuggestionDatabase.Enabled := false;
   ActionExportPatch.Enabled := false;
   ActionApplyPatch.Enabled := false;
+  UpdateConvertToLXXMenu;
   if Assigned(ActionLlmOptions) then ActionLlmOptions.Enabled := true;
   FChapterView.Enabled := false;
   FChapterView.Clear;
@@ -7790,6 +7895,8 @@ begin
     FActionReplaceInProject.Caption := SReplaceInProjectMenu;
     FActionReplaceInProject.Hint := SShortcutReplaceInProject;
   end;
+  if Assigned(FConvertToLXXItem) then
+    FConvertToLXXItem.Caption := SConvertToLXXMenu;
   if Assigned(FActionGoToVerse) then
   begin
     FActionGoToVerse.Caption := SGoToVerseMenu;
@@ -8016,6 +8123,7 @@ begin
   ActionRebuildSuggestionDatabase.Enabled := true;
   ActionExportPatch.Enabled := true;
   ActionApplyPatch.Enabled := true;
+  UpdateConvertToLXXMenu;
   if Assigned(ActionLlmOptions) then ActionLlmOptions.Enabled := true;
   //ActionExportDestinationWithStrongs.Enabled := true;
   //ActionExportInterlinearText.Enabled := true;
