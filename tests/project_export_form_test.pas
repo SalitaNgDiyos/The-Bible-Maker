@@ -17,6 +17,7 @@ type
     Accepted: Boolean;
     SelectedFileName, ConfiguredFileName, ConfiguredInitialDir: string;
     ConfiguredFilterIndex, ExecuteCount: Integer;
+    ConfiguredOptions: TOpenOptions;
     Events: TStrings;
     function Execute: Boolean; override;
   end;
@@ -94,6 +95,7 @@ type
     procedure ModuleWarningsAndPreferenceWarningShareOneResult;
     procedure NormalSuccessKeepsExistingTranslatedPrompt;
     procedure ExportOptionsKeepExistingPersistenceTiming;
+    procedure ExportDialogsAllowAndRememberHiddenFolders;
   end;
 
 implementation
@@ -125,6 +127,7 @@ begin
   ConfiguredFileName := FileName;
   ConfiguredInitialDir := InitialDir;
   ConfiguredFilterIndex := FilterIndex;
+  ConfiguredOptions := Options;
   if SelectedFileName <> '' then FileName := SelectedFileName;
   Result := Accepted;
 end;
@@ -745,6 +748,46 @@ begin
     CheckLanguage('pt', Portuguese);
   finally
     SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+  end;
+end;
+
+procedure TProjectExportFormTests.ExportDialogsAllowAndRememberHiddenFolders;
+var
+  HiddenDir, TargetFile: string;
+  Dialog, ConcDialog: TScriptedExportSaveDialog;
+begin
+  HiddenDir := TempPath('.hidden-modules');
+  AssertTrue(ForceDirectories(HiddenDir));
+  try
+    TargetFile := IncludeTrailingPathDelimiter(HiddenDir) + 'amb.nt';
+    SelectExportKind(edTaggedTheWord);
+    Dialog := SelectedDialog(edTaggedTheWord);
+    Dialog.Accepted := True;
+    Dialog.SelectedFileName := TargetFile;
+    SetResult(esSuccess);
+    FForm.ExportButtonClick(nil);
+
+    AssertTrue('Bible module save dialog must show hidden folders',
+      ofForceShowHidden in Dialog.ConfiguredOptions);
+    AssertEquals('Export target inside hidden folder must be preserved',
+      TargetFile, FForm.LastExportFileName);
+
+    Dialog.Accepted := False;
+    Dialog.SelectedFileName := '';
+    FForm.ExportButtonClick(nil);
+    AssertTrue('Repeated export dialog must still show hidden folders',
+      ofForceShowHidden in Dialog.ConfiguredOptions);
+    AssertEquals('Remembered hidden folder must be restored as InitialDir',
+      HiddenDir, ExcludeTrailingPathDelimiter(Dialog.ConfiguredInitialDir));
+
+    SelectExportKind(edAnalyticalConcordance);
+    ConcDialog := SelectedDialog(edAnalyticalConcordance);
+    ConcDialog.Accepted := False;
+    FForm.ExportButtonClick(nil);
+    AssertTrue('Concordance save dialog must show hidden folders',
+      ofForceShowHidden in ConcDialog.ConfiguredOptions);
+  finally
+    RemoveDir(HiddenDir);
   end;
 end;
 

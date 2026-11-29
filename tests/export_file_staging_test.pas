@@ -27,6 +27,7 @@ type
     procedure LockedDestinationPreservesOldFile;
     procedure ClosedMySwordAndDictionaryModulesCanBePublished;
     procedure InvalidStagedDatabasePreservesExistingTarget;
+    procedure PublishIntoHiddenFolderSucceeds;
   end;
 
 implementation
@@ -260,6 +261,32 @@ begin
     Staging.Free;
   end;
   AssertFalse(FileExists(StagingName));
+end;
+
+procedure TExportFileStagingTests.PublishIntoHiddenFolderSucceeds;
+var
+  HiddenDir, FinalName, StagingName: string;
+  Staging: TExportFileStaging;
+begin
+  HiddenDir := TempPath('.hidden-export');
+  AssertTrue(ForceDirectories(HiddenDir));
+  try
+    FinalName := IncludeTrailingPathDelimiter(HiddenDir) + 'module.nt';
+    Staging := TExportFileStaging.Create(FinalName);
+    StagingName := Staging.StagingFileName;
+    try
+      WriteBytes(StagingName, 'hidden module');
+      Staging.Publish;
+    finally
+      Staging.Free;
+    end;
+    AssertTrue('module exported to a hidden folder must exist', FileExists(FinalName));
+    AssertEquals('hidden module', ReadBytes(FinalName));
+    AssertFalse(FileExists(StagingName));
+  finally
+    SysUtils.DeleteFile(IncludeTrailingPathDelimiter(HiddenDir) + 'module.nt');
+    RemoveDir(HiddenDir);
+  end;
 end;
 
 initialization

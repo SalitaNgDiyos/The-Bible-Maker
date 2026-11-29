@@ -795,6 +795,7 @@ object MainForm: TMainForm
     Title = 'Save module as...'
     DefaultExt = '.nt'
     Filter = 'theWord module (*.nt)|*.nt'
+    Options = [ofOverwritePrompt, ofPathMustExist, ofForceShowHidden, ofEnableSizing, ofViewDetail]
     Left = 699
     Top = 202
   end
