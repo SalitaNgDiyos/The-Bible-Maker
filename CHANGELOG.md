@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.009 (2026-11-29) — Updates No Longer Fail on "No Checksum"
+### 0. Version 2.0.0.010 (2026-11-29) — Apply Patch Book Tree Follows the Skin
+
+* **Apply patch (`FormApplyPatch.pas`):** Fixed: The book tree in the Apply patch window now uses the colours of the current skin (dark, night, sepia), as it already did in Export patch. Before, its names kept the default text colour and were hard to read on a dark skin.
+
+### 0a. Version 2.0.0.009 (2026-11-29) — Updates No Longer Fail on "No Checksum"
 
 * **Updater (`app_updater.pas`):** Fixed: an update could fail with "No checksum for TheBibleMaker-...-linux-x86_64.zip in SHA256SUMS.txt" even though the file is listed there. The updater now checks the download against the SHA-256 that GitHub itself lists for the file, and uses SHA256SUMS.txt as the second source (also when that file has stray characters before a line). A failed check now shows what was received, so the cause can be found.
 
