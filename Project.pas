@@ -5633,6 +5633,7 @@ procedure TProject.OpenProject(Nome: string);
 var
   t: TTipoTextoBiblico;
   s: string;
+  MemoryValidationError: string;
   f: TFont;
   i: Integer;
   OldExporting: Boolean;
@@ -5803,7 +5804,9 @@ begin
 
   FAtivo := true;
   FDisplayTags := false;
-  if FAssociationMemory.NeedsRebuild then
+  if FAssociationMemory.NeedsRebuild or
+     (Assigned(FSuggestionManager) and
+      not FSuggestionManager.Validate(MemoryValidationError)) then
     try
       RebuildSuggestionDatabase(nil);
     except

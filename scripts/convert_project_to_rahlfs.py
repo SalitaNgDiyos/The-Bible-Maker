@@ -135,6 +135,40 @@ def convert_project(src_path: str, dst_path: str, inc_path: str):
         "INSERT OR REPLACE INTO info (id, valor) VALUES (?, ?)",
         ("project.versification", "lxx_rahlfs"),
     )
+    for tbl in (
+        "association_memory_occurrences",
+        "traducoes",
+        "sintagmas_locucoes_origem",
+        "sintagmas_locucoes_destino",
+        "locucoes_origem",
+        "locucoes_destino",
+    ):
+        if cur.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (tbl,)
+        ).fetchone():
+            cur.execute(f"DELETE FROM {tbl}")
+    cur.execute(
+        "INSERT OR REPLACE INTO info (id, valor) VALUES (?, ?)",
+        ("association.memory.built_revision", "0"),
+    )
+    cur.execute(
+        "INSERT OR REPLACE INTO info (id, valor) VALUES (?, ?)",
+        ("tree.order", ""),
+    )
+    row_m = cur.execute("SELECT valor FROM info WHERE id='marcador'").fetchone()
+    if row_m and row_m[0]:
+        old_m = row_m[0].strip()
+        if old_m and not cur.execute(
+            "SELECT 1 FROM pares WHERE pare_id=?", (old_m,)
+        ).fetchone():
+            mapped = cur.execute(
+                "SELECT pare_id FROM pares WHERE pare_ref=? LIMIT 1", (old_m,)
+            ).fetchone()
+            new_m = mapped[0] if mapped else "1,1,1"
+            cur.execute(
+                "INSERT OR REPLACE INTO info (id, valor) VALUES (?, ?)",
+                ("marcador", new_m),
+            )
     conn.commit()
     conn.close()
     return len(rahlfs_rows), migrated, len(nt_rows)

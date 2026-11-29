@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.012 (2026-11-29) — In-App KJV to LXX (Rahlfs) Project Converter
+### 0. Version 2.0.0.013 (2026-11-29) — Fix Association Memory Crash on Converted LXX Projects
+
+* **LXX converter (`project_lxx_converter.pas`, `scripts/convert_project_to_rahlfs.py`):** Fixed: converting a KJV project to LXX (Rahlfs) now clears the old KJV association memory cache tables (`association_memory_occurrences`, `traducoes`, `locucoes_*`, `sintagmas_locucoes_*`), resets `association.memory.built_revision` to `0`, clears any KJV `tree.order`, and remaps `marcador` when its old KJV verse ID moved. Previously, old KJV `amo_reference` rows (e.g. `1,31,55` or `2,8,32`) stayed behind and triggered `Exception: Association memory contains occurrence references not found in the project` on the next verse edit.
+* **Auto-repair on open (`Project.pas`):** Opening any project whose association memory fails validation (`FSuggestionManager.Validate`) now automatically rebuilds the association memory cache from the current verses, so projects already converted with `v2.0.0.012` heal themselves cleanly without losing any work.
+
+### 0a. Version 2.0.0.012 (2026-11-29) — In-App KJV to LXX (Rahlfs) Project Converter
 
 * **Project converter (`project_lxx_converter.pas`, `formprincipal.pas`):** Added **Project → Convert to LXX (Rahlfs)...** (enabled for open KJV OT and Whole Bible projects). Saves a converted `.tbm`/`.bib` copy with all 29,204 Rahlfs OT + Deuterocanon verses, preserves texts, word links (including Destination 2), statuses, and comments, records each verse's KJV reference in `pare_ref`, preserves NT/extra rows, keeps the original file untouched, and offers to open the converted copy immediately.
 
