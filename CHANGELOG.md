@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.014 (2026-11-29) — Fix UI Freeze During Bulk Find & Replace and Multi-Verse Edits
+### 0. Version 2.0.0.015 (2026-11-29) — Live Read-Only Linked Association Memory Across Projects
+
+* **Linked association memory (`SuggestionManager.pas`, `translation_memory_model.pas`, `project_config.pas`, `Project.pas`):** Added live, read-only links to external `.tbm` / `.bib` projects stored in `association.memory.linked_projects`. Queries in the Translation Memory panel, hover popups, and Statistical Auto-Suggest check the current project's memory first and merge matches from any attached external projects (e.g., drawing AMB NT word links while working on AMB OT in Greek). Linked files are never modified, release read locks immediately after each lookup, and automatically refresh when saved on disk.
+* **Project menu & dialog (`form_linked_memory.pas`, `formprincipal.pas`):** Added **Project → Linked association memory...** with a dark-skin dialog to add, remove, reorder, and inspect external `.tbm` / `.bib` files (showing pair counts or missing-file warnings).
+
+### 0a. Version 2.0.0.014 (2026-11-29) — Fix UI Freeze During Bulk Find & Replace and Multi-Verse Edits
 
 * **Pair change tracking (`project_persistence.pas`):** Replaced linear case-insensitive `TStringList` scans in `TrackPairChange`, `EffectivePairFieldValue`, and `DescribePendingChanges` with a hash-indexed `TPairChangeStore`. Previously, bulk operations touching thousands of verses (such as Find & Replace → Replace All across all 23,000+ Reference 1 verses) suffered O(N²) scans through `AnsiCompareText`, freezing the main window for minutes. Bulk edits across tens of thousands of verses now complete in under a second.
 * **Bulk apply lookup (`Project.pas`):** Enabled `CaseSensitive := True` on the sorted reference lookup list in `TProject.ApplyVerseTexts` to avoid unnecessary locale case-folding overhead per verse.

@@ -319,6 +319,7 @@ type
     FDest2Separator: TMenuItem;
     FDest2EnableItem: TMenuItem;
     FConvertToLXXItem: TMenuItem;
+    FLinkedMemoryItem: TMenuItem;
     FDest2SwitchItem: TMenuItem;
     FPublishGitHubItem: TMenuItem;
     FCrashLogsItem: TMenuItem;
@@ -565,6 +566,8 @@ type
     procedure Dest2SwitchClick(Sender: TObject);
     procedure ConvertToLXXClick(Sender: TObject);
     procedure UpdateConvertToLXXMenu;
+    procedure LinkedMemoryClick(Sender: TObject);
+    procedure UpdateLinkedMemoryMenu;
     function ReopenProjectAround(const Step: string): Boolean;
     procedure ApplyDestinationPanelOrder;
     procedure UpdateDestination2Menu;
@@ -824,6 +827,9 @@ resourcestring
   SConvertToLXXSaveFirst = 'Save pending changes before converting a copy to LXX (Rahlfs)?';
   SConvertToLXXSuccess = 'Saved LXX (Rahlfs) copy (%d OT/Deuterocanon verses, %d matched from source, %d NT verses).' + LineEnding + LineEnding + 'Open the converted project now?';
   SConvertToLXXFailed = 'Could not convert the project to LXX (Rahlfs): %s';
+  SLinkedMemoryMenu = '&Linked association memory...';
+  SLinkedMemoryMenuCountFmt = '&Linked association memory (%d)...';
+  SLinkedMemoryTitle = 'Linked Association Memory';
   SDest2SwitchTo2Caption = 'Work on Destination &2';
   SDest2SwitchTo1Caption = 'Work on Destination &1';
   SDest2Title = 'Destination 2';
@@ -856,7 +862,7 @@ uses FormNewProject, FormProjectProperties, FormProjectExport, FormMergeProjects
   project_backup, project_backup_ui, sqlite_database_copy,
   project_change_log, project_change_log_ui, crash_tracker, crash_tracker_ui,
   github_publisher, form_github_publish, bible_book_names, destination_slots,
-  project_lxx_converter;
+  project_lxx_converter, form_linked_memory;
 
 {$R *.lfm}
 
@@ -1781,6 +1787,17 @@ begin
   MenuItem1.Insert(FProjectChangeLogItem.MenuIndex + 1, FConvertToLXXItem);
   UpdateConvertToLXXMenu;
 
+  if FLinkedMemoryItem = nil then
+  begin
+    FLinkedMemoryItem := TMenuItem.Create(MainMenu1);
+    FLinkedMemoryItem.Caption := SLinkedMemoryMenu;
+    FLinkedMemoryItem.OnClick := @LinkedMemoryClick;
+  end
+  else if Assigned(FLinkedMemoryItem.Parent) then
+    FLinkedMemoryItem.Parent.Remove(FLinkedMemoryItem);
+  MenuItem1.Insert(FConvertToLXXItem.MenuIndex + 1, FLinkedMemoryItem);
+  UpdateLinkedMemoryMenu;
+
   if FDest2EnableItem = nil then
   begin
     FDest2Separator := TMenuItem.Create(MainMenu1);
@@ -1802,7 +1819,7 @@ begin
     if Assigned(FDest2SwitchItem.Parent) then
       FDest2SwitchItem.Parent.Remove(FDest2SwitchItem);
   end;
-  MenuItem1.Insert(FConvertToLXXItem.MenuIndex + 1, FDest2Separator);
+  MenuItem1.Insert(FLinkedMemoryItem.MenuIndex + 1, FDest2Separator);
   MenuItem1.Insert(FDest2Separator.MenuIndex + 1, FDest2EnableItem);
   MenuItem1.Insert(FDest2EnableItem.MenuIndex + 1, FDest2SwitchItem);
   UpdateDestination2Menu;
@@ -2069,6 +2086,7 @@ begin
   if Assigned(FProjectChangeLogItem) then
     FProjectChangeLogItem.Enabled := Assigned(CurrentProject);
   UpdateConvertToLXXMenu;
+  UpdateLinkedMemoryMenu;
   UpdateDestination2Menu;
   UpdateTheWordSyncUI;
 end;
@@ -2079,6 +2097,46 @@ begin
     FConvertToLXXItem.Enabled := Assigned(CurrentProject) and
       (CurrentProject.Versification = bvKJV) and
       (CurrentProject.Escopo in [etOT, etONT]);
+end;
+
+procedure TMainForm.UpdateLinkedMemoryMenu;
+var
+  Count: Integer;
+begin
+  if not Assigned(FLinkedMemoryItem) then
+    Exit;
+  FLinkedMemoryItem.Enabled := Assigned(CurrentProject);
+  if Assigned(CurrentProject) then
+    Count := CurrentProject.LinkedMemoryCount
+  else
+    Count := 0;
+  if Count > 0 then
+    FLinkedMemoryItem.Caption := Format(SLinkedMemoryMenuCountFmt, [Count])
+  else
+    FLinkedMemoryItem.Caption := SLinkedMemoryMenu;
+end;
+
+procedure TMainForm.LinkedMemoryClick(Sender: TObject);
+var
+  Paths: TStringList;
+  Report: string;
+begin
+  if not Assigned(CurrentProject) then
+    Exit;
+  Paths := TStringList.Create;
+  try
+    CurrentProject.GetLinkedMemoryPaths(Paths);
+    if RunLinkedMemoryDialog(Self, CurrentProject.FileName, Paths) then
+    begin
+      Report := CurrentProject.SetLinkedMemoryPaths(Paths);
+      UpdateLinkedMemoryMenu;
+      FChapterView.RefreshTranslationMemory;
+      if Report <> '' then
+        MessageDlg(SLinkedMemoryTitle, Report, mtWarning, [mbOK], 0);
+    end;
+  finally
+    Paths.Free;
+  end;
 end;
 
 procedure TMainForm.UpdateDestination2Menu;
@@ -4997,6 +5055,7 @@ begin
   ActionExportPatch.Enabled := false;
   ActionApplyPatch.Enabled := false;
   UpdateConvertToLXXMenu;
+  UpdateLinkedMemoryMenu;
   if Assigned(ActionLlmOptions) then ActionLlmOptions.Enabled := true;
   FChapterView.Enabled := false;
   FChapterView.Clear;
@@ -7897,6 +7956,7 @@ begin
   end;
   if Assigned(FConvertToLXXItem) then
     FConvertToLXXItem.Caption := SConvertToLXXMenu;
+  UpdateLinkedMemoryMenu;
   if Assigned(FActionGoToVerse) then
   begin
     FActionGoToVerse.Caption := SGoToVerseMenu;
@@ -8124,6 +8184,7 @@ begin
   ActionExportPatch.Enabled := true;
   ActionApplyPatch.Enabled := true;
   UpdateConvertToLXXMenu;
+  UpdateLinkedMemoryMenu;
   if Assigned(ActionLlmOptions) then ActionLlmOptions.Enabled := true;
   //ActionExportDestinationWithStrongs.Enabled := true;
   //ActionExportInterlinearText.Enabled := true;

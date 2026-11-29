@@ -5,7 +5,7 @@ unit project_config;
 interface
 
 uses
-  SysUtils, project_persistence, text_direction, ai_credentials, ai_credential_store;
+  Classes, SysUtils, project_persistence, text_direction, ai_credentials, ai_credential_store;
 
 const
   PROJECT_CONFIG_KEY_MARKER = 'marcador';
@@ -19,6 +19,7 @@ const
   PROJECT_CONFIG_KEY_SUGGESTION_MODE = 'workflow.suggestion_mode';
   PROJECT_CONFIG_KEY_AUTOMATIC_SUGGESTION = 'workflow.automatic_suggestion';
   PROJECT_CONFIG_KEY_DEFAULT_VERSE_MODE = 'workflow.default_verse_mode';
+  PROJECT_CONFIG_KEY_LINKED_MEMORY = 'association.memory.linked_projects';
 
 type
   TProjectConfig = class
@@ -75,6 +76,8 @@ type
     function HasDefaultVerseMode: Boolean;
     function ReadDefaultVerseMode(defaultValue: Integer): Integer;
     procedure WriteDefaultVerseMode(value: Integer);
+    procedure ReadLinkedMemoryPaths(Dest: TStrings);
+    procedure WriteLinkedMemoryPaths(Paths: TStrings);
   end;
 
 implementation
@@ -345,6 +348,62 @@ end;
 procedure TProjectConfig.WriteDefaultVerseMode(value: Integer);
 begin
   WriteImmediateInteger(PROJECT_CONFIG_KEY_DEFAULT_VERSE_MODE, value);
+end;
+
+procedure TProjectConfig.ReadLinkedMemoryPaths(Dest: TStrings);
+var
+  Raw, Normalized, Line: string;
+  Lines: TStringList;
+  I: Integer;
+begin
+  if not Assigned(Dest) then
+    Exit;
+  Dest.Clear;
+  Raw := ReadString(PROJECT_CONFIG_KEY_LINKED_MEMORY);
+  if Trim(Raw) = '' then
+    Exit;
+  Normalized := StringReplace(Raw, #13#10, #10, [rfReplaceAll]);
+  Normalized := StringReplace(Normalized, #13, #10, [rfReplaceAll]);
+  Lines := TStringList.Create;
+  try
+    Lines.Text := Normalized;
+    for I := 0 to Lines.Count - 1 do
+    begin
+      Line := Trim(Lines[I]);
+      if Line <> '' then
+        Dest.Add(Line);
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TProjectConfig.WriteLinkedMemoryPaths(Paths: TStrings);
+var
+  OutLines: TStringList;
+  I: Integer;
+  Line, Joined: string;
+begin
+  OutLines := TStringList.Create;
+  try
+    if Assigned(Paths) then
+      for I := 0 to Paths.Count - 1 do
+      begin
+        Line := Trim(Paths[I]);
+        if Line <> '' then
+          OutLines.Add(Line);
+      end;
+    Joined := '';
+    for I := 0 to OutLines.Count - 1 do
+    begin
+      if I > 0 then
+        Joined := Joined + #10;
+      Joined := Joined + OutLines[I];
+    end;
+    WriteImmediateString(PROJECT_CONFIG_KEY_LINKED_MEMORY, Joined);
+  finally
+    OutLines.Free;
+  end;
 end;
 
 end.
