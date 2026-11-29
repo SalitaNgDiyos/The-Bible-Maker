@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.018 (2026-11-29) — Open Raw Editor from Destination Edit Checkbox
+### 0. Version 2.0.0.019 (2026-11-29) — Raw Edit Checkbox on All 4 Panels & Fix Docked Dictionary Popup Position
+
+* **All 4 Bible panels (`formprincipal.pas`):** Clicking the bottom **Edit** check box on any of the 4 Bible panels (Source, Destination, Reference 1, Reference 2) now opens the verse editor directly in **Raw** editing mode (while double-clicking continues to open Visual mode).
+* **Docked dictionary popup position (`FormDictionaryPopup.pas`, `formprincipal.pas`):** Fixed right-edge (and left-edge) docked `TFrmDictionaryPopup` placement so it always docks cleanly flush against the main window edge (with workarea clamping) — stopped corrupted move-event offsets (`popup.dock.offset.*`) from drifting the docked position off-edge, added `ApplyWindowBounds` + GTK2 post-map re-application (`gtk_window_move`/`gtk_window_resize` and idle `QueueAsyncCall`) so X11/KWin/Mutter cannot misplace the popup when mapped, and updated `StateHeaderResize` to refresh either edge dock.
+
+### 0a. Version 2.0.0.018 (2026-11-29) — Open Raw Editor from Destination Edit Checkbox
 
 * **Destination panel `Edit` checkbox (`formprincipal.pas`, `Project.pas`, `VerseMemo.pas`, `verse_panel_strip.pas`):** Clicking the bottom **Edit** check box on any destination text panel (active Destination, or the inactive Destination 1/2 slot when Destination 2 is enabled) now opens the verse editor directly in **Raw** editing mode (using `TProject.EditVerse(..., AStartInRawMode)` and `TVerseMemo.Activate(..., AStartInRawMode)`), with the tooltip updated to `"Edit this verse in raw mode"`. Double-clicking the verse, Reference/Source panels, and Default Verse Mode = Editing continue to open in Visual mode, and you can still switch to Visual mode from the editor toolbar or uncheck **Edit** to commit and close.
 

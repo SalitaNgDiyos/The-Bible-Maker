@@ -2973,7 +2973,7 @@ begin
     ShowStrip := Box.Visible and PointerInside;
     Strip.ShowControls := ProjectActive;
     Strip.EditActive := Editing;
-    Strip.EditRawMode := ProjectActive and CurrentProject.IsDestinationTextPanel(TextType);
+    Strip.EditRawMode := ProjectActive;
     Strip.PropertiesActive := PropsOpen;
 
     // a Bible panel with nothing in it for this verse offers "Add Bible"
@@ -3053,7 +3053,7 @@ begin
   if CurrentProject.IsVerseEditorActive(TextType) then
     CurrentProject.StopEditVerse(TextType)
   else
-    CurrentProject.EditVerse(TextType, CurrentProject.IsDestinationTextPanel(TextType));
+    CurrentProject.EditVerse(TextType, True);
   UpdateVersePanelStrips;
 end;
 
@@ -4002,11 +4002,14 @@ begin
   LayoutStateHeader;
   if Assigned(FGuidePanel) and Assigned(FStateHeaderPanel) then
     FGuidePanel.Top := FStateHeaderPanel.Top + FStateHeaderPanel.Height;
-  if Assigned(FrmDictionaryPopup) and FrmDictionaryPopup.Visible and FDockPopupRightEnabled then
-    begin
-      FrmDictionaryPopup.UpdateRightEdgeDockPosition;
+  if Assigned(FrmDictionaryPopup) and FrmDictionaryPopup.Visible and
+     (FDockPopupRightEnabled or FDockPopupLeftEnabled) then
+  begin
+    if FDockPopupRightEnabled then
+      FrmDictionaryPopup.UpdateRightEdgeDockPosition
+    else if FDockPopupLeftEnabled then
       FrmDictionaryPopup.UpdateLeftEdgeDockPosition;
-    end;
+  end;
 end;
 
 procedure TMainForm.UpdateStateHeader;

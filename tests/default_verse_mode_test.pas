@@ -53,15 +53,16 @@ type
     procedure MismatchedPendingEditBlocksNavigationAndKeepsCurrentEditor;
     procedure RawLexicalEditIsSavedBeforeNavigation;
     procedure EditVerseRawModeOpensDestinationInRawMode;
+    procedure ComputeDockedPopupRectAnchorsToMainEdgesAndClamps;
   end;
 
 implementation
 
 uses
-  Classes, SysUtils, Controls, SynEdit, sqlite3conn, sqldb,
+  Classes, SysUtils, Types, Controls, SynEdit, sqlite3conn, sqldb,
   BibleScope, project_database_bootstrap, directwrite_verse_editor, chapterview,
   theword_ont_codec_v2, performance_debug, project_verse_repository,
-  project_persistence, project_config;
+  project_persistence, project_config, FormDictionaryPopup;
 
 type
   TVisibleChangeProbe = class
@@ -1130,6 +1131,46 @@ begin
     FProject.IsDestinationTextPanel(tbConsulta1));
   AssertFalse(FProject.IsDestinationTextPanel(tbOrigem));
   AssertFalse(FProject.IsDestinationTextPanel(tbConsulta2));
+
+  FProject.EditVerse(tbOrigem, True);
+  Application.ProcessMessages;
+  Editor := ActiveEditor;
+  AssertTrue('Source panel EditVerse(True) must open the editor',
+    Assigned(Editor));
+  AssertTrue('Source panel EditVerse(True) must start in Raw mode',
+    Editor.RawMode);
+  FProject.StopEditVerse(tbOrigem);
+  Application.ProcessMessages;
+end;
+
+procedure TDefaultVerseModeTests.ComputeDockedPopupRectAnchorsToMainEdgesAndClamps;
+var
+  WorkRect, MainRect, R: TRect;
+begin
+  WorkRect := Rect(0, 0, 1920, 1040);
+
+  MainRect := Rect(23, 80, 907, 965);
+  R := ComputeDockedPopupRect(WorkRect, MainRect, 412, 917, True);
+  AssertEquals('right dock left', 907, R.Left);
+  AssertEquals('right dock top', 80, R.Top);
+  AssertEquals('right dock right', 1319, R.Right);
+  AssertEquals('right dock bottom', 997, R.Bottom);
+
+  MainRect := Rect(0, 200, 1920, 1040);
+  R := ComputeDockedPopupRect(WorkRect, MainRect, 412, 917, True);
+  AssertEquals('right dock clamps left onto monitor workarea', 1508, R.Left);
+  AssertEquals('right dock clamps top onto monitor workarea', 123, R.Top);
+
+  MainRect := Rect(600, 80, 1400, 900);
+  R := ComputeDockedPopupRect(WorkRect, MainRect, 400, 500, False);
+  AssertEquals('left dock left', 200, R.Left);
+  AssertEquals('left dock top', 80, R.Top);
+  AssertEquals('left dock right', 600, R.Right);
+  AssertEquals('left dock bottom', 580, R.Bottom);
+
+  MainRect := Rect(100, 80, 900, 900);
+  R := ComputeDockedPopupRect(WorkRect, MainRect, 400, 500, False);
+  AssertEquals('left dock clamps left onto monitor workarea', 0, R.Left);
 end;
 initialization
   RegisterTest(TDefaultVerseModeTests);
