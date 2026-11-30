@@ -4950,7 +4950,8 @@ begin
     Result := TESwordModule.BookIDToUSFMCode(BookID);
 end;
 
-function USFMParaMarkerFor(const Bound: string; Indent: Integer): string;
+function USFMParaMarkerFor(const Bound: string; Indent: Integer;
+  HasFirstLine: Boolean = False): string;
 begin
   if (Bound = '<CL>') or (Bound = '<CI>') then
   begin
@@ -4966,7 +4967,12 @@ begin
     if Indent > 3 then
       Indent := 3;
     if Indent > 0 then
-      Result := '\pi' + IntToStr(Indent)
+    begin
+      if HasFirstLine or (Indent > 1) then
+        Result := '\pi' + IntToStr(Indent)
+      else
+        Result := '\mi';
+    end
     else
       Result := '\p';
   end;
@@ -5009,9 +5015,9 @@ type
     { Lines of the verse, joined by LF. PrevBound is the paragraph boundary at
       the end of the verse before; TrailBound returns this verse's own. }
     function Convert(const Ont: string; Chap, Verse: Integer;
-      const PrevBound: string; PrevIndent: Integer;
+      const PrevBound: string; PrevIndent: Integer; PrevFirstLine: Boolean;
       var ActiveIndent: Integer;
-      out TrailBound: string; out TrailIndent: Integer): string;
+      out TrailBound: string; out TrailIndent: Integer; out TrailFirstLine: Boolean): string;
   end;
 
 constructor TUSFMVerseWriter.Create;
@@ -5244,15 +5250,15 @@ begin
 end;
 
 function TUSFMVerseWriter.Convert(const Ont: string; Chap, Verse: Integer;
-  const PrevBound: string; PrevIndent: Integer;
+  const PrevBound: string; PrevIndent: Integer; PrevFirstLine: Boolean;
   var ActiveIndent: Integer;
-  out TrailBound: string; out TrailIndent: Integer): string;
+  out TrailBound: string; out TrailIndent: Integer; out TrailFirstLine: Boolean): string;
 var
   S, Raw, Up, Bound, Bnd, Note, Refs, Strongs, Morphs, Lemmas, Tmp, Tail: string;
   I, Len, E, K, J, Indent, PendIndent, Level, Q1, Q2: Integer;
   Heads: TStringList;
   Saved: TStringList;
-  AllBlank, HasExplicitIndent: Boolean;
+  AllBlank, HasExplicitIndent, HasFirstLine, PendFirstLine: Boolean;
   Ch: Char;
 
   function TagAt(Pos0: Integer; out EndPos: Integer): string;
@@ -5342,6 +5348,7 @@ begin
   FWtStart := 0;
   TrailBound := '';
   TrailIndent := 0;
+  TrailFirstLine := False;
   Result := '';
   S := Ont;
   if Pos(#239#187#191, S) = 1 then
@@ -5355,8 +5362,8 @@ begin
     // ---- the tags in front of the text: headings, boundary, indent
     Bound := '';
     Indent := 0;
-    PendIndent := 0;
     HasExplicitIndent := False;
+    HasFirstLine := False;
     while I <= Len do
     begin
       if S[I] = ' ' then
@@ -5393,8 +5400,7 @@ begin
       end
       else if IsFirstLineTag(Raw) then
       begin
-        PendIndent := FirstLineIndentOf(Raw);
-        HasExplicitIndent := True;
+        HasFirstLine := FirstLineIndentOf(Raw) > 0;
         I := E + 1;
       end
       else
@@ -5402,18 +5408,18 @@ begin
     end;
     if Bound = '' then
       Bound := PrevBound;
-    if (Indent = 0) and (PendIndent > 0) then
-      Indent := PendIndent;
-    if (Indent = 0) and (PrevIndent > 0) then
+    if (not HasExplicitIndent) and (PrevIndent > 0) then
     begin
       Indent := PrevIndent;
       HasExplicitIndent := True;
     end;
+    if (not HasFirstLine) and PrevFirstLine then
+      HasFirstLine := True;
     for J := 0 to Heads.Count - 1 do
       FOut.Add(Heads[J]);
     if (Heads.Count > 0) or (Bound <> '') or (HasExplicitIndent and (Indent <> ActiveIndent)) then
     begin
-      StartLine(USFMParaMarkerFor(Bound, Indent));
+      StartLine(USFMParaMarkerFor(Bound, Indent, HasFirstLine));
       ActiveIndent := Indent;
     end;
     FLine := '\v ' + IntToStr(Verse) + ' ';
@@ -5514,6 +5520,7 @@ begin
       begin
         Bnd := '<' + Raw + '>';
         PendIndent := 0;
+        PendFirstLine := False;
         J := E + 1;
         while J <= Len do
         begin
@@ -5535,10 +5542,7 @@ begin
           else if IsIndentTag(Tmp) then
             PendIndent := IndentOf(Tmp)
           else if IsFirstLineTag(Tmp) then
-          begin
-            if PendIndent = 0 then
-              PendIndent := FirstLineIndentOf(Tmp);
-          end
+            PendFirstLine := FirstLineIndentOf(Tmp) > 0
           else
             Break;
           J := K + 1;
@@ -5551,36 +5555,51 @@ begin
         begin
           TrailBound := Bnd;
           TrailIndent := PendIndent;
+          TrailFirstLine := PendFirstLine;
           ActiveIndent := 0;
           I := Len + 1;
           Break;
         end;
-        BreakWith(USFMParaMarkerFor(Bnd, PendIndent), Saved);
+        BreakWith(USFMParaMarkerFor(Bnd, PendIndent, PendFirstLine), Saved);
         ActiveIndent := PendIndent;
         I := J;
         Continue;
       end
-      else if IsIndentTag(Raw) or IsFirstLineTag(Raw) then
+      else if IsIndentTag(Raw) then
       begin
-        if IsIndentTag(Raw) then
-          PendIndent := IndentOf(Raw)
-        else
-          PendIndent := FirstLineIndentOf(Raw);
-        Tail := Copy(S, E + 1, MaxInt);
+        PendIndent := IndentOf(Raw);
+        PendFirstLine := False;
+        J := E + 1;
+        while (J <= Len) and (S[J] = ' ') do Inc(J);
+        if (J <= Len) and (S[J] = '<') then
+        begin
+          Tmp := TagAt(J, K);
+          if (K > 0) and IsFirstLineTag(Tmp) then
+          begin
+            PendFirstLine := FirstLineIndentOf(Tmp) > 0;
+            J := K + 1;
+          end;
+        end;
+        Tail := Copy(S, J, MaxInt);
         AllBlank := Trim(StripAllXMLTags(Tail)) = '';
         if AllBlank and (Pos('<WG', Tail) = 0) and (Pos('<WH', Tail) = 0) and
            (Pos('<RF', Tail) = 0) and (Pos('<RX', Tail) = 0) then
         begin
           TrailBound := '<CL>';
           TrailIndent := PendIndent;
+          TrailFirstLine := PendFirstLine;
           ActiveIndent := 0;
           I := Len + 1;
           Break;
         end;
-        BreakWith(USFMParaMarkerFor('<CL>', PendIndent), Saved);
+        BreakWith(USFMParaMarkerFor('<CL>', PendIndent, PendFirstLine), Saved);
         ActiveIndent := PendIndent;
-        I := E + 1;
+        I := J;
         Continue;
+      end
+      else if IsFirstLineTag(Raw) then
+      begin
+        // standalone <PF> mid-verse without a paragraph break has no separate USFM marker
       end
       else if Raw = 'FR' then
         OpenStyle('wj')
@@ -5856,6 +5875,7 @@ var
   writer: TUSFMVerseWriter;
   titleStr, line, code, nameStr, verseText, trail, prevBound, bookText: string;
   i, curBook, curChap, extraCount, fileNo, prevIndent, trailIndent, activeIndent: Integer;
+  prevFirstLine, trailFirstLine: Boolean;
   b, c, v: smallint;
 
   procedure FlushBook;
@@ -5893,6 +5913,7 @@ begin
     extraCount := 0;
     prevBound := '<CM>';
     prevIndent := 0;
+    prevFirstLine := False;
     activeIndent := 0;
     for i := 0 to verses.Count - 1 do
     begin
@@ -5931,13 +5952,15 @@ begin
         curChap := c;
         prevBound := '<CM>';
         prevIndent := 0;
+        prevFirstLine := False;
         activeIndent := 0;
         bookLines.Add('\c ' + IntToStr(c));
       end;
 
-      verseText := writer.Convert(line, c, v, prevBound, prevIndent, activeIndent, trail, trailIndent);
+      verseText := writer.Convert(line, c, v, prevBound, prevIndent, prevFirstLine, activeIndent, trail, trailIndent, trailFirstLine);
       prevBound := trail;
       prevIndent := trailIndent;
+      prevFirstLine := trailFirstLine;
       bookLines.Add(verseText);
     end;
     FlushBook;
@@ -6054,7 +6077,7 @@ begin
 end;
 
 procedure USFXBlockOpenTagFor(const Bound: string; Indent: Integer;
-  out TagName, OpenXml: string);
+  HasFirstLine: Boolean; out TagName, OpenXml: string);
 var
   Lvl: Integer;
 begin
@@ -6082,7 +6105,10 @@ begin
     if Lvl > 0 then
     begin
       TagName := 'p';
-      OpenXml := Format('<p sfm="pi%d">', [Lvl]);
+      if HasFirstLine or (Lvl > 1) then
+        OpenXml := Format('<p sfm="pi%d">', [Lvl])
+      else
+        OpenXml := '<p sfm="mi">';
     end
     else
     begin
@@ -6093,15 +6119,15 @@ begin
 end;
 
 procedure WriteONTToUSFXVerse(const OntText: string; VerseNum: Integer;
-  const PrevBound: string; PrevIndent: Integer;
+  const PrevBound: string; PrevIndent: Integer; PrevFirstLine: Boolean;
   var OpenTag: string; var ActiveIndent: Integer; OutLines: TStrings;
-  out TrailBound: string; out TrailIndent: Integer);
+  out TrailBound: string; out TrailIndent: Integer; out TrailFirstLine: Boolean);
 var
   S, Raw, Bound, Bnd, Tmp, Tail, SegText, DummyHdr, TagName, OpenXml: string;
   I, Len, E, K, J, Indent, PendIndent, Level, SegStart: Integer;
   Heads: TStringList;
   HeadLevels: array of Integer;
-  AllBlank, EmittedVerseStart, HasExplicitIndent: Boolean;
+  AllBlank, EmittedVerseStart, HasExplicitIndent, HasFirstLine, PendFirstLine: Boolean;
 
   function TagAt(Pos0: Integer; out EndPos: Integer): string;
   begin
@@ -6158,10 +6184,10 @@ var
     ActiveIndent := 0;
   end;
 
-  procedure OpenBlock(const ABnd: string; AInd: Integer);
+  procedure OpenBlock(const ABnd: string; AInd: Integer; AFirstLine: Boolean = False);
   begin
     CloseBlock;
-    USFXBlockOpenTagFor(ABnd, AInd, TagName, OpenXml);
+    USFXBlockOpenTagFor(ABnd, AInd, AFirstLine, TagName, OpenXml);
     OutLines.Add('    ' + OpenXml);
     OpenTag := TagName;
     ActiveIndent := AInd;
@@ -6192,6 +6218,7 @@ var
 begin
   TrailBound := '';
   TrailIndent := 0;
+  TrailFirstLine := False;
   S := OntText;
   if Pos(#239#187#191, S) = 1 then
     Delete(S, 1, 3);
@@ -6204,8 +6231,8 @@ begin
   try
     Bound := '';
     Indent := 0;
-    PendIndent := 0;
     HasExplicitIndent := False;
+    HasFirstLine := False;
     while I <= Len do
     begin
       if S[I] = ' ' then
@@ -6246,8 +6273,7 @@ begin
       end
       else if IsFirstLineTag(Raw) then
       begin
-        PendIndent := FirstLineIndentOf(Raw);
-        HasExplicitIndent := True;
+        HasFirstLine := FirstLineIndentOf(Raw) > 0;
         I := E + 1;
       end
       else
@@ -6256,13 +6282,13 @@ begin
 
     if Bound = '' then
       Bound := PrevBound;
-    if (Indent = 0) and (PendIndent > 0) then
-      Indent := PendIndent;
-    if (Indent = 0) and (PrevIndent > 0) then
+    if (not HasExplicitIndent) and (PrevIndent > 0) then
     begin
       Indent := PrevIndent;
       HasExplicitIndent := True;
     end;
+    if (not HasFirstLine) and PrevFirstLine then
+      HasFirstLine := True;
 
     if Heads.Count > 0 then
     begin
@@ -6270,10 +6296,10 @@ begin
       for J := 0 to Heads.Count - 1 do
         OutLines.Add(Format('    <s level="%d">%s</s>',
           [HeadLevels[J], EscapePlainTextToESwordHTML(Heads[J])]));
-      OpenBlock(Bound, Indent);
+      OpenBlock(Bound, Indent, HasFirstLine);
     end
     else if (Bound <> '') or (HasExplicitIndent and (Indent <> ActiveIndent)) or (OpenTag = '') then
-      OpenBlock(Bound, Indent);
+      OpenBlock(Bound, Indent, HasFirstLine);
 
     SegStart := I;
     while I <= Len do
@@ -6313,6 +6339,7 @@ begin
       begin
         Bnd := '<' + Raw + '>';
         PendIndent := 0;
+        PendFirstLine := False;
         J := E + 1;
         while J <= Len do
         begin
@@ -6334,10 +6361,7 @@ begin
           else if IsIndentTag(Tmp) then
             PendIndent := IndentOf(Tmp)
           else if IsFirstLineTag(Tmp) then
-          begin
-            if PendIndent = 0 then
-              PendIndent := FirstLineIndentOf(Tmp);
-          end
+            PendFirstLine := FirstLineIndentOf(Tmp) > 0
           else
             Break;
           J := K + 1;
@@ -6353,23 +6377,33 @@ begin
           CloseBlock;
           TrailBound := Bnd;
           TrailIndent := PendIndent;
+          TrailFirstLine := PendFirstLine;
           Exit;
         end;
 
         SegText := Copy(S, SegStart, I - SegStart);
         EmitSegment(SegText, False);
-        OpenBlock(Bnd, PendIndent);
+        OpenBlock(Bnd, PendIndent, PendFirstLine);
         I := J;
         SegStart := I;
         Continue;
       end
-      else if IsIndentTag(Raw) or IsFirstLineTag(Raw) then
+      else if IsIndentTag(Raw) then
       begin
-        if IsIndentTag(Raw) then
-          PendIndent := IndentOf(Raw)
-        else
-          PendIndent := FirstLineIndentOf(Raw);
-        Tail := Copy(S, E + 1, MaxInt);
+        PendIndent := IndentOf(Raw);
+        PendFirstLine := False;
+        J := E + 1;
+        while (J <= Len) and (S[J] = ' ') do Inc(J);
+        if (J <= Len) and (S[J] = '<') then
+        begin
+          Tmp := TagAt(J, K);
+          if (K > 0) and IsFirstLineTag(Tmp) then
+          begin
+            PendFirstLine := FirstLineIndentOf(Tmp) > 0;
+            J := K + 1;
+          end;
+        end;
+        Tail := Copy(S, J, MaxInt);
         AllBlank := Trim(StripAllXMLTags(Tail)) = '';
         if AllBlank and (Pos('<WG', Tail) = 0) and (Pos('<WH', Tail) = 0) and
            (Pos('<RF', Tail) = 0) and (Pos('<RX', Tail) = 0) then
@@ -6379,12 +6413,13 @@ begin
           CloseBlock;
           TrailBound := '<CL>';
           TrailIndent := PendIndent;
+          TrailFirstLine := PendFirstLine;
           Exit;
         end;
         SegText := Copy(S, SegStart, I - SegStart);
         EmitSegment(SegText, False);
-        OpenBlock('<CL>', PendIndent);
-        I := E + 1;
+        OpenBlock('<CL>', PendIndent, PendFirstLine);
+        I := J;
         SegStart := I;
         Continue;
       end;
@@ -6404,6 +6439,7 @@ var
   outLines: TStringList;
   stagedFile, line, bookCode, openTag, prevBound, trailBound: string;
   i, curBook, curChap, prevIndent, trailIndent, activeIndent: integer;
+  prevFirstLine, trailFirstLine: boolean;
   b, c, v: smallint;
 begin
   stagedFile := GetStagingFileName(filename);
@@ -6417,6 +6453,7 @@ begin
     openTag := '';
     prevBound := '<CM>';
     prevIndent := 0;
+    prevFirstLine := False;
     activeIndent := 0;
     for i := 0 to verses.Count - 1 do
     begin
@@ -6453,14 +6490,16 @@ begin
         curChap := c;
         prevBound := '<CM>';
         prevIndent := 0;
+        prevFirstLine := False;
         activeIndent := 0;
         outLines.Add('    <c id="' + IntToStr(c) + '" />');
       end;
 
-      WriteONTToUSFXVerse(line, v, prevBound, prevIndent, openTag, activeIndent, outLines,
-        trailBound, trailIndent);
+      WriteONTToUSFXVerse(line, v, prevBound, prevIndent, prevFirstLine, openTag, activeIndent, outLines,
+        trailBound, trailIndent, trailFirstLine);
       prevBound := trailBound;
       prevIndent := trailIndent;
+      prevFirstLine := trailFirstLine;
     end;
 
     if openTag <> '' then
