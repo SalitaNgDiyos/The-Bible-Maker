@@ -1,4 +1,4 @@
-The Bible Maker 2.0.0.021 for Linux (64-bit)
+The Bible Maker 2.0.0.022 for Linux (64-bit)
 ============================================
 
 Built for Debian 12 (bookworm) and Debian 13 (trixie) on 64-bit PCs

@@ -5,7 +5,7 @@ unit versiculotest;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testutils, testregistry, Verse, syntagm;
+  Classes, SysUtils, fpcunit, testutils, testregistry, Verse, syntagm, esword_usfm;
 
 type
   TVersiculoTest = class(TTestCase)
@@ -34,6 +34,10 @@ type
     procedure TestAssociateSyntagms_ReverseVisualSelectionUsesLogicalOrder;
     procedure TestAssociation_Greek;
     procedure TestAssociation_Hebrew;
+    procedure TestGetONTLine_OneSourceToMultipleDestinationWords;
+    procedure TestGetONTLine_MultipleSourceWordsToOneDestinationWord;
+    procedure TestGetONTLine_MultipleSourceToMultipleDestinationWords;
+    procedure TestConvertONTToUSFX_MultiWordAndMultiSourceTags;
   end;
 
 implementation
@@ -754,6 +758,96 @@ begin
   finally
     v1.Free; v2.Free;
   end;
+end;
+
+procedure TVersiculoTest.TestGetONTLine_OneSourceToMultipleDestinationWords;
+var
+  vOrig, vDest: TVerse;
+begin
+  vOrig := TVerse.Create();
+  vDest := TVerse.Create();
+  try
+    vOrig.Text := 'ἐποίησεν<WG4160><WTV-AAI-3S l="ποιέω">';
+    vDest.Text := 'ay lumikha nga';
+    vOrig.PairedVerse := vDest;
+    vDest.PairedVerse := vOrig;
+    vOrig.Pairs := '<par a="0" b="0,2,4">';
+
+    AssertEquals('All 3 linked destination words get Strong and Morph tags',
+      '<wt>ay<WG4160><WTV-AAI-3S l="ποιέω"> <wt>lumikha<WG4160><WTV-AAI-3S l="ποιέω"> <wt>nga<WG4160><WTV-AAI-3S l="ποιέω">',
+      vDest.GetONTLine(True, False, False, False));
+    AssertEquals('ReusedStrongs marks 2nd and 3rd linked destination words',
+      '<wt>ay<WG4160><WTV-AAI-3S l="ποιέω"> <wt>lumikha<WG4160s><WTV-AAI-3S l="ποιέω"> <wt>nga<WG4160s><WTV-AAI-3S l="ποιέω">',
+      vDest.GetONTLine(True, False, True, False));
+  finally
+    vOrig.Free;
+    vDest.Free;
+  end;
+end;
+
+procedure TVersiculoTest.TestGetONTLine_MultipleSourceWordsToOneDestinationWord;
+var
+  vOrig, vDest: TVerse;
+begin
+  vOrig := TVerse.Create();
+  vDest := TVerse.Create();
+  try
+    vOrig.Text := 'καὶ<WG2532><WTCONJ l="καί"> ὁ<WG3588><WTT-NSM l="ὁ"> Θεὸς<WG2316><WTN-NSM l="θεός">';
+    vDest.Text := 'Diyos';
+    vOrig.PairedVerse := vDest;
+    vDest.PairedVerse := vOrig;
+    vOrig.Pairs := '<par a="0,2,4" b="0">';
+
+    AssertEquals('All Strongs precede all Morph tags for 3->1 link',
+      '<wt>Diyos<WG2532><WG3588><WG2316><WTCONJ l="καί"><WTT-NSM l="ὁ"><WTN-NSM l="θεός">',
+      vDest.GetONTLine(True, False, False, False));
+    AssertEquals('All Strongs preserved when Morphology is False',
+      '<wt>Diyos<WG2532><WG3588><WG2316>',
+      vDest.GetONTLine(False, False, False, False));
+  finally
+    vOrig.Free;
+    vDest.Free;
+  end;
+end;
+
+procedure TVersiculoTest.TestGetONTLine_MultipleSourceToMultipleDestinationWords;
+var
+  vOrig, vDest: TVerse;
+begin
+  vOrig := TVerse.Create();
+  vDest := TVerse.Create();
+  try
+    vOrig.Text := 'καὶ<WG2532><WTCONJ l="καί"> ὁ<WG3588><WTT-NSM l="ὁ"> Θεὸς<WG2316><WTN-NSM l="θεός">';
+    vDest.Text := 'at ang Diyos';
+    vOrig.PairedVerse := vDest;
+    vDest.PairedVerse := vOrig;
+    vOrig.Pairs := '<par a="0,2,4" b="0,2,4">';
+
+    AssertEquals('All 3 destination words get all 3 Strongs and 3 Morph tags',
+      '<wt>at<WG2532><WG3588><WG2316><WTCONJ l="καί"><WTT-NSM l="ὁ"><WTN-NSM l="θεός"> ' +
+      '<wt>ang<WG2532><WG3588><WG2316><WTCONJ l="καί"><WTT-NSM l="ὁ"><WTN-NSM l="θεός"> ' +
+      '<wt>Diyos<WG2532><WG3588><WG2316><WTCONJ l="καί"><WTT-NSM l="ὁ"><WTN-NSM l="θεός">',
+      vDest.GetONTLine(True, False, False, False));
+  finally
+    vOrig.Free;
+    vDest.Free;
+  end;
+end;
+
+procedure TVersiculoTest.TestConvertONTToUSFX_MultiWordAndMultiSourceTags;
+var
+  Heading: string;
+begin
+  AssertEquals('USFX keeps tags on every linked destination word',
+    '<w s="G4160" m="V-AAI-3S">ay</w> <w s="G4160" m="V-AAI-3S">lumikha</w> <w s="G4160" m="V-AAI-3S">nga</w>',
+    TESwordModule.ConvertONTToUSFX(
+      '<wt>ay<WG4160><WTV-AAI-3S l="ποιέω"> <wt>lumikha<WG4160><WTV-AAI-3S l="ποιέω"> <wt>nga<WG4160><WTV-AAI-3S l="ποιέω">',
+      Heading));
+  AssertEquals('USFX keeps all space-separated Strongs and Morph codes',
+    '<w s="G2532 G3588 G2316" m="CONJ T-NSM N-NSM">Diyos</w>',
+    TESwordModule.ConvertONTToUSFX(
+      '<wt>Diyos<WG2532><WG3588><WG2316><WTCONJ l="καί"><WTT-NSM l="ὁ"><WTN-NSM l="θεός">',
+      Heading));
 end;
 
 initialization
