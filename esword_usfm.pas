@@ -5010,6 +5010,7 @@ type
       the end of the verse before; TrailBound returns this verse's own. }
     function Convert(const Ont: string; Chap, Verse: Integer;
       const PrevBound: string; PrevIndent: Integer;
+      var ActiveIndent: Integer;
       out TrailBound: string; out TrailIndent: Integer): string;
   end;
 
@@ -5244,6 +5245,7 @@ end;
 
 function TUSFMVerseWriter.Convert(const Ont: string; Chap, Verse: Integer;
   const PrevBound: string; PrevIndent: Integer;
+  var ActiveIndent: Integer;
   out TrailBound: string; out TrailIndent: Integer): string;
 var
   S, Raw, Up, Bound, Bnd, Note, Refs, Strongs, Morphs, Lemmas, Tmp, Tail: string;
@@ -5403,8 +5405,11 @@ begin
       Indent := PrevIndent;
     for J := 0 to Heads.Count - 1 do
       FOut.Add(Heads[J]);
-    if (Heads.Count > 0) or (Bound <> '') or (Indent > 0) then
+    if (Heads.Count > 0) or (Bound <> '') or (Indent <> ActiveIndent) then
+    begin
       StartLine(USFMParaMarkerFor(Bound, Indent));
+      ActiveIndent := Indent;
+    end;
     FLine := '\v ' + IntToStr(Verse) + ' ';
 
     // ---- the verse text
@@ -5492,6 +5497,7 @@ begin
           begin
             FOut.Add('\s' + IntToStr(HeadingLevel(Raw)) + ' ' + USFMSafeText(Tmp));
             StartLine('\p');
+            ActiveIndent := 0;
             ReopenAll(Saved);
           end;
           I := K + 4;
@@ -5539,10 +5545,12 @@ begin
         begin
           TrailBound := Bnd;
           TrailIndent := PendIndent;
+          ActiveIndent := 0;
           I := Len + 1;
           Break;
         end;
         BreakWith(USFMParaMarkerFor(Bnd, PendIndent), Saved);
+        ActiveIndent := PendIndent;
         I := J;
         Continue;
       end
@@ -5559,10 +5567,12 @@ begin
         begin
           TrailBound := '<CL>';
           TrailIndent := PendIndent;
+          ActiveIndent := 0;
           I := Len + 1;
           Break;
         end;
         BreakWith(USFMParaMarkerFor('<CL>', PendIndent), Saved);
+        ActiveIndent := PendIndent;
         I := E + 1;
         Continue;
       end
@@ -5839,7 +5849,7 @@ var
   propList, bookLines: TStringList;
   writer: TUSFMVerseWriter;
   titleStr, line, code, nameStr, verseText, trail, prevBound, bookText: string;
-  i, curBook, curChap, extraCount, fileNo, prevIndent, trailIndent: Integer;
+  i, curBook, curChap, extraCount, fileNo, prevIndent, trailIndent, activeIndent: Integer;
   b, c, v: smallint;
 
   procedure FlushBook;
@@ -5877,6 +5887,7 @@ begin
     extraCount := 0;
     prevBound := '<CM>';
     prevIndent := 0;
+    activeIndent := 0;
     for i := 0 to verses.Count - 1 do
     begin
       line := Trim(verses[i]);
@@ -5914,10 +5925,11 @@ begin
         curChap := c;
         prevBound := '<CM>';
         prevIndent := 0;
+        activeIndent := 0;
         bookLines.Add('\c ' + IntToStr(c));
       end;
 
-      verseText := writer.Convert(line, c, v, prevBound, prevIndent, trail, trailIndent);
+      verseText := writer.Convert(line, c, v, prevBound, prevIndent, activeIndent, trail, trailIndent);
       prevBound := trail;
       prevIndent := trailIndent;
       bookLines.Add(verseText);
@@ -6076,7 +6088,7 @@ end;
 
 procedure WriteONTToUSFXVerse(const OntText: string; VerseNum: Integer;
   const PrevBound: string; PrevIndent: Integer;
-  var OpenTag: string; OutLines: TStrings;
+  var OpenTag: string; var ActiveIndent: Integer; OutLines: TStrings;
   out TrailBound: string; out TrailIndent: Integer);
 var
   S, Raw, Bound, Bnd, Tmp, Tail, SegText, DummyHdr, TagName, OpenXml: string;
@@ -6137,6 +6149,7 @@ var
       OutLines.Add('    </' + OpenTag + '>');
       OpenTag := '';
     end;
+    ActiveIndent := 0;
   end;
 
   procedure OpenBlock(const ABnd: string; AInd: Integer);
@@ -6145,6 +6158,7 @@ var
     USFXBlockOpenTagFor(ABnd, AInd, TagName, OpenXml);
     OutLines.Add('    ' + OpenXml);
     OpenTag := TagName;
+    ActiveIndent := AInd;
   end;
 
   procedure EmitSegment(const RawSeg: string; IsFinal: Boolean);
@@ -6246,7 +6260,7 @@ begin
           [HeadLevels[J], EscapePlainTextToESwordHTML(Heads[J])]));
       OpenBlock(Bound, Indent);
     end
-    else if (Bound <> '') or (Indent > 0) or (OpenTag = '') then
+    else if (Bound <> '') or (Indent <> ActiveIndent) or (OpenTag = '') then
       OpenBlock(Bound, Indent);
 
     SegStart := I;
@@ -6377,7 +6391,7 @@ class procedure TESwordModule.ExportUSFXBible(verses, refIDs: TStringList; const
 var
   outLines: TStringList;
   stagedFile, line, bookCode, openTag, prevBound, trailBound: string;
-  i, curBook, curChap, prevIndent, trailIndent: integer;
+  i, curBook, curChap, prevIndent, trailIndent, activeIndent: integer;
   b, c, v: smallint;
 begin
   stagedFile := GetStagingFileName(filename);
@@ -6391,6 +6405,7 @@ begin
     openTag := '';
     prevBound := '<CM>';
     prevIndent := 0;
+    activeIndent := 0;
     for i := 0 to verses.Count - 1 do
     begin
       line := Trim(verses[i]);
@@ -6426,10 +6441,11 @@ begin
         curChap := c;
         prevBound := '<CM>';
         prevIndent := 0;
+        activeIndent := 0;
         outLines.Add('    <c id="' + IntToStr(c) + '" />');
       end;
 
-      WriteONTToUSFXVerse(line, v, prevBound, prevIndent, openTag, outLines,
+      WriteONTToUSFXVerse(line, v, prevBound, prevIndent, openTag, activeIndent, outLines,
         trailBound, trailIndent);
       prevBound := trailBound;
       prevIndent := trailIndent;
