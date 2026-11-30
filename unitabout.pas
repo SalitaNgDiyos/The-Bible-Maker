@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.033 (64-bit Edition) - 2026-11-30' + LineEnding +
+  '- Fixed USFM and USFX importers to preserve first-line indentation (<PF>) for \p (<CM><PF>) and \pi1..3 (<CM><PI#><PF>), keep \mi as <CM><PI1> without <PF>, handle mid-verse \m resets (<CM><PF0> / <CM><PI0><PF>), preserve <s level="1..3"> headings in USFX, and maintain full back-and-forth round-trip symmetry with the exporters.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.032 (64-bit Edition) - 2026-11-30' + LineEnding +
   '- Improved USFM and USFX first-line indent mapping: indented quotes with <PF> (<CM><PI1><PF>) export as \pi1 / <p sfm="pi1"> (first-line indented paragraph), flush-left indented blocks (<CM><PI1> without <PF>) export as \mi / <p sfm="mi">, and <CM><PF> without <PI*> exports as \p / <p sfm="p">.' + LineEnding +
   '' + LineEnding +

@@ -5,7 +5,7 @@ unit usfm_usfx_paragraph_export_test;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, FileUtil, esword_usfm;
+  Classes, SysUtils, StrUtils, fpcunit, testregistry, FileUtil, esword_usfm;
 
 type
   TUSFMUSFXParagraphExportTest = class(TTestCase)
@@ -13,6 +13,8 @@ type
     procedure TestUSFMExportsParagraphIndentHeadingAndTrailingCarry;
     procedure TestUSFXExportsParagraphIndentPoetryAndHeadingLevels;
     procedure TestContinuationPIVersesStayInlineInUSFMAndUSFX;
+    procedure TestUSFMImportPreservesPFAndRoundTripsQuotesAndMidVerseM;
+    procedure TestUSFXRoundTripPreservesHeadingsParagraphsIndentsAndPF;
   end;
 
 implementation
@@ -197,6 +199,160 @@ begin
   finally
     Refs.Free;
     Verses.Free;
+    if DirectoryExists(TempDir) then
+      DeleteDirectory(TempDir, False);
+  end;
+end;
+
+procedure TUSFMUSFXParagraphExportTest.TestUSFMImportPreservesPFAndRoundTripsQuotesAndMidVerseM;
+var
+  UsfmIn, Modulo, OutVerses, OutRefs: TStringList;
+  Extra: TESwordExtraVerseArray;
+  TempDir, InFile, OutFile, ApocInfo, ErrMsg, ReExported: string;
+  HasOT, HasNT: Boolean;
+  V1, V2, V3, V4: string;
+begin
+  TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'tbm-usfm-pf-rt-' + IntToStr(GetTickCount64);
+  ForceDirectories(TempDir);
+  UsfmIn := TStringList.Create;
+  Modulo := TStringList.Create;
+  OutVerses := TStringList.Create;
+  OutRefs := TStringList.Create;
+  try
+    UsfmIn.Add('\id GEN Genesis');
+    UsfmIn.Add('\usfm 3.0');
+    UsfmIn.Add('\c 1');
+    UsfmIn.Add('\p');
+    UsfmIn.Add('\v 1 And Noah said,');
+    UsfmIn.Add('\p "Blessed be the Lord."');
+    UsfmIn.Add('\m And he rested.');
+    UsfmIn.Add('\pi1');
+    UsfmIn.Add('\v 2 "Be fruitful and multiply."');
+    UsfmIn.Add('\m So God spoke to Noah.');
+    UsfmIn.Add('\mi');
+    UsfmIn.Add('\v 3 Flush-left indented note.');
+    UsfmIn.Add('\p');
+    UsfmIn.Add('\v 4 Next normal paragraph.');
+
+    InFile := IncludeTrailingPathDelimiter(TempDir) + '01-GEN.usfm';
+    UsfmIn.SaveToFile(InFile);
+
+    USFMSingleFileOnly := True;
+    try
+      AssertTrue('LoadUSFMBibleWithApocrypha failed: ' + ErrMsg,
+        TESwordModule.LoadUSFMBibleWithApocrypha(InFile, Modulo, Extra, ApocInfo, HasOT, HasNT, ErrMsg));
+    finally
+      USFMSingleFileOnly := False;
+    end;
+
+    V1 := Modulo[0];
+    V2 := Modulo[1];
+    V3 := Modulo[2];
+    V4 := Modulo[3];
+
+    AssertTrue('v1 should not have redundant leading <PF>: ' + V1, Pos('<PF>', Copy(V1, 1, 8)) = 0);
+    AssertTrue('v1 mid-verse \p should emit <CM><PF>": ' + V1, Pos('<CM><PF>"Blessed be the Lord."', V1) > 0);
+    AssertTrue('v1 mid-verse \m after \p should emit <CM><PF0>: ' + V1, Pos('<CM><PF0>And he rested.', V1) > 0);
+    AssertTrue('v1 should end with <CM> before \pi1: ' + V1, AnsiEndsStr('<CM>', V1));
+    AssertTrue('v2 should start with <PI1><PF>" (strictly PI then PF): ' + V2,
+      Pos('<PI1><PF>"Be fruitful and multiply."', V2) = 1);
+    AssertTrue('v2 mid-verse \m after \pi1 should emit <CM><PI0><PF>: ' + V2,
+      Pos('<CM><PI0><PF>So God spoke to Noah.', V2) > 0);
+    AssertTrue('v3 from \mi should start with <PI1> without <PF>: ' + V3,
+      (Pos('<PI1>', V3) = 1) and (Pos('<PF>', V3) = 0));
+    AssertTrue('v4 from \p should start with <PF>: ' + V4, Pos('<PF>', V4) = 1);
+
+    AssertEquals('No <PF><PF>', 0, Pos('<PF><PF>', V1 + V2 + V3 + V4));
+    AssertEquals('No <PF><PI1>', 0, Pos('<PF><PI1>', V1 + V2 + V3 + V4));
+
+    OutRefs.Add('1,1,1'); OutVerses.Add(V1);
+    OutRefs.Add('1,1,2'); OutVerses.Add(V2);
+    OutRefs.Add('1,1,3'); OutVerses.Add(V3);
+    OutRefs.Add('1,1,4'); OutVerses.Add(V4);
+
+    OutFile := IncludeTrailingPathDelimiter(TempDir) + 'roundtrip.usfm';
+    TESwordModule.ExportUSFMBible(OutVerses, OutRefs, OutFile, 'title=Test', True, False);
+    ReExported := ReadWholeFile(OutFile);
+
+    AssertTrue('Round-trip should emit \p for human quote', Pos('\p "Blessed be the Lord."', ReExported) > 0);
+    AssertTrue('Round-trip should emit \m for <CM><PF0>', Pos('\m And he rested.', ReExported) > 0);
+    AssertTrue('Round-trip should emit \pi1 for divine quote', Pos('\pi1', ReExported) > 0);
+    AssertTrue('Round-trip should emit \m for <CM><PI0><PF>', Pos('\m So God spoke to Noah.', ReExported) > 0);
+    AssertTrue('Round-trip should emit \mi for <CM><PI1> without <PF>', Pos('\mi', ReExported) > 0);
+  finally
+    OutRefs.Free;
+    OutVerses.Free;
+    Modulo.Free;
+    UsfmIn.Free;
+    if DirectoryExists(TempDir) then
+      DeleteDirectory(TempDir, False);
+  end;
+end;
+
+procedure TUSFMUSFXParagraphExportTest.TestUSFXRoundTripPreservesHeadingsParagraphsIndentsAndPF;
+var
+  OutVerses, OutRefs, Modulo, ReVerses, ReRefs: TStringList;
+  Extra: TESwordExtraVerseArray;
+  TempDir, Usfx1, Usfx2, ApocInfo, ErrMsg, Xml2: string;
+  HasOT, HasNT: Boolean;
+  V1, V2, V3: string;
+begin
+  TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'tbm-usfx-rt-' + IntToStr(GetTickCount64);
+  ForceDirectories(TempDir);
+  OutVerses := TStringList.Create;
+  OutRefs := TStringList.Create;
+  Modulo := TStringList.Create;
+  ReVerses := TStringList.Create;
+  ReRefs := TStringList.Create;
+  try
+    OutRefs.Add('1,1,1');
+    OutVerses.Add('<TS1>Heading One<Ts><CM>Narrative.<CM><PF>"Human quote."<CM><PF0>Back to narrative.<CM>');
+    OutRefs.Add('1,1,2');
+    OutVerses.Add('<PI1><PF>"Divine speech."<CM><PI0><PF>After divine speech.<CM>');
+    OutRefs.Add('1,1,3');
+    OutVerses.Add('<TS2>Sub Heading<Ts><CM><PI1>Flush-left indented block.<CL><PI2>Poetry line.');
+
+    Usfx1 := IncludeTrailingPathDelimiter(TempDir) + 'first.usfx';
+    TESwordModule.ExportUSFXBible(OutVerses, OutRefs, Usfx1, 'title=Test', True, False);
+
+    AssertTrue('LoadUSFXBibleWithApocrypha failed: ' + ErrMsg,
+      TESwordModule.LoadUSFXBibleWithApocrypha(Usfx1, Modulo, Extra, ApocInfo, HasOT, HasNT, ErrMsg));
+
+    V1 := Modulo[0];
+    V2 := Modulo[1];
+    V3 := Modulo[2];
+
+    AssertTrue('USFX import keeps <TS1>: ' + V1, Pos('<TS1>Heading One<Ts>', V1) > 0);
+    AssertTrue('USFX import keeps <CM><PF>": ' + V1, Pos('<CM><PF>"Human quote."', V1) > 0);
+    AssertTrue('USFX import keeps <CM><PF0>: ' + V1, Pos('<CM><PF0>Back to narrative.', V1) > 0);
+    AssertTrue('USFX import keeps <PI1><PF>": ' + V2, Pos('<PI1><PF>"Divine speech."', V2) > 0);
+    AssertTrue('USFX import keeps <CM><PI0><PF>: ' + V2, Pos('<CM><PI0><PF>After divine speech.', V2) > 0);
+    AssertTrue('USFX import keeps <TS2>: ' + V3, Pos('<TS2>Sub Heading<Ts>', V3) > 0);
+    AssertTrue('USFX import keeps <PI1> without <PF> for mi: ' + V3,
+      (Pos('<PI1>Flush-left indented block.', V3) > 0) and (Pos('<PI1><PF>Flush-left', V3) = 0));
+    AssertTrue('USFX import keeps <CL><PI2>: ' + V3, Pos('<CL><PI2>Poetry line.', V3) > 0);
+
+    ReRefs.Add('1,1,1'); ReVerses.Add(V1);
+    ReRefs.Add('1,1,2'); ReVerses.Add(V2);
+    ReRefs.Add('1,1,3'); ReVerses.Add(V3);
+    Usfx2 := IncludeTrailingPathDelimiter(TempDir) + 'second.usfx';
+    TESwordModule.ExportUSFXBible(ReVerses, ReRefs, Usfx2, 'title=Test', True, False);
+    Xml2 := ReadWholeFile(Usfx2);
+
+    AssertTrue('USFX round-trip keeps <s level="1">', Pos('<s level="1">Heading One</s>', Xml2) > 0);
+    AssertTrue('USFX round-trip keeps <s level="2">', Pos('<s level="2">Sub Heading</s>', Xml2) > 0);
+    AssertTrue('USFX round-trip keeps <p sfm="pi1">', Pos('<p sfm="pi1">', Xml2) > 0);
+    AssertTrue('USFX round-trip keeps <p sfm="mi">', Pos('<p sfm="mi">', Xml2) > 0);
+    AssertTrue('USFX round-trip keeps <p sfm="m">', Pos('<p sfm="m">', Xml2) > 0);
+    AssertTrue('USFX round-trip keeps <q level="2" sfm="q2">', Pos('<q level="2" sfm="q2">', Xml2) > 0);
+  finally
+    ReRefs.Free;
+    ReVerses.Free;
+    Modulo.Free;
+    OutRefs.Free;
+    OutVerses.Free;
     if DirectoryExists(TempDir) then
       DeleteDirectory(TempDir, False);
   end;
