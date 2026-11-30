@@ -117,6 +117,10 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.029 (64-bit Edition) - 2026-11-30' + LineEnding +
+  '- Fixed USFX export to preserve theWord paragraph breaks, indents, poetry lines, and heading levels (<p sfm="p|m|pi1..3">, <q level="1..4" sfm="q1..4">, <s level="1..3">) instead of stripping <CM>/<CL>/<CI>/<PI*> tags.' + LineEnding +
+  '- Improved USFM 3.0 export to distinguish <CI> (no blank-line gap -> \m/\q) from <CM> (\p/\pi), carry trailing <PI*> indents across verse boundaries, preserve <PF1..3> first-line indents, and convert mid-verse <PI*> tags.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.028 (64-bit Edition) - 2026-11-30' + LineEnding +
   '- Made GitHub destination-text commits and multi-book reference merges strictly follow the current project''s versification (KJV or LXX Rahlfs), including Rahlfs book order and names (e.g. 1-4 Kingdoms, 1-2 Paralipomenon, 1-2 Esdras), Sirach Prologue (chapter 0), and Rahlfs special verse labels.' + LineEnding +
   '' + LineEnding +

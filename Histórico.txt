@@ -3,6 +3,10 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.029 (64-bit Edition) - 2026-11-30
+- Fixed: USFX export now emits full paragraph, indent, poetry, and heading-level tags (<p sfm="p|m|pi1..3">, <q level="1..4" sfm="q1..4">, <s level="1..3">) matching theWord syntax instead of stripping <CM>/<CL>/<CI>/<PI*> tags.
+- Improved: USFM 3.0 export now distinguishes <CI> from <CM>, carries trailing <PI*> indents across verse boundaries, preserves <PF1..3> first-line indents, and converts mid-verse <PI*> tags.
+
 Version 2.0.0.028 (64-bit Edition) - 2026-11-30
 - Improved: GitHub destination-text commits and multi-book reference merges now follow the current project's versification (KJV or LXX Rahlfs), including Rahlfs book numbering/order, book names, Sirach Prologue (chapter 0), and Rahlfs special verse labels.
 
