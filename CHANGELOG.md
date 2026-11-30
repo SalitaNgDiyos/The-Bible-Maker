@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.020 (2026-11-30) — Export Modules into Hidden Folders
+### 0. Version 2.0.0.021 (2026-11-30) — Sync Destination 2 Export Tab & Inherit Export Options
+
+* **Destination 2 export (`FormProjectExport.pas`):** Synchronized the **Destination 1 / Destination 2** export options tab with the **Export** radio choice (and opened on Destination 2 when active), copied localized captions onto Destination 2 controls, laid out both tabs on show, and inherited Destination 1 export options (such as **Export morphology tags**) when Destination 2's own option has never been set yet.
+
+### 0a. Version 2.0.0.020 (2026-11-30) — Export Modules into Hidden Folders
 
 * **Save dialogs (`FormProjectExport.pas`, `FormProjectExport.lfm`, `formprincipal.pas`, `formprincipal.lfm`, `Project.pas`):** Enabled `ofForceShowHidden` on the Bible module, concordance, text export, and patch export save dialogs so hidden folders (such as Linux dot-directories like `~/.local/share/Timotheos` / `~/.sword` / `~/.wine`, and Windows hidden folders like `AppData`) are visible and selectable when browsing or remembering export destinations.
 

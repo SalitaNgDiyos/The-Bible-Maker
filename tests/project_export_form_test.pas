@@ -96,6 +96,7 @@ type
     procedure NormalSuccessKeepsExistingTranslatedPrompt;
     procedure ExportOptionsKeepExistingPersistenceTiming;
     procedure ExportDialogsAllowAndRememberHiddenFolders;
+    procedure Destination2InheritsMorphologyAndSyncsTabWithChoice;
   end;
 
 implementation
@@ -789,6 +790,62 @@ begin
   finally
     RemoveDir(HiddenDir);
   end;
+end;
+
+procedure TProjectExportFormTests.Destination2InheritsMorphologyAndSyncsTabWithChoice;
+var
+  ChildIdx: Integer;
+  DestChoice: TRadioGroup;
+  DestPages: TPageControl;
+  Dialog: TScriptedExportSaveDialog;
+begin
+  FForm.CbExportUnassociatedAsItalics.Parent := FForm.TaggedDestinationTab;
+  FForm.CbExportMorphology.Parent := FForm.TaggedDestinationTab;
+  FForm.CbExportComments.Parent := FForm.TaggedDestinationTab;
+  FForm.CbMarkReusedStrongs.Parent := FForm.TaggedDestinationTab;
+  FForm.CbMarkUntranslatedStrongs.Parent := FForm.TaggedDestinationTab;
+  FForm.LblTaggedDestinationProperties.Parent := FForm.TaggedDestinationTab;
+  FForm.MemoDestinationFooter.Parent := FForm.TaggedDestinationTab;
+
+  FProject.SetInfo('destination2.enabled', '1');
+  FProject.SetInfo('destination.active', '2');
+  FProject.SetInfo('opcoes.exportar.morfologia.inactive', '1');
+  FForm.SetProject(FProject);
+
+  DestChoice := nil;
+  DestPages := nil;
+  for ChildIdx := 0 to FForm.TaggedDestinationTab.ControlCount - 1 do
+  begin
+    if FForm.TaggedDestinationTab.Controls[ChildIdx] is TRadioGroup then
+      DestChoice := TRadioGroup(FForm.TaggedDestinationTab.Controls[ChildIdx])
+    else if FForm.TaggedDestinationTab.Controls[ChildIdx] is TPageControl then
+      DestPages := TPageControl(FForm.TaggedDestinationTab.Controls[ChildIdx]);
+  end;
+  AssertTrue('Destination choice radio group must be created', Assigned(DestChoice));
+  AssertTrue('Destination pages control must be created', Assigned(DestPages));
+  AssertEquals('When Both is selected and Destination 2 is active, tab 2 must be active',
+    1, DestPages.ActivePageIndex);
+
+  DestChoice.ItemIndex := 0;
+  AssertEquals('Selecting Destination 1 must show tab 1', 0, DestPages.ActivePageIndex);
+  DestChoice.ItemIndex := 1;
+  AssertEquals('Selecting Destination 2 must show tab 2', 1, DestPages.ActivePageIndex);
+
+  Dialog := SelectedDialog(edTaggedTheWord);
+  Dialog.Accepted := True;
+  Dialog.SelectedFileName := TempPath('dest2-morph.nt');
+  SetResult(esSuccess);
+  FForm.ExportButtonClick(nil);
+  AssertTrue('Unset Destination 2 must inherit Destination 1 morphology export setting',
+    oeExportarMorfologia in FForm.LastOptions);
+  AssertEquals('1', FProject.GetInfo('opcoes.exportar.morfologia'));
+
+  FProject.SetInfo('opcoes.exportar.morfologia', '0');
+  FForm.SetProject(FProject);
+  DestChoice.ItemIndex := 1;
+  FForm.ExportButtonClick(nil);
+  AssertFalse('Explicit Destination 2 morphology setting must stay independent of Destination 1',
+    oeExportarMorfologia in FForm.LastOptions);
 end;
 
 initialization
