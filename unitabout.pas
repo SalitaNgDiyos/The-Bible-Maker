@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.031 (64-bit Edition) - 2026-11-30' + LineEnding +
+  '- Fixed USFM and USFX exports dropping active <PI*> indentation on plain continuation verses that omit <PI*> and have no <CM>/<CI>/<CL> break (such as Genesis 9:10-11): only an explicit boundary or explicit <PI*>/<PF*> indent change opens a new paragraph.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.030 (64-bit Edition) - 2026-11-30' + LineEnding +
   '- Fixed repeated \pi* / <p sfm="pi*"> paragraph breaks on continuation verses that repeat <PI*> without a <CM>/<CI>/<CL> boundary in both USFM and USFX exports (tracks ActiveIndent across verses so continuation verses stay inline inside the open indented paragraph).' + LineEnding +
   '' + LineEnding +

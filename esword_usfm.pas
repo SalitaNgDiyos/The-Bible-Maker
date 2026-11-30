@@ -5252,7 +5252,7 @@ var
   I, Len, E, K, J, Indent, PendIndent, Level, Q1, Q2: Integer;
   Heads: TStringList;
   Saved: TStringList;
-  AllBlank: Boolean;
+  AllBlank, HasExplicitIndent: Boolean;
   Ch: Char;
 
   function TagAt(Pos0: Integer; out EndPos: Integer): string;
@@ -5356,6 +5356,7 @@ begin
     Bound := '';
     Indent := 0;
     PendIndent := 0;
+    HasExplicitIndent := False;
     while I <= Len do
     begin
       if S[I] = ' ' then
@@ -5387,11 +5388,13 @@ begin
       else if IsIndentTag(Raw) then
       begin
         Indent := IndentOf(Raw);
+        HasExplicitIndent := True;
         I := E + 1;
       end
       else if IsFirstLineTag(Raw) then
       begin
         PendIndent := FirstLineIndentOf(Raw);
+        HasExplicitIndent := True;
         I := E + 1;
       end
       else
@@ -5402,10 +5405,13 @@ begin
     if (Indent = 0) and (PendIndent > 0) then
       Indent := PendIndent;
     if (Indent = 0) and (PrevIndent > 0) then
+    begin
       Indent := PrevIndent;
+      HasExplicitIndent := True;
+    end;
     for J := 0 to Heads.Count - 1 do
       FOut.Add(Heads[J]);
-    if (Heads.Count > 0) or (Bound <> '') or (Indent <> ActiveIndent) then
+    if (Heads.Count > 0) or (Bound <> '') or (HasExplicitIndent and (Indent <> ActiveIndent)) then
     begin
       StartLine(USFMParaMarkerFor(Bound, Indent));
       ActiveIndent := Indent;
@@ -6095,7 +6101,7 @@ var
   I, Len, E, K, J, Indent, PendIndent, Level, SegStart: Integer;
   Heads: TStringList;
   HeadLevels: array of Integer;
-  AllBlank, EmittedVerseStart: Boolean;
+  AllBlank, EmittedVerseStart, HasExplicitIndent: Boolean;
 
   function TagAt(Pos0: Integer; out EndPos: Integer): string;
   begin
@@ -6199,6 +6205,7 @@ begin
     Bound := '';
     Indent := 0;
     PendIndent := 0;
+    HasExplicitIndent := False;
     while I <= Len do
     begin
       if S[I] = ' ' then
@@ -6234,11 +6241,13 @@ begin
       else if IsIndentTag(Raw) then
       begin
         Indent := IndentOf(Raw);
+        HasExplicitIndent := True;
         I := E + 1;
       end
       else if IsFirstLineTag(Raw) then
       begin
         PendIndent := FirstLineIndentOf(Raw);
+        HasExplicitIndent := True;
         I := E + 1;
       end
       else
@@ -6250,7 +6259,10 @@ begin
     if (Indent = 0) and (PendIndent > 0) then
       Indent := PendIndent;
     if (Indent = 0) and (PrevIndent > 0) then
+    begin
       Indent := PrevIndent;
+      HasExplicitIndent := True;
+    end;
 
     if Heads.Count > 0 then
     begin
@@ -6260,7 +6272,7 @@ begin
           [HeadLevels[J], EscapePlainTextToESwordHTML(Heads[J])]));
       OpenBlock(Bound, Indent);
     end
-    else if (Bound <> '') or (Indent <> ActiveIndent) or (OpenTag = '') then
+    else if (Bound <> '') or (HasExplicitIndent and (Indent <> ActiveIndent)) or (OpenTag = '') then
       OpenBlock(Bound, Indent);
 
     SegStart := I;

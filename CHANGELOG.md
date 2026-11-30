@@ -6,6 +6,11 @@
 
 ## Version History
 
+### 0. Version 2.0.0.031 (2026-11-30) - Preserve Active Indent on Untagged Continuation Verses in USFM and USFX
+
+* **USFM & USFX export (`esword_usfm.pas`):** Added `HasExplicitIndent` tracking so plain continuation verses that have no `<CM>`/`<CI>`/`<CL>` break and omit `<PI*>` (such as Genesis 9:10-11 following `<PI1><PF>` in 9:9) remain inline inside the already-open `\pi*` / `<p sfm="pi*">` paragraph instead of inserting a premature `\p` / `<p sfm="p">` break.
+* **Tests (`tests/usfm_usfx_paragraph_export_test.pas`):** Expanded regression test to cover both repeating `<PI1>` continuations (Genesis 9:2-3) and untagged continuations inside an open `<PI1>` block (Genesis 9:9-12) for both USFM and USFX.
+
 ### 0. Version 2.0.0.030 (2026-11-30) - Fix Repeated Indented Paragraph Breaks on Continuation Verses
 
 * **USFM & USFX export (`esword_usfm.pas`):** Tracked `ActiveIndent` across verses within each chapter (resetting at each chapter and updating whenever a paragraph/block opens or closes). Continuation verses repeating `<PI1..4>` with no `<CM>`/`<CI>`/`<CL>` boundary now stay inline inside the already-open `\pi*` / `<p sfm="pi*">` paragraph instead of starting a new paragraph on every verse, while entering or leaving an indented block (`Indent <> ActiveIndent`) still opens the appropriate paragraph cleanly.

@@ -149,8 +149,11 @@ begin
   Verses := TStringList.Create;
   Refs := TStringList.Create;
   try
-    { Simulates Genesis 9:1-4: v1 normal, v2 enters <PI1>, v3 continues <PI1> without <CM>,
-      v4 returns to Indent = 0 without <CM>. }
+    { Simulates Genesis 9:1-4 and 9:8-12:
+      - v1 normal, v2 enters <PI1>, v3 repeats <PI1> without <CM> (stays inline),
+      - v4 explicitly resets with <PI0> (reopens \p),
+      - v8 ends with <CM>, v9 starts <PI1><PF>, v10 and v11 have NO <PI1> and NO <CM>
+        (must stay inside v9's \pi1 until v11's trailing <CM> closes it before v12). }
     Refs.Add('1,9,1');
     Verses.Add('<CM>And God blessed Noah.');
     Refs.Add('1,9,2');
@@ -158,24 +161,34 @@ begin
     Refs.Add('1,9,3');
     Verses.Add('<PI1>Every moving thing that lives shall be food for you.');
     Refs.Add('1,9,4');
-    Verses.Add('But flesh with its life you shall not eat.');
+    Verses.Add('<PI0>But flesh with its life you shall not eat.<CM>');
+    Refs.Add('1,9,9');
+    Verses.Add('<PI1><PF>"Behold, I establish My covenant with you,');
+    Refs.Add('1,9,10');
+    Verses.Add('and with every living creature with you.');
+    Refs.Add('1,9,11');
+    Verses.Add('And I will establish My covenant with you."<CM>');
+    Refs.Add('1,9,12');
+    Verses.Add('And God said to Noah,');
 
     UsfmFile := IncludeTrailingPathDelimiter(TempDir) + 'gen9.usfm';
     TESwordModule.ExportUSFMBible(Verses, Refs, UsfmFile, 'title=Test', True, False);
     UsfmTxt := ReadWholeFile(UsfmFile);
 
-    AssertEquals('USFM should emit \pi1 only once for v2-v3 continuation', 1,
+    AssertEquals('USFM should emit \pi1 twice (once for v2-v3, once for v9-v11)', 2,
       CountOccurrences('\pi1', UsfmTxt));
-    AssertTrue('USFM should reopen \p when v4 returns to indent 0',
-      CountOccurrences('\p' + LineEnding, UsfmTxt) + CountOccurrences('\p' + #10, UsfmTxt) >= 2);
+    AssertEquals('USFM must not emit \p before untagged continuation v10', 0,
+      Pos('\p' + #10 + '\v 10', StringReplace(UsfmTxt, #13#10, #10, [rfReplaceAll])));
+    AssertTrue('USFM should emit \p before v12 after v11 trailing <CM>',
+      Pos('\p' + #10 + '\v 12', StringReplace(UsfmTxt, #13#10, #10, [rfReplaceAll])) > 0);
 
     UsfxFile := IncludeTrailingPathDelimiter(TempDir) + 'gen9.usfx';
     TESwordModule.ExportUSFXBible(Verses, Refs, UsfxFile, 'title=Test', True, False);
     UsfxTxt := ReadWholeFile(UsfxFile);
 
-    AssertEquals('USFX should emit <p sfm="pi1"> only once for v2-v3 continuation', 1,
+    AssertEquals('USFX should emit <p sfm="pi1"> twice (once for v2-v3, once for v9-v11)', 2,
       CountOccurrences('<p sfm="pi1">', UsfxTxt));
-    AssertEquals('USFX should open <p sfm="p"> twice (v1 and v4 return to indent 0)', 2,
+    AssertEquals('USFX should open <p sfm="p"> three times (v1, v4 <PI0>, and v12 after v11 <CM>)', 3,
       CountOccurrences('<p sfm="p">', UsfxTxt));
   finally
     Refs.Free;
