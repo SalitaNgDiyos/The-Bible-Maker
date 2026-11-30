@@ -3,6 +3,10 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.023 (64-bit Edition) - 2026-11-30
+- Added: Commit Current Book to GitHub button on the main toolbar ribbon strip (and Project -> Commit Current Book to GitHub...) to commit the active book (e.g. 01 Genesis) directly to the linked GitHub repository branch as plain destination text (Gen 1:1 text with paragraph tags, one verse per line, no Strong's/Morph tags) without publishing a release.
+- Added: Book Code Commit settings (Target Branch and Folder) inside Project -> Publish to GitHub, with remote diff checking so unchanged books skip empty commits.
+
 Version 2.0.0.022 (64-bit Edition) - 2026-11-30
 - Fixed: Multi-word link exports (theWord, MySword, e-Sword, USFM, USFX) now tag every destination word (whether 2, 3, or more words) linked to one source word instead of only the last word, and copy all Strong's and Morph tags from multiple linked source words in grouped canonical order.
 

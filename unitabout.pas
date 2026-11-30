@@ -117,6 +117,10 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.023 (64-bit Edition) - 2026-11-30' + LineEnding +
+  '- Added one-click Commit Current Book to GitHub button on the main toolbar (and Project -> Commit Current Book to GitHub...) to commit the active Bible book (e.g. 01 Genesis) directly to the linked repository branch as plain destination text (Gen 1:1 text with paragraph tags, one verse per line, no Strong''s/Morph tags) without publishing a release. Detects unchanged files to skip empty commits and commits incremental diffs on subsequent updates.' + LineEnding +
+  '- Added Book Code Commit settings (Target Branch and Folder) inside Project -> Publish to GitHub.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.022 (64-bit Edition) - 2026-11-30' + LineEnding +
   '- Fixed: Multi-word link exports (theWord, MySword, e-Sword, USFM, USFX) now tag every destination word (whether 2, 3, or more words) linked to one source word instead of only the last word, and copy all Strong''s and Morph tags from multiple linked source words in grouped canonical order.' + LineEnding +
   LineEnding +

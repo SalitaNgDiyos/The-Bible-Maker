@@ -532,6 +532,7 @@ type
     function ExportInterlinearText(arquivo: string; opcoes: TOpcoesExportacao): TExportResult;
     function ExportInterlinearText(arquivo: string; pb: TProgressBar; opcoes: TOpcoesExportacao): TExportResult;
     function ExportPlainSourceText(arquivo: string; pb: TProgressBar): TExportResult;
+    procedure CollectBookDestinationVerses(ABookID: Integer; OutRefs, OutTexts: TStrings);
     function ExportConcordance(arquivo: string; opcoes: TOpcoesExportacao; abbreviation: string): TExportResult;
     function ExportConcordance(arquivo: string; pb: TProgressBar;
       opcoes: TOpcoesExportacao; abbreviation: string;
@@ -8235,6 +8236,41 @@ begin
       end;
       Result.ErrorMessage := E.Message;
     end;
+  end;
+end;
+
+procedure TProject.CollectBookDestinationVerses(ABookID: Integer;
+  OutRefs, OutTexts: TStrings);
+var
+  RefID, Prefix, RawText: string;
+begin
+  if Assigned(OutRefs) then OutRefs.Clear;
+  if Assigned(OutTexts) then OutTexts.Clear;
+  if (ABookID <= 0) or (not Assigned(FVerseRepository)) or (not Assigned(FTblPares)) then
+    Exit;
+  if (not Assigned(OutRefs)) or (not Assigned(OutTexts)) then
+    Exit;
+
+  Prefix := IntToStr(ABookID) + ',';
+  StartScrollingSession;
+  try
+    FVerseRepository.First;
+    while not FVerseRepository.EOF do
+    begin
+      RefID := FVerseRepository.CurrentReferenceID;
+      if Copy(RefID, 1, Length(Prefix)) = Prefix then
+      begin
+        RawText := FVerseRepository.CurrentText(FACamposTexto[tbDestino]);
+        if Trim(RawText) <> '' then
+        begin
+          OutRefs.Add(RefID);
+          OutTexts.Add(RawText);
+        end;
+      end;
+      FVerseRepository.Next;
+    end;
+  finally
+    FinishScrollingSession;
   end;
 end;
 
