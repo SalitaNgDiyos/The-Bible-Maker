@@ -28,6 +28,7 @@ uses
   project_patch_applier_test,
   project_link_importer_test,
   github_book_commit_test,
+  usfm_usfx_paragraph_export_test,
   export_file_staging_test,
   export_in_use_test,
   export_sqlite_publisher_test,

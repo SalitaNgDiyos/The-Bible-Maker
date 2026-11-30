@@ -6,6 +6,12 @@
 
 ## Version History
 
+### 0. Version 2.0.0.029 (2026-11-30) - USFM & USFX Paragraph/Indent Export Parity
+
+* **USFX export (`esword_usfm.pas`):** Upgraded `ExportUSFXBible` to emit full paragraph, indent, poetry, and heading-level markup (`<p sfm="p">`, `<p sfm="m">`, `<p sfm="pi1..3">`, `<q level="1..4" sfm="q1..4">`, `<s level="1..3">`) for leading, mid-verse, and trailing theWord tags instead of stripping `<CM>/<CL>/<CI>/<PI*>` into spaces.
+* **USFM 3.0 export (`esword_usfm.pas`):** Distinguished `<CI>` from `<CM>` (`\m`/`\q1..4` vs `\p`/`\pi1..3`), carried trailing `<PI*>` indents across verse boundaries, preserved `<PF1..3>` first-line indents, and handled mid-verse `<PI*>` tags without a preceding boundary.
+* **Tests (`tests/usfm_usfx_paragraph_export_test.pas`):** Added FPCUnit regression tests verifying USFM and USFX paragraph, indent, poetry, trailing carry, and heading-level export.
+
 ### 0. Version 2.0.0.028 (2026-11-30) - Project-Versification-Aware GitHub Code Commits
 
 * **Versification-aware commits & merges (`github_publisher.pas`, `form_github_publish.pas`):** GitHub destination-text commits now follow the current project's active versification (**KJV** or **LXX Rahlfs**) for book numbering/order, book names and abbreviations (`1-4 Kingdoms`, `1-2 Paralipomenon`, `1-2 Esdras`, Deuterocanon books), chapter labels (including Sirach `Prologue`), Rahlfs special verse labels (`1a`, `1b`, etc.), reference parsing, and canonical merge ordering. The commit dialog header also displays the active project versification.
