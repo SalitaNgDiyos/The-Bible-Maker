@@ -29,6 +29,13 @@ type
     ghtSourcePlain
   );
 
+  TGitHubCodeCommitScope = (
+    gccEntireBible,
+    gccBook,
+    gccChapter,
+    gccVerse
+  );
+
   TGitHubProjectLink = record
     RepoUrl: string;
     TextKind: TGitHubTextKind;
@@ -91,16 +98,32 @@ function PublishToGitHub(const Token: string; const Link: TGitHubProjectLink;
 
 function BookAbbreviationByID(BookID: Integer; const FallbackName: string = ''): string;
 function FormatBookCodeFileName(BookID: Integer; const BookName: string): string;
+function SanitizeCustomCodeFileName(const CustomName: string): string;
+function FormatCodeCommitFileName(Scope: TGitHubCodeCommitScope; BookID: Integer;
+  const BookName: string; Chapter, VerseNum: Integer;
+  const BibleBaseName: string = ''): string;
+function ResolveCodeCommitRepoPath(const Folder, FileName: string): string;
 function ResolveBookCodeRepoPath(const Folder: string; BookID: Integer;
   const BookName: string): string;
 function FormatBookVerseLine(const BookAbbrev: string; Chapter, VerseNum: Integer;
   const RawDestinationText: string): string;
 function CountBookTextChangedLines(const OldText, NewText: string): Integer;
+function BuildScopedPlainDestinationText(Project: TProject;
+  Scope: TGitHubCodeCommitScope; BookID: Integer; const BookName: string;
+  Chapter, VerseNum: Integer; out VerseCount: Integer; out ErrMsg: string;
+  UseInactiveDestination: Boolean = False): string;
 function BuildBookPlainDestinationText(Project: TProject; BookID: Integer;
   const BookName: string; out VerseCount: Integer; out ErrMsg: string;
   UseInactiveDestination: Boolean = False): string;
 function FetchGitHubRepoFileText(const Token, Owner, Repo, Branch, RepoPath: string;
   out FileExistsRemote: Boolean; out FileText, ErrMsg: string): Boolean;
+function CommitScopedCodeToGitHub(Project: TProject; const Token: string;
+  const Link: TGitHubProjectLink; Scope: TGitHubCodeCommitScope;
+  BookID: Integer; const BookName: string; Chapter, VerseNum: Integer;
+  const CustomFileName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
+  out RepoPath, FinalBranch, CommitUrl: string;
+  out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
+  out ErrMsg: string; UseInactiveDestination: Boolean = False): Boolean;
 function CommitBookCodeToGitHub(Project: TProject; const Token: string;
   const Link: TGitHubProjectLink; BookID: Integer;
   const BookName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
@@ -1619,19 +1642,84 @@ begin
     Result := Format('%d %s', [BookID, CleanName]);
 end;
 
-function ResolveBookCodeRepoPath(const Folder: string; BookID: Integer;
-  const BookName: string): string;
+function SanitizeCustomCodeFileName(const CustomName: string): string;
 var
-  CleanFolder, FileName: string;
+  Raw, Seg, CleanSeg: string;
+  Parts: TStringArray;
+  I: Integer;
+begin
+  Result := '';
+  Raw := Trim(CustomName);
+  if Raw = '' then
+    Exit;
+  Raw := StringReplace(Raw, '\', '/', [rfReplaceAll]);
+  Parts := Raw.Split('/');
+  for I := 0 to High(Parts) do
+  begin
+    Seg := Trim(Parts[I]);
+    if (Seg = '') or (Seg = '.') or (Seg = '..') then
+      Continue;
+    CleanSeg := StringReplace(Seg, ':', '-', [rfReplaceAll]);
+    CleanSeg := StringReplace(CleanSeg, '*', '', [rfReplaceAll]);
+    CleanSeg := StringReplace(CleanSeg, '?', '', [rfReplaceAll]);
+    CleanSeg := StringReplace(CleanSeg, '"', '', [rfReplaceAll]);
+    CleanSeg := StringReplace(CleanSeg, '<', '', [rfReplaceAll]);
+    CleanSeg := StringReplace(CleanSeg, '>', '', [rfReplaceAll]);
+    CleanSeg := StringReplace(CleanSeg, '|', '-', [rfReplaceAll]);
+    CleanSeg := Trim(CleanSeg);
+    if CleanSeg = '' then
+      Continue;
+    if Result <> '' then
+      Result := Result + '/';
+    Result := Result + CleanSeg;
+  end;
+end;
+
+function FormatCodeCommitFileName(Scope: TGitHubCodeCommitScope; BookID: Integer;
+  const BookName: string; Chapter, VerseNum: Integer;
+  const BibleBaseName: string): string;
+var
+  Base: string;
+begin
+  case Scope of
+    gccEntireBible:
+      begin
+        Base := SanitizeCustomCodeFileName(BibleBaseName);
+        if Base = '' then
+          Base := 'Bible';
+        Result := Base;
+      end;
+    gccBook:
+      Result := FormatBookCodeFileName(BookID, BookName);
+    gccChapter:
+      Result := Format('%s %d', [FormatBookCodeFileName(BookID, BookName), Chapter]);
+    gccVerse:
+      Result := Format('%s %d-%d', [FormatBookCodeFileName(BookID, BookName), Chapter, VerseNum]);
+  else
+    Result := FormatBookCodeFileName(BookID, BookName);
+  end;
+end;
+
+function ResolveCodeCommitRepoPath(const Folder, FileName: string): string;
+var
+  CleanFolder, CleanFile: string;
 begin
   CleanFolder := NormalizeRepoRelativePath(Folder);
   while (CleanFolder <> '') and (CleanFolder[Length(CleanFolder)] = '/') do
     Delete(CleanFolder, Length(CleanFolder), 1);
-  FileName := FormatBookCodeFileName(BookID, BookName);
+  CleanFile := SanitizeCustomCodeFileName(FileName);
+  if CleanFile = '' then
+    CleanFile := 'Bible';
   if CleanFolder <> '' then
-    Result := CleanFolder + '/' + FileName
+    Result := CleanFolder + '/' + CleanFile
   else
-    Result := FileName;
+    Result := CleanFile;
+end;
+
+function ResolveBookCodeRepoPath(const Folder: string; BookID: Integer;
+  const BookName: string): string;
+begin
+  Result := ResolveCodeCommitRepoPath(Folder, FormatBookCodeFileName(BookID, BookName));
 end;
 
 function FormatBookVerseLine(const BookAbbrev: string; Chapter, VerseNum: Integer;
@@ -1706,14 +1794,16 @@ begin
   end;
 end;
 
-function BuildBookPlainDestinationText(Project: TProject; BookID: Integer;
-  const BookName: string; out VerseCount: Integer; out ErrMsg: string;
+function BuildScopedPlainDestinationText(Project: TProject;
+  Scope: TGitHubCodeCommitScope; BookID: Integer; const BookName: string;
+  Chapter, VerseNum: Integer; out VerseCount: Integer; out ErrMsg: string;
   UseInactiveDestination: Boolean): string;
 var
   Refs, Texts, OutLines: TStringList;
   Parts: TStringArray;
-  I, Chap, VNum: Integer;
+  I, VBook, Chap, VNum: Integer;
   Abbrev: string;
+  FilterBook, FilterChap, FilterVerse: Integer;
 begin
   Result := '';
   VerseCount := 0;
@@ -1723,24 +1813,61 @@ begin
     ErrMsg := 'No project is open.';
     Exit;
   end;
-  if BookID <= 0 then
-  begin
-    ErrMsg := 'No Bible book is currently selected.';
-    Exit;
+
+  FilterBook := 0;
+  FilterChap := 0;
+  FilterVerse := 0;
+  case Scope of
+    gccEntireBible: ;
+    gccBook:
+      begin
+        if BookID <= 0 then
+        begin
+          ErrMsg := 'No Bible book is currently selected.';
+          Exit;
+        end;
+        FilterBook := BookID;
+      end;
+    gccChapter:
+      begin
+        if (BookID <= 0) or (Chapter <= 0) then
+        begin
+          ErrMsg := 'No Bible chapter is currently selected.';
+          Exit;
+        end;
+        FilterBook := BookID;
+        FilterChap := Chapter;
+      end;
+    gccVerse:
+      begin
+        if (BookID <= 0) or (Chapter <= 0) or (VerseNum <= 0) then
+        begin
+          ErrMsg := 'No Bible verse is currently selected.';
+          Exit;
+        end;
+        FilterBook := BookID;
+        FilterChap := Chapter;
+        FilterVerse := VerseNum;
+      end;
   end;
 
-  Abbrev := BookAbbreviationByID(BookID, BookName);
   Refs := TStringList.Create;
   Texts := TStringList.Create;
   OutLines := TStringList.Create;
   try
-    Project.CollectBookDestinationVerses(BookID, Refs, Texts, UseInactiveDestination);
+    Project.CollectDestinationVersesByScope(FilterBook, FilterChap, FilterVerse,
+      Refs, Texts, UseInactiveDestination);
     OutLines.LineBreak := #10;
     for I := 0 to Refs.Count - 1 do
     begin
       Parts := Refs[I].Split(',');
-      if (Length(Parts) = 3) and TryStrToInt(Parts[1], Chap) and TryStrToInt(Parts[2], VNum) then
+      if (Length(Parts) = 3) and TryStrToInt(Parts[0], VBook) and
+         TryStrToInt(Parts[1], Chap) and TryStrToInt(Parts[2], VNum) then
       begin
+        if Scope = gccEntireBible then
+          Abbrev := BookAbbreviationByID(VBook)
+        else
+          Abbrev := BookAbbreviationByID(VBook, BookName);
         OutLines.Add(FormatBookVerseLine(Abbrev, Chap, VNum, Texts[I]));
         Inc(VerseCount);
       end;
@@ -1752,6 +1879,14 @@ begin
     Texts.Free;
     Refs.Free;
   end;
+end;
+
+function BuildBookPlainDestinationText(Project: TProject; BookID: Integer;
+  const BookName: string; out VerseCount: Integer; out ErrMsg: string;
+  UseInactiveDestination: Boolean): string;
+begin
+  Result := BuildScopedPlainDestinationText(Project, gccBook, BookID, BookName,
+    0, 0, VerseCount, ErrMsg, UseInactiveDestination);
 end;
 
 function EncodeGitHubContentPath(const RelPath: string): string;
@@ -1823,15 +1958,16 @@ begin
   end;
 end;
 
-function CommitBookCodeToGitHub(Project: TProject; const Token: string;
-  const Link: TGitHubProjectLink; BookID: Integer;
-  const BookName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
+function CommitScopedCodeToGitHub(Project: TProject; const Token: string;
+  const Link: TGitHubProjectLink; Scope: TGitHubCodeCommitScope;
+  BookID: Integer; const BookName: string; Chapter, VerseNum: Integer;
+  const CustomFileName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
   out RepoPath, FinalBranch, CommitUrl: string;
   out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
   out ErrMsg: string; UseInactiveDestination: Boolean): Boolean;
 var
   Owner, Repo, TargetBranch, NewText, RemoteText, CommitSha, MsgToUse: string;
-  TempDir, TempFile, FileName: string;
+  TempDir, TempFile, FileName, ScopeDesc: string;
   RemoteExists: Boolean;
   LocalPaths, RepoPaths: TStringList;
   FS: TFileStream;
@@ -1859,13 +1995,21 @@ begin
     Exit;
   end;
 
-  NewText := BuildBookPlainDestinationText(Project, BookID, BookName, VerseCount,
-    ErrMsg, UseInactiveDestination);
+  NewText := BuildScopedPlainDestinationText(Project, Scope, BookID, BookName,
+    Chapter, VerseNum, VerseCount, ErrMsg, UseInactiveDestination);
   if ErrMsg <> '' then
     Exit;
   if VerseCount = 0 then
   begin
-    ErrMsg := Format('No destination text verses were found in %s.', [BookName]);
+    case Scope of
+      gccEntireBible: ScopeDesc := 'the project';
+      gccBook: ScopeDesc := BookName;
+      gccChapter: ScopeDesc := Format('%s %d', [BookName, Chapter]);
+      gccVerse: ScopeDesc := Format('%s %d:%d', [BookName, Chapter, VerseNum]);
+    else
+      ScopeDesc := BookName;
+    end;
+    ErrMsg := Format('No destination text verses were found in %s.', [ScopeDesc]);
     Exit;
   end;
 
@@ -1891,8 +2035,11 @@ begin
   end;
   FinalBranch := TargetBranch;
 
-  FileName := FormatBookCodeFileName(BookID, BookName);
-  RepoPath := ResolveBookCodeRepoPath(Link.BookCommitFolder, BookID, BookName);
+  FileName := SanitizeCustomCodeFileName(CustomFileName);
+  if FileName = '' then
+    FileName := FormatCodeCommitFileName(Scope, BookID, BookName, Chapter, VerseNum,
+      Link.BaseFileName);
+  RepoPath := ResolveCodeCommitRepoPath(Link.BookCommitFolder, FileName);
 
   if Assigned(Progress) then
     Progress('Checking existing ' + RepoPath + ' on ' + Owner + '/' + Repo + ' (' + FinalBranch + ')...');
@@ -1926,7 +2073,7 @@ begin
   TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
     'tbm-book-commit-' + IntToStr(GetTickCount64);
   ForceDirectories(TempDir);
-  TempFile := IncludeTrailingPathDelimiter(TempDir) + FileName;
+  TempFile := IncludeTrailingPathDelimiter(TempDir) + 'payload.txt';
   LocalPaths := TStringList.Create;
   RepoPaths := TStringList.Create;
   try
@@ -1941,7 +2088,7 @@ begin
 
     LocalPaths.Add(TempFile);
     RepoPaths.Add(RepoPath);
-    if not CommitFilesToBranch(Token, Owner, Repo, FinalBranch, MsgToUse,
+    if not CommitFilesToBranch(Token, Owner, Repo, TargetBranch, MsgToUse,
          LocalPaths, RepoPaths, Progress, FinalBranch, CommitSha, CommitUrl, ErrMsg) then
       Exit;
     Result := True;
@@ -1951,6 +2098,18 @@ begin
     if DirectoryExists(TempDir) then
       DeleteDirectory(TempDir, False);
   end;
+end;
+
+function CommitBookCodeToGitHub(Project: TProject; const Token: string;
+  const Link: TGitHubProjectLink; BookID: Integer;
+  const BookName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
+  out RepoPath, FinalBranch, CommitUrl: string;
+  out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
+  out ErrMsg: string; UseInactiveDestination: Boolean): Boolean;
+begin
+  Result := CommitScopedCodeToGitHub(Project, Token, Link, gccBook, BookID,
+    BookName, 0, 0, '', CommitMessage, Progress, RepoPath, FinalBranch,
+    CommitUrl, VerseCount, ChangedLines, NoChanges, ErrMsg, UseInactiveDestination);
 end;
 
 end.

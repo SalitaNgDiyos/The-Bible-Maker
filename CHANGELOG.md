@@ -6,6 +6,11 @@
 
 ## Version History
 
+### 0. Version 2.0.0.025 (2026-11-30) - Scoped GitHub Code Commit & Custom File Names
+
+* **Commit scope & custom file name (`form_github_publish.pas`, `github_publisher.pas`, `Project.pas`, `formprincipal.pas`):** Replaced the single-line commit prompt with a themed **Commit Destination Text to GitHub** dialog supporting **Entire Bible**, **Current Book**, **Current Chapter**, or **Current Verse**, plus an editable **File name** field (with live repo path preview and quick access to **GitHub Settings...**) so you can name new files for new commits.
+* **Tests (`tests/github_book_commit_test.pas`):** Added unit tests for all four commit scopes and custom file name sanitization.
+
 ### 0. Version 2.0.0.024 (2026-11-30) - Separate Destination 1 & Destination 2 GitHub Repos
 
 * **Separate Destination 1 & Destination 2 GitHub repos (`destination_slots.pas`, `Project.pas`, `github_publisher.pas`, `form_github_publish.pas`, `formprincipal.pas`):** Added all per-project `github.*` keys to destination slot swapping and added a **Destination 1 / Destination 2** selector inside **Publish to GitHub** so both destinations keep independent repositories, branches, folders, release tags, and Timotheos targets.

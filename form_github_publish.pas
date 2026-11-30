@@ -10,17 +10,22 @@ interface
 
 uses
   Classes, SysUtils, IniFiles, Controls, Forms,
-  Project;
+  Project, github_publisher;
 
 function ShowGitHubPublishDialog(AOwner: TComponent; AProject: TProject;
   AIni: TIniFile): Boolean;
+
+function ShowGitHubCodeCommitDialog(AOwner: TComponent; AProject: TProject;
+  AIni: TIniFile; BookID: Integer; const BookName: string;
+  Chapter, VerseNum: Integer; out SelectedScope: TGitHubCodeCommitScope;
+  out FileName, CommitMessage: string): Boolean;
 
 implementation
 
 uses
   StdCtrls, ExtCtrls, ComCtrls, Dialogs, Graphics, LCLIntf, LazFileUtils, FileUtil,
   Math, StrUtils,
-  ui_style, unitskins, github_publisher, project_change_log;
+  ui_style, unitskins, project_change_log;
 
 type
   TGitHubPublishForm = class;
@@ -1022,7 +1027,7 @@ begin
     else
       TimBranch := 'default branch';
     FLblBookCommitSummary.Caption := Format(
-      'Toolbar Commit writes current book (e.g. %s) as plain destination text (Gen 1:1 ...) to branch [%s] without publishing a release.',
+      'Toolbar Commit writes Entire Bible, Book (e.g. %s), Chapter, or Verse as plain destination text (Gen 1:1 ...) to branch [%s] without publishing a release.',
       [ResolveBookCodeRepoPath(FEditBookCommitFolder.Text, 1, 'Genesis'), TimBranch]);
   end;
 
@@ -1313,6 +1318,347 @@ procedure TGitHubPublishForm.CloseClick(Sender: TObject);
 begin
   if not FPublishing then
     Close;
+end;
+
+type
+  TGitHubCodeCommitDialog = class(TForm)
+  private
+    FProject: TProject;
+    FIni: TIniFile;
+    FBookID: Integer;
+    FBookName: string;
+    FChapter: Integer;
+    FVerseNum: Integer;
+    FLink: TGitHubProjectLink;
+    FScopeValues: array[0..3] of TGitHubCodeCommitScope;
+    FScopeCount: Integer;
+    FCommitMsgEdited: Boolean;
+    FUpdatingFields: Boolean;
+
+    FLblRepoInfo: TLabel;
+    FLblScope: TLabel;
+    FCmbScope: TComboBox;
+    FLblFileName: TLabel;
+    FEditFileName: TEdit;
+    FLblPathPreview: TLabel;
+    FLblCommitMsg: TLabel;
+    FEditCommitMsg: TEdit;
+    FBtnSettings: TButton;
+    FBtnCommit: TButton;
+    FBtnCancel: TButton;
+
+    procedure BuildUI;
+    procedure RefreshLinkHeader;
+    procedure ApplyDefaultFileNameForScope;
+    procedure UpdatePreviewAndDefaultMessage;
+    procedure ScopeChange(Sender: TObject);
+    procedure FileNameChange(Sender: TObject);
+    procedure CommitMsgChange(Sender: TObject);
+    procedure SettingsClick(Sender: TObject);
+    procedure CommitClick(Sender: TObject);
+  public
+    constructor CreateDialog(AOwner: TComponent; AProject: TProject;
+      AIni: TIniFile; ABookID: Integer; const ABookName: string;
+      AChapter, AVerseNum: Integer);
+    function SelectedScope: TGitHubCodeCommitScope;
+    function SelectedFileName: string;
+    function SelectedCommitMessage: string;
+  end;
+
+constructor TGitHubCodeCommitDialog.CreateDialog(AOwner: TComponent;
+  AProject: TProject; AIni: TIniFile; ABookID: Integer;
+  const ABookName: string; AChapter, AVerseNum: Integer);
+begin
+  inherited CreateNew(AOwner);
+  FProject := AProject;
+  FIni := AIni;
+  FBookID := ABookID;
+  FBookName := ABookName;
+  FChapter := AChapter;
+  FVerseNum := AVerseNum;
+  FCommitMsgEdited := False;
+  FUpdatingFields := False;
+  FLink := LoadGitHubProjectLink(FProject);
+
+  Caption := 'Commit Destination Text to GitHub';
+  BorderStyle := bsDialog;
+  Position := poOwnerFormCenter;
+  ClientWidth := UIScale(Self, 540);
+  ClientHeight := UIScale(Self, 286);
+
+  BuildUI;
+  ApplyDialogStyle(Self);
+  StyleControl(FLblRepoInfo, uirHint);
+  StyleControl(FLblPathPreview, uirHint);
+  ApplySkinToForm(Self, CurrentSkin);
+  RefreshLinkHeader;
+  ApplyDefaultFileNameForScope;
+end;
+
+procedure TGitHubCodeCommitDialog.BuildUI;
+var
+  M, LW, FieldX, FieldW, Y, BtnW, BtnH: Integer;
+  BookLabel: string;
+begin
+  M := UIScale(Self, 16);
+  LW := UIScale(Self, 112);
+  FieldX := M + LW + UIScale(Self, 8);
+  FieldW := ClientWidth - FieldX - M;
+  Y := M;
+
+  FLblRepoInfo := TLabel.Create(Self);
+  FLblRepoInfo.Parent := Self;
+  FLblRepoInfo.AutoSize := False;
+  FLblRepoInfo.WordWrap := True;
+  FLblRepoInfo.ShowAccelChar := False;
+  FLblRepoInfo.SetBounds(M, Y, ClientWidth - M * 2, UIScale(Self, 38));
+  Inc(Y, UIScale(Self, 46));
+
+  FLblScope := TLabel.Create(Self);
+  FLblScope.Parent := Self;
+  FLblScope.Caption := 'What to commit:';
+  FLblScope.SetBounds(M, Y + UIScale(Self, 4), LW, UIScale(Self, 20));
+
+  FCmbScope := TComboBox.Create(Self);
+  FCmbScope.Parent := Self;
+  FCmbScope.Style := csDropDownList;
+  FCmbScope.SetBounds(FieldX, Y, FieldW, UIScale(Self, 26));
+  FCmbScope.OnChange := @ScopeChange;
+
+  FScopeCount := 0;
+  FCmbScope.Items.Add('Entire Bible (all destination text)');
+  FScopeValues[FScopeCount] := gccEntireBible;
+  Inc(FScopeCount);
+
+  BookLabel := Trim(FBookName);
+  if BookLabel = '' then
+    BookLabel := 'Book ' + IntToStr(FBookID);
+
+  if FBookID > 0 then
+  begin
+    FCmbScope.Items.Add(Format('Current Book (%s)', [BookLabel]));
+    FScopeValues[FScopeCount] := gccBook;
+    Inc(FScopeCount);
+  end;
+  if (FBookID > 0) and (FChapter > 0) then
+  begin
+    FCmbScope.Items.Add(Format('Current Chapter (%s %d)', [BookLabel, FChapter]));
+    FScopeValues[FScopeCount] := gccChapter;
+    Inc(FScopeCount);
+  end;
+  if (FBookID > 0) and (FChapter > 0) and (FVerseNum > 0) then
+  begin
+    FCmbScope.Items.Add(Format('Current Verse (%s %d:%d)', [BookLabel, FChapter, FVerseNum]));
+    FScopeValues[FScopeCount] := gccVerse;
+    Inc(FScopeCount);
+  end;
+
+  if FBookID > 0 then
+    FCmbScope.ItemIndex := 1
+  else
+    FCmbScope.ItemIndex := 0;
+
+  Inc(Y, UIScale(Self, 38));
+
+  FLblFileName := TLabel.Create(Self);
+  FLblFileName.Parent := Self;
+  FLblFileName.Caption := 'File name:';
+  FLblFileName.SetBounds(M, Y + UIScale(Self, 4), LW, UIScale(Self, 20));
+
+  FEditFileName := TEdit.Create(Self);
+  FEditFileName.Parent := Self;
+  FEditFileName.TextHint := 'e.g. 01 Genesis (or custom name for a new file)';
+  FEditFileName.SetBounds(FieldX, Y, FieldW, UIScale(Self, 26));
+  FEditFileName.OnChange := @FileNameChange;
+  Inc(Y, UIScale(Self, 32));
+
+  FLblPathPreview := TLabel.Create(Self);
+  FLblPathPreview.Parent := Self;
+  FLblPathPreview.AutoSize := False;
+  FLblPathPreview.WordWrap := True;
+  FLblPathPreview.ShowAccelChar := False;
+  FLblPathPreview.SetBounds(FieldX, Y, FieldW, UIScale(Self, 34));
+  Inc(Y, UIScale(Self, 42));
+
+  FLblCommitMsg := TLabel.Create(Self);
+  FLblCommitMsg.Parent := Self;
+  FLblCommitMsg.Caption := 'Commit message:';
+  FLblCommitMsg.SetBounds(M, Y + UIScale(Self, 4), LW, UIScale(Self, 20));
+
+  FEditCommitMsg := TEdit.Create(Self);
+  FEditCommitMsg.Parent := Self;
+  FEditCommitMsg.SetBounds(FieldX, Y, FieldW, UIScale(Self, 26));
+  FEditCommitMsg.OnChange := @CommitMsgChange;
+  Inc(Y, UIScale(Self, 44));
+
+  BtnW := UIScale(Self, 100);
+  BtnH := UIScale(Self, 30);
+
+  FBtnSettings := TButton.Create(Self);
+  FBtnSettings.Parent := Self;
+  FBtnSettings.Caption := 'GitHub Settings...';
+  FBtnSettings.SetBounds(M, Y, UIScale(Self, 136), BtnH);
+  FBtnSettings.OnClick := @SettingsClick;
+
+  FBtnCancel := TButton.Create(Self);
+  FBtnCancel.Parent := Self;
+  FBtnCancel.Caption := 'Cancel';
+  FBtnCancel.Cancel := True;
+  FBtnCancel.ModalResult := mrCancel;
+  FBtnCancel.SetBounds(ClientWidth - M - BtnW, Y, BtnW, BtnH);
+
+  FBtnCommit := TButton.Create(Self);
+  FBtnCommit.Parent := Self;
+  FBtnCommit.Caption := 'Commit';
+  FBtnCommit.Default := True;
+  FBtnCommit.SetBounds(FBtnCancel.Left - UIScale(Self, 8) - BtnW, Y, BtnW, BtnH);
+  FBtnCommit.OnClick := @CommitClick;
+end;
+
+procedure TGitHubCodeCommitDialog.RefreshLinkHeader;
+var
+  RepoOwner, Repo, BranchLabel, DestLabel: string;
+begin
+  FLink := LoadGitHubProjectLink(FProject);
+  if ParseGitHubOwnerRepo(FLink.RepoUrl, RepoOwner, Repo) then
+    Repo := RepoOwner + '/' + Repo
+  else
+    Repo := '(not configured - click GitHub Settings...)';
+
+  BranchLabel := Trim(FLink.BookCommitBranch);
+  if BranchLabel = '' then
+    BranchLabel := Trim(FLink.BranchName);
+  if BranchLabel = '' then
+    BranchLabel := 'default branch';
+
+  if Assigned(FProject) and FProject.Destination2Enabled then
+    DestLabel := Format('Destination %d  |  ', [FProject.ActiveDestination])
+  else
+    DestLabel := '';
+
+  FLblRepoInfo.Caption := Format(
+    '%sRepository: %s   Branch: %s' + LineEnding +
+    'Plain destination text (one verse per line, paragraph tags kept, no Strong''s/Morph tags, no release).',
+    [DestLabel, Repo, BranchLabel]);
+end;
+
+function TGitHubCodeCommitDialog.SelectedScope: TGitHubCodeCommitScope;
+var
+  Idx: Integer;
+begin
+  Idx := FCmbScope.ItemIndex;
+  if (Idx < 0) or (Idx >= FScopeCount) then
+    Exit(gccEntireBible);
+  Result := FScopeValues[Idx];
+end;
+
+function TGitHubCodeCommitDialog.SelectedFileName: string;
+begin
+  Result := SanitizeCustomCodeFileName(FEditFileName.Text);
+end;
+
+function TGitHubCodeCommitDialog.SelectedCommitMessage: string;
+begin
+  Result := Trim(FEditCommitMsg.Text);
+end;
+
+procedure TGitHubCodeCommitDialog.ApplyDefaultFileNameForScope;
+var
+  DefName: string;
+begin
+  DefName := FormatCodeCommitFileName(SelectedScope, FBookID, FBookName,
+    FChapter, FVerseNum, FLink.BaseFileName);
+  FUpdatingFields := True;
+  try
+    FEditFileName.Text := DefName;
+  finally
+    FUpdatingFields := False;
+  end;
+  UpdatePreviewAndDefaultMessage;
+end;
+
+procedure TGitHubCodeCommitDialog.UpdatePreviewAndDefaultMessage;
+var
+  CleanName, RepoPath: string;
+begin
+  CleanName := SanitizeCustomCodeFileName(FEditFileName.Text);
+  if CleanName = '' then
+    CleanName := FormatCodeCommitFileName(SelectedScope, FBookID, FBookName,
+      FChapter, FVerseNum, FLink.BaseFileName);
+  RepoPath := ResolveCodeCommitRepoPath(FLink.BookCommitFolder, CleanName);
+  FLblPathPreview.Caption := 'Target path in repo: ' + RepoPath;
+
+  if not FCommitMsgEdited then
+  begin
+    FUpdatingFields := True;
+    try
+      FEditCommitMsg.Text := 'Update ' + CleanName;
+    finally
+      FUpdatingFields := False;
+    end;
+  end;
+end;
+
+procedure TGitHubCodeCommitDialog.ScopeChange(Sender: TObject);
+begin
+  ApplyDefaultFileNameForScope;
+end;
+
+procedure TGitHubCodeCommitDialog.FileNameChange(Sender: TObject);
+begin
+  if not FUpdatingFields then
+    UpdatePreviewAndDefaultMessage;
+end;
+
+procedure TGitHubCodeCommitDialog.CommitMsgChange(Sender: TObject);
+begin
+  if not FUpdatingFields then
+    FCommitMsgEdited := True;
+end;
+
+procedure TGitHubCodeCommitDialog.SettingsClick(Sender: TObject);
+begin
+  ShowGitHubPublishDialog(Self, FProject, FIni);
+  RefreshLinkHeader;
+  UpdatePreviewAndDefaultMessage;
+end;
+
+procedure TGitHubCodeCommitDialog.CommitClick(Sender: TObject);
+begin
+  if SanitizeCustomCodeFileName(FEditFileName.Text) = '' then
+  begin
+    MessageDlg(Caption, 'Please enter a valid file name for this commit.',
+      mtWarning, [mbOK], 0);
+    FEditFileName.SetFocus;
+    Exit;
+  end;
+  ModalResult := mrOK;
+end;
+
+function ShowGitHubCodeCommitDialog(AOwner: TComponent; AProject: TProject;
+  AIni: TIniFile; BookID: Integer; const BookName: string;
+  Chapter, VerseNum: Integer; out SelectedScope: TGitHubCodeCommitScope;
+  out FileName, CommitMessage: string): Boolean;
+var
+  Dlg: TGitHubCodeCommitDialog;
+begin
+  Result := False;
+  SelectedScope := gccBook;
+  FileName := '';
+  CommitMessage := '';
+  Dlg := TGitHubCodeCommitDialog.CreateDialog(AOwner, AProject, AIni,
+    BookID, BookName, Chapter, VerseNum);
+  try
+    if Dlg.ShowModal = mrOK then
+    begin
+      SelectedScope := Dlg.SelectedScope;
+      FileName := Dlg.SelectedFileName;
+      CommitMessage := Dlg.SelectedCommitMessage;
+      Result := True;
+    end;
+  finally
+    Dlg.Free;
+  end;
 end;
 
 end.

@@ -532,6 +532,8 @@ type
     function ExportInterlinearText(arquivo: string; opcoes: TOpcoesExportacao): TExportResult;
     function ExportInterlinearText(arquivo: string; pb: TProgressBar; opcoes: TOpcoesExportacao): TExportResult;
     function ExportPlainSourceText(arquivo: string; pb: TProgressBar): TExportResult;
+    procedure CollectDestinationVersesByScope(ABookID, AChapter, AVerse: Integer;
+      OutRefs, OutTexts: TStrings; UseInactiveDestination: Boolean = False);
     procedure CollectBookDestinationVerses(ABookID: Integer; OutRefs, OutTexts: TStrings;
       UseInactiveDestination: Boolean = False);
     function ExportConcordance(arquivo: string; opcoes: TOpcoesExportacao; abbreviation: string): TExportResult;
@@ -8240,15 +8242,16 @@ begin
   end;
 end;
 
-procedure TProject.CollectBookDestinationVerses(ABookID: Integer;
+procedure TProject.CollectDestinationVersesByScope(ABookID, AChapter, AVerse: Integer;
   OutRefs, OutTexts: TStrings; UseInactiveDestination: Boolean);
 var
-  RefID, Prefix, RawText: string;
+  RefID, ExactRef, Prefix, RawText: string;
   FieldIdx: Integer;
+  Match: Boolean;
 begin
   if Assigned(OutRefs) then OutRefs.Clear;
   if Assigned(OutTexts) then OutTexts.Clear;
-  if (ABookID <= 0) or (not Assigned(FVerseRepository)) or (not Assigned(FTblPares)) then
+  if (not Assigned(FVerseRepository)) or (not Assigned(FTblPares)) then
     Exit;
   if (not Assigned(OutRefs)) or (not Assigned(OutTexts)) then
     Exit;
@@ -8260,14 +8263,29 @@ begin
   else
     FieldIdx := FACamposTexto[tbDestino];
 
-  Prefix := IntToStr(ABookID) + ',';
+  ExactRef := '';
+  Prefix := '';
+  if (ABookID > 0) and (AChapter > 0) and (AVerse > 0) then
+    ExactRef := IntToStr(ABookID) + ',' + IntToStr(AChapter) + ',' + IntToStr(AVerse)
+  else if (ABookID > 0) and (AChapter > 0) then
+    Prefix := IntToStr(ABookID) + ',' + IntToStr(AChapter) + ','
+  else if ABookID > 0 then
+    Prefix := IntToStr(ABookID) + ',';
+
   StartScrollingSession;
   try
     FVerseRepository.First;
     while not FVerseRepository.EOF do
     begin
       RefID := FVerseRepository.CurrentReferenceID;
-      if Copy(RefID, 1, Length(Prefix)) = Prefix then
+      if ExactRef <> '' then
+        Match := (RefID = ExactRef)
+      else if Prefix <> '' then
+        Match := (Copy(RefID, 1, Length(Prefix)) = Prefix)
+      else
+        Match := True;
+
+      if Match then
       begin
         RawText := FVerseRepository.CurrentText(FieldIdx);
         if Trim(RawText) <> '' then
@@ -8281,6 +8299,18 @@ begin
   finally
     FinishScrollingSession;
   end;
+end;
+
+procedure TProject.CollectBookDestinationVerses(ABookID: Integer;
+  OutRefs, OutTexts: TStrings; UseInactiveDestination: Boolean);
+begin
+  if ABookID <= 0 then
+  begin
+    if Assigned(OutRefs) then OutRefs.Clear;
+    if Assigned(OutTexts) then OutTexts.Clear;
+    Exit;
+  end;
+  CollectDestinationVersesByScope(ABookID, 0, 0, OutRefs, OutTexts, UseInactiveDestination);
 end;
 
 function TProject.ExportPlainSourceText(arquivo: string;

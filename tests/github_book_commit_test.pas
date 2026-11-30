@@ -15,6 +15,8 @@ type
     procedure TestBookAbbreviationByID;
     procedure TestFormatBookVerseLinePreservesParagraphTagsAndFlattensNewlines;
     procedure TestCountBookTextChangedLines;
+    procedure TestFormatCodeCommitFileNameScopes;
+    procedure TestSanitizeCustomCodeFileNameAndRepoPath;
   end;
 
 implementation
@@ -73,6 +75,24 @@ begin
     StringReplace(BaseText, #10, #13#10, [rfReplaceAll]), BaseText));
   AssertEquals(1, CountBookTextChangedLines(BaseText, UpdatedText));
   AssertEquals(2, CountBookTextChangedLines('', BaseText));
+end;
+
+procedure TGitHubBookCommitTest.TestFormatCodeCommitFileNameScopes;
+begin
+  AssertEquals('amb+', FormatCodeCommitFileName(gccEntireBible, 1, 'Genesis', 10, 1, 'amb+'));
+  AssertEquals('Bible', FormatCodeCommitFileName(gccEntireBible, 1, 'Genesis', 10, 1, ''));
+  AssertEquals('01 Genesis', FormatCodeCommitFileName(gccBook, 1, 'Genesis', 10, 1, 'amb+'));
+  AssertEquals('01 Genesis 10', FormatCodeCommitFileName(gccChapter, 1, 'Genesis', 10, 1, 'amb+'));
+  AssertEquals('01 Genesis 10-1', FormatCodeCommitFileName(gccVerse, 1, 'Genesis', 10, 1, 'amb+'));
+end;
+
+procedure TGitHubBookCommitTest.TestSanitizeCustomCodeFileNameAndRepoPath;
+begin
+  AssertEquals('Genesis-draft.txt', SanitizeCustomCodeFileName('  Genesis-draft.txt  '));
+  AssertEquals('drafts/Gen 10-1', SanitizeCustomCodeFileName('/drafts\Gen 10:1'));
+  AssertEquals('safe/file', SanitizeCustomCodeFileName('../safe/../file'));
+  AssertEquals('books/MyCustomName', ResolveCodeCommitRepoPath('books', 'MyCustomName'));
+  AssertEquals('MyCustomName', ResolveCodeCommitRepoPath('', 'MyCustomName'));
 end;
 
 initialization
