@@ -323,6 +323,7 @@ type
     FImportLinksItem: TMenuItem;
     FDest2SwitchItem: TMenuItem;
     FPublishGitHubItem: TMenuItem;
+    FCommitBookGitHubItem: TMenuItem;
     FCrashLogsItem: TMenuItem;
     FHardCrashChecked: Boolean;
     FPreferencesMenuItem: TMenuItem;
@@ -333,6 +334,8 @@ type
     FSuggestionAIConfigItem: TMenuItem;
     FTheWordPopupMenu: TPopupMenu;
     FTheWordToolButton: TToolButton;
+    FCommitBookSeparator: TToolButton;
+    FCommitBookToolButton: TToolButton;
     FMenuImages: TImageList;
     FLayoutStateHeaderBusy: Boolean;
     FStateHeaderPanel: TPanel;
@@ -575,6 +578,7 @@ type
     procedure ApplyDestinationPanelOrder;
     procedure UpdateDestination2Menu;
     procedure PublishGitHubClick(Sender: TObject);
+    procedure CommitBookGitHubClick(Sender: TObject);
     procedure CrashLogsClick(Sender: TObject);
   protected
     procedure DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
@@ -1541,6 +1545,24 @@ begin
   FTheWordToolButton.ShowHint := True;
   FTheWordToolButton.OnClick := @TheWordToolbarButtonClick;
 
+  FCommitBookSeparator := TToolButton.Create(ToolBar1);
+  FCommitBookSeparator.Parent := ToolBar1;
+  FCommitBookSeparator.Left := FTheWordToolButton.Left + FTheWordToolButton.Width;
+  FCommitBookSeparator.Top := FTheWordToolButton.Top;
+  FCommitBookSeparator.Style := tbsSeparator;
+  FCommitBookSeparator.Width := UIScale(Self, 8);
+
+  FCommitBookToolButton := TToolButton.Create(ToolBar1);
+  FCommitBookToolButton.Parent := ToolBar1;
+  FCommitBookToolButton.Left := FCommitBookSeparator.Left + FCommitBookSeparator.Width;
+  FCommitBookToolButton.Top := FTheWordToolButton.Top;
+  FCommitBookToolButton.Style := tbsButton;
+  FCommitBookToolButton.ImageIndex := AppIconIndex(aiProjectExport);
+  FCommitBookToolButton.Hint := 'Commit current book to GitHub (plain destination text, no release)';
+  FCommitBookToolButton.ShowHint := True;
+  FCommitBookToolButton.Enabled := Assigned(CurrentProject);
+  FCommitBookToolButton.OnClick := @CommitBookGitHubClick;
+
   ToolBar1.List := False;
   ToolBar1.ShowCaptions := False;
   for ButtonIndex := 0 to ToolBar1.ButtonCount - 1 do
@@ -1775,6 +1797,17 @@ begin
     FPublishGitHubItem.Parent.Remove(FPublishGitHubItem);
   FPublishGitHubItem.Enabled := Assigned(CurrentProject);
   MenuItem1.Insert(MenuItem16.MenuIndex + 1, FPublishGitHubItem);
+
+  if FCommitBookGitHubItem = nil then
+  begin
+    FCommitBookGitHubItem := TMenuItem.Create(MainMenu1);
+    FCommitBookGitHubItem.Caption := '&Commit Current Book to GitHub...';
+    FCommitBookGitHubItem.OnClick := @CommitBookGitHubClick;
+  end
+  else if Assigned(FCommitBookGitHubItem.Parent) then
+    FCommitBookGitHubItem.Parent.Remove(FCommitBookGitHubItem);
+  FCommitBookGitHubItem.Enabled := Assigned(CurrentProject);
+  MenuItem1.Insert(FPublishGitHubItem.MenuIndex + 1, FCommitBookGitHubItem);
 
   if FProjectChangeLogItem = nil then
   begin
@@ -5146,6 +5179,8 @@ begin
   ActionClearAssociations.Enabled := false;
   ActionExportProject.Enabled := false;
   if Assigned(FPublishGitHubItem) then FPublishGitHubItem.Enabled := false;
+  if Assigned(FCommitBookGitHubItem) then FCommitBookGitHubItem.Enabled := false;
+  if Assigned(FCommitBookToolButton) then FCommitBookToolButton.Enabled := false;
   ActionRebuildSuggestionDatabase.Enabled := false;
   ActionExportPatch.Enabled := false;
   ActionApplyPatch.Enabled := false;
@@ -6437,6 +6472,108 @@ begin
   UpdateStateHeader;
   RecordCrashBreadcrumb('Opened Publish to GitHub');
   ShowGitHubPublishDialog(Self, CurrentProject, opts);
+end;
+
+procedure TMainForm.CommitBookGitHubClick(Sender: TObject);
+var
+  Link: TGitHubProjectLink;
+  Tok, SourceLbl, Owner, Repo, BookName, BookFileName, RepoPath: string;
+  BranchLabel, CommitMsg, PromptText, FinalBranch, CommitUrl, ErrMsg: string;
+  BookID, VerseCount, ChangedLines: Integer;
+  NoChanges: Boolean;
+begin
+  if not Assigned(CurrentProject) then
+    Exit;
+  CommitAllProps;
+  CurrentProject.SaveProject;
+  UpdateStateHeader;
+
+  BookID := CurrentProject.BookID;
+  if BookID <= 0 then
+  begin
+    ThemedMessageDlg('Commit Book to GitHub',
+      'Select a verse in a Bible book before committing.',
+      mtWarning, [mbOK], 0);
+    Exit;
+  end;
+
+  BookName := Trim(CurrentProject.TreeBookName(BookID));
+  if BookName = '' then
+    BookName := LocalizedBookNameByID(BookID);
+  if BookName = '' then
+    BookName := 'Book ' + IntToStr(BookID);
+
+  Link := LoadGitHubProjectLink(CurrentProject);
+  Tok := ResolveGitHubToken(opts, SourceLbl);
+
+  if (not ParseGitHubOwnerRepo(Link.RepoUrl, Owner, Repo)) or (Tok = '') then
+  begin
+    if ThemedMessageDlg('Commit Book to GitHub',
+         'Configure your GitHub repository URL and sign-in token in Publish to GitHub first.' +
+         LineEnding + LineEnding + 'Open Publish to GitHub settings now?',
+         mtInformation, [mbYes, mbNo], 0) = mrYes then
+      ShowGitHubPublishDialog(Self, CurrentProject, opts);
+    Exit;
+  end;
+
+  BookFileName := FormatBookCodeFileName(BookID, BookName);
+  RepoPath := ResolveBookCodeRepoPath(Link.BookCommitFolder, BookID, BookName);
+  BranchLabel := Trim(Link.BookCommitBranch);
+  if BranchLabel = '' then
+    BranchLabel := Trim(Link.BranchName);
+  if BranchLabel = '' then
+    BranchLabel := '(default branch)';
+
+  CommitMsg := 'Update ' + BookFileName;
+  PromptText := Format(
+    'Repository: %s/%s' + LineEnding +
+    'Branch: %s' + LineEnding +
+    'File: %s (plain destination text, one verse per line, no release)' + LineEnding + LineEnding +
+    'Commit message:',
+    [Owner, Repo, BranchLabel, RepoPath]);
+
+  if not InputQuery('Commit Book to GitHub', PromptText, CommitMsg) then
+    Exit;
+
+  RecordCrashBreadcrumb('Commit current book to GitHub: ' + BookFileName);
+  Screen.Cursor := crHourGlass;
+  try
+    if not CommitBookCodeToGitHub(CurrentProject, Tok, Link, BookID, BookName,
+         CommitMsg, nil, RepoPath, FinalBranch, CommitUrl, VerseCount,
+         ChangedLines, NoChanges, ErrMsg) then
+    begin
+      ThemedMessageDlg('Commit Book to GitHub',
+        'Could not commit ' + RepoPath + ':' + LineEnding + LineEnding + ErrMsg,
+        mtError, [mbOK], 0);
+      Exit;
+    end;
+  finally
+    Screen.Cursor := crDefault;
+  end;
+
+  if NoChanges then
+  begin
+    ThemedMessageDlg('Commit Book to GitHub',
+      Format('%s (%d verse(s)) is already up to date on %s/%s (%s).' + LineEnding +
+        'No changes to commit.',
+        [RepoPath, VerseCount, Owner, Repo, FinalBranch]),
+      mtInformation, [mbOK], 0);
+    Exit;
+  end;
+
+  Link.LastBookCommitAt := FormatDateTime('yyyy-mm-dd hh:nn', Now);
+  SaveGitHubProjectLink(CurrentProject, Link);
+  RecordProjectChange(CurrentProject.FileName, 'GitHub',
+    Format('Committed %s to %s/%s (%s)', [RepoPath, Owner, Repo, FinalBranch]),
+    Format('%d verse(s), %d changed line(s): %s', [VerseCount, ChangedLines, CommitUrl]));
+
+  ThemedMessageDlg('Commit Book to GitHub',
+    Format('Committed %s successfully!' + LineEnding + LineEnding +
+      'Repository: %s/%s (%s)' + LineEnding +
+      'Verses exported: %d (%d line(s) changed)' + LineEnding +
+      'Commit: %s',
+      [RepoPath, Owner, Repo, FinalBranch, VerseCount, ChangedLines, CommitUrl]),
+    mtInformation, [mbOK], 0);
 end;
 
 procedure TMainForm.CrashLogsClick(Sender: TObject);
@@ -8277,6 +8414,8 @@ begin
   ActionClearAssociations.Enabled := true;
   ActionExportProject.Enabled := true;
   if Assigned(FPublishGitHubItem) then FPublishGitHubItem.Enabled := true;
+  if Assigned(FCommitBookGitHubItem) then FCommitBookGitHubItem.Enabled := true;
+  if Assigned(FCommitBookToolButton) then FCommitBookToolButton.Enabled := true;
   ActionRebuildSuggestionDatabase.Enabled := true;
   ActionExportPatch.Enabled := true;
   ActionApplyPatch.Enabled := true;

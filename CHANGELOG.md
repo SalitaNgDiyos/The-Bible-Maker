@@ -6,6 +6,12 @@
 
 ## Version History
 
+### 0. Version 2.0.0.023 (2026-11-30) - Direct Book Code Commit to GitHub
+
+* **Toolbar & Project menu (`formprincipal.pas`, `github_publisher.pas`, `Project.pas`):** Added a **Commit current book to GitHub** button on the main toolbar ribbon strip (and **Project -> Commit Current Book to GitHub...**) that commits the active Bible book (named `01 Genesis`, `40 Matthew`, etc., no extension) directly to the linked GitHub repository branch without publishing a release.
+* **Plain-text format & incremental diffs:** Writes only the destination text (preserving paragraph and formatting tags, without Strong's/Morph tagging) in one-verse-per-line format (`Gen 1:1 <text>`). Checks the remote file before committing so unchanged books skip empty commits and updates produce clean line-by-line diffs.
+* **Settings (`form_github_publish.pas`):** Added a **Book Code Commit** settings section (Target Branch and Folder) inside **Publish to GitHub**.
+
 ### 0. Version 2.0.0.022 (2026-11-30) — Multi-Word & Multi-Source Tag Export Fixes
 
 * **Module export tagging (`Verse.pas`, `esword_usfm.pas`):** Updated `TVerse.GetONTLine` so multi-word links of any length copy tags completely across exported Bible modules (theWord, MySword, e-Sword, USFM, and USFX):

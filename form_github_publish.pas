@@ -112,6 +112,13 @@ type
     FEditTimPath: TEdit;
     FCbTimSkipCI: TCheckBox;
 
+    FGrpBookCommitCfg: TGroupBox;
+    FLblBookCommitBranch: TLabel;
+    FEditBookCommitBranch: TEdit;
+    FLblBookCommitFolder: TLabel;
+    FEditBookCommitFolder: TEdit;
+    FLblBookCommitSummary: TLabel;
+
     // Footer
     FFooterPanel: TPanel;
     FLblLastPublished: TLabel;
@@ -317,7 +324,7 @@ begin
 
   FTabConnection := TTabSheet.Create(FPageControl);
   FTabConnection.PageControl := FPageControl;
-  FTabConnection.Caption := 'GitHub Connection && Timotheos';
+  FTabConnection.Caption := 'GitHub Connection, Book Commit && Timotheos';
 
   { ---- Tab 1: Publish ---- }
   FGrpRepo := TGroupBox.Create(Self);
@@ -540,6 +547,34 @@ begin
   FCbTimSkipCI.Parent := FGrpTimotheosCfg;
   FCbTimSkipCI.Caption := 'Add [skip ci] when committing bundled Bible to Timotheos (live auto-update still runs)';
 
+  FGrpBookCommitCfg := TGroupBox.Create(Self);
+  FGrpBookCommitCfg.Parent := FTabConnection;
+  FGrpBookCommitCfg.Caption := 'Book Code Commit (Toolbar Button - Plain Destination Text, No Release)';
+
+  FLblBookCommitBranch := TLabel.Create(Self);
+  FLblBookCommitBranch.Parent := FGrpBookCommitCfg;
+  FLblBookCommitBranch.Caption := 'Target Branch:';
+
+  FEditBookCommitBranch := TEdit.Create(Self);
+  FEditBookCommitBranch.Parent := FGrpBookCommitCfg;
+  FEditBookCommitBranch.TextHint := '(blank = repo default branch)';
+  FEditBookCommitBranch.OnChange := @RefreshPreviews;
+
+  FLblBookCommitFolder := TLabel.Create(Self);
+  FLblBookCommitFolder.Parent := FGrpBookCommitCfg;
+  FLblBookCommitFolder.Caption := 'Folder:';
+
+  FEditBookCommitFolder := TEdit.Create(Self);
+  FEditBookCommitFolder.Parent := FGrpBookCommitCfg;
+  FEditBookCommitFolder.TextHint := '(blank = repo root)';
+  FEditBookCommitFolder.OnChange := @RefreshPreviews;
+
+  FLblBookCommitSummary := TLabel.Create(Self);
+  FLblBookCommitSummary.Parent := FGrpBookCommitCfg;
+  FLblBookCommitSummary.AutoSize := False;
+  FLblBookCommitSummary.WordWrap := True;
+  FLblBookCommitSummary.ShowAccelChar := False;
+
   LayoutControls;
 end;
 
@@ -658,19 +693,30 @@ begin
   FLblConnStatus.SetBounds(M, BtnRowY + UIScale(Self, 38),
     Max(UIScale(Self, 200), IW - M * 2), UIScale(Self, 42));
 
-  FGrpTimotheosCfg.SetBounds(M, FGrpAuth.Top + FGrpAuth.Height + UIScale(Self, 12), GW, UIScale(Self, 184));
+  FGrpTimotheosCfg.SetBounds(M, FGrpAuth.Top + FGrpAuth.Height + UIScale(Self, 10), GW, UIScale(Self, 166));
   IW := FGrpTimotheosCfg.ClientWidth;
   if IW <= 0 then IW := GW - UIScale(Self, 12);
-  FLblTimRepo.SetBounds(M, UIScale(Self, 16), UIScale(Self, 140), UIScale(Self, 20));
-  FEditTimRepo.SetBounds(UIScale(Self, 160), UIScale(Self, 12),
+  FLblTimRepo.SetBounds(M, UIScale(Self, 12), UIScale(Self, 140), UIScale(Self, 20));
+  FEditTimRepo.SetBounds(UIScale(Self, 160), UIScale(Self, 8),
     Max(UIScale(Self, 180), IW - UIScale(Self, 160) - M), UIScale(Self, 26));
-  FLblTimBranch.SetBounds(M, UIScale(Self, 50), UIScale(Self, 140), UIScale(Self, 20));
-  FEditTimBranch.SetBounds(UIScale(Self, 160), UIScale(Self, 46), UIScale(Self, 160), UIScale(Self, 26));
-  FLblTimPath.SetBounds(M, UIScale(Self, 84), UIScale(Self, 140), UIScale(Self, 20));
-  FEditTimPath.SetBounds(UIScale(Self, 160), UIScale(Self, 80),
+  FLblTimBranch.SetBounds(M, UIScale(Self, 44), UIScale(Self, 140), UIScale(Self, 20));
+  FEditTimBranch.SetBounds(UIScale(Self, 160), UIScale(Self, 40), UIScale(Self, 160), UIScale(Self, 26));
+  FLblTimPath.SetBounds(M, UIScale(Self, 76), UIScale(Self, 140), UIScale(Self, 20));
+  FEditTimPath.SetBounds(UIScale(Self, 160), UIScale(Self, 72),
     Max(UIScale(Self, 180), IW - UIScale(Self, 160) - M), UIScale(Self, 26));
-  FCbTimSkipCI.SetBounds(M, UIScale(Self, 118),
+  FCbTimSkipCI.SetBounds(M, UIScale(Self, 106),
     Max(UIScale(Self, 200), IW - M * 2), UIScale(Self, 24));
+
+  FGrpBookCommitCfg.SetBounds(M, FGrpTimotheosCfg.Top + FGrpTimotheosCfg.Height + UIScale(Self, 10), GW, UIScale(Self, 118));
+  IW := FGrpBookCommitCfg.ClientWidth;
+  if IW <= 0 then IW := GW - UIScale(Self, 12);
+  FLblBookCommitBranch.SetBounds(M, UIScale(Self, 16), UIScale(Self, 110), UIScale(Self, 20));
+  FEditBookCommitBranch.SetBounds(UIScale(Self, 124), UIScale(Self, 12), UIScale(Self, 170), UIScale(Self, 26));
+  FLblBookCommitFolder.SetBounds(UIScale(Self, 308), UIScale(Self, 16), UIScale(Self, 54), UIScale(Self, 20));
+  FEditBookCommitFolder.SetBounds(UIScale(Self, 366), UIScale(Self, 12),
+    Max(UIScale(Self, 140), IW - M - UIScale(Self, 366)), UIScale(Self, 26));
+  FLblBookCommitSummary.SetBounds(M, UIScale(Self, 48),
+    Max(UIScale(Self, 200), IW - M * 2), UIScale(Self, 38));
 end;
 
 procedure TGitHubPublishForm.ApplyTheme;
@@ -690,6 +736,7 @@ begin
   StyleControl(FLblTokenBadge, uirHint);
   StyleControl(FLblPreview, uirHint);
   StyleControl(FLblTimotheosSummary, uirHint);
+  StyleControl(FLblBookCommitSummary, uirHint);
   StyleControl(FLblAuthHelp, uirHint);
   StyleControl(FLblLastPublished, uirHint);
   if Assigned(FMemoLog) then
@@ -733,6 +780,8 @@ begin
   FEditTimBranch.Text := Link.TimotheosBranch;
   FEditTimPath.Text := Link.TimotheosFilePath;
   FCbTimSkipCI.Checked := Link.TimotheosSkipCI;
+  FEditBookCommitBranch.Text := Link.BookCommitBranch;
+  FEditBookCommitFolder.Text := Link.BookCommitFolder;
 
   SavedTok := LoadSavedGitHubToken(FIni);
   if SavedTok <> '' then
@@ -779,6 +828,8 @@ begin
   if Result.TimotheosFilePath = '' then
     Result.TimotheosFilePath := GITHUB_DEFAULT_TIMOTHEOS_PATH;
   Result.TimotheosSkipCI := FCbTimSkipCI.Checked;
+  Result.BookCommitBranch := Trim(FEditBookCommitBranch.Text);
+  Result.BookCommitFolder := Trim(FEditBookCommitFolder.Text);
 end;
 
 procedure TGitHubPublishForm.RefreshTokenStatusBadge;
@@ -846,6 +897,19 @@ begin
   FLblTimotheosSummary.Caption := Format('Target: %s (branch %s) -> %s',
     [TimRepo, TimBranch, TimPath]);
   FLblTimotheosSummary.Enabled := FCbTimotheos.Checked;
+
+  if Assigned(FLblBookCommitSummary) then
+  begin
+    if Trim(FEditBookCommitBranch.Text) <> '' then
+      TimBranch := Trim(FEditBookCommitBranch.Text)
+    else if Trim(FEditBranchName.Text) <> '' then
+      TimBranch := Trim(FEditBranchName.Text)
+    else
+      TimBranch := 'default branch';
+    FLblBookCommitSummary.Caption := Format(
+      'Toolbar Commit writes current book (e.g. %s) as plain destination text (Gen 1:1 ...) to branch [%s] without publishing a release.',
+      [ResolveBookCodeRepoPath(FEditBookCommitFolder.Text, 1, 'Genesis'), TimBranch]);
+  end;
 
   RefreshTokenStatusBadge;
 end;

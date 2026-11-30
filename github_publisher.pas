@@ -42,6 +42,9 @@ type
     CommitToBranch: Boolean;
     BranchName: string;
     BranchFolder: string;
+    BookCommitBranch: string;
+    BookCommitFolder: string;
+    LastBookCommitAt: string;
     TimotheosEnabled: Boolean;
     TimotheosRepoUrl: string;
     TimotheosBranch: string;
@@ -83,6 +86,24 @@ function PublishToGitHub(const Token: string; const Link: TGitHubProjectLink;
   ExportedFiles: TStrings; const TheWordFile, CommitMessage: string;
   Progress: TGitHubPublishProgressProc; out ResultSummary, ErrMsg: string): Boolean;
 
+function BookAbbreviationByID(BookID: Integer; const FallbackName: string = ''): string;
+function FormatBookCodeFileName(BookID: Integer; const BookName: string): string;
+function ResolveBookCodeRepoPath(const Folder: string; BookID: Integer;
+  const BookName: string): string;
+function FormatBookVerseLine(const BookAbbrev: string; Chapter, VerseNum: Integer;
+  const RawDestinationText: string): string;
+function CountBookTextChangedLines(const OldText, NewText: string): Integer;
+function BuildBookPlainDestinationText(Project: TProject; BookID: Integer;
+  const BookName: string; out VerseCount: Integer; out ErrMsg: string): string;
+function FetchGitHubRepoFileText(const Token, Owner, Repo, Branch, RepoPath: string;
+  out FileExistsRemote: Boolean; out FileText, ErrMsg: string): Boolean;
+function CommitBookCodeToGitHub(Project: TProject; const Token: string;
+  const Link: TGitHubProjectLink; BookID: Integer;
+  const BookName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
+  out RepoPath, FinalBranch, CommitUrl: string;
+  out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
+  out ErrMsg: string): Boolean;
+
 implementation
 
 uses
@@ -107,6 +128,9 @@ const
   KEY_COMMIT_BRANCH = 'github.commit_branch_enabled';
   KEY_BRANCH_NAME = 'github.branch_name';
   KEY_BRANCH_FOLDER = 'github.branch_folder';
+  KEY_BOOK_COMMIT_BRANCH = 'github.book_commit_branch';
+  KEY_BOOK_COMMIT_FOLDER = 'github.book_commit_folder';
+  KEY_LAST_BOOK_COMMIT_AT = 'github.last_book_commit_at';
   KEY_TIM_ENABLED = 'github.timotheos.enabled';
   KEY_TIM_REPO = 'github.timotheos.repo_url';
   KEY_TIM_BRANCH = 'github.timotheos.branch';
@@ -193,6 +217,9 @@ begin
   Result.CommitToBranch := False;
   Result.BranchName := '';
   Result.BranchFolder := '';
+  Result.BookCommitBranch := '';
+  Result.BookCommitFolder := '';
+  Result.LastBookCommitAt := '';
   Result.TimotheosEnabled := False;
   Result.TimotheosRepoUrl := GITHUB_DEFAULT_TIMOTHEOS_REPO;
   Result.TimotheosBranch := GITHUB_DEFAULT_TIMOTHEOS_BRANCH;
@@ -231,6 +258,9 @@ begin
   Result.CommitToBranch := StrToBoolDefault(Project.GetInfo(KEY_COMMIT_BRANCH), False);
   Result.BranchName := Trim(Project.GetInfo(KEY_BRANCH_NAME));
   Result.BranchFolder := Trim(Project.GetInfo(KEY_BRANCH_FOLDER));
+  Result.BookCommitBranch := Trim(Project.GetInfo(KEY_BOOK_COMMIT_BRANCH));
+  Result.BookCommitFolder := Trim(Project.GetInfo(KEY_BOOK_COMMIT_FOLDER));
+  Result.LastBookCommitAt := Trim(Project.GetInfo(KEY_LAST_BOOK_COMMIT_AT));
   Result.TimotheosEnabled := StrToBoolDefault(Project.GetInfo(KEY_TIM_ENABLED), False);
 
   V := Trim(Project.GetInfo(KEY_TIM_REPO));
@@ -261,6 +291,10 @@ begin
   Project.SetInfo(KEY_COMMIT_BRANCH, BoolStr(Link.CommitToBranch));
   Project.SetInfo(KEY_BRANCH_NAME, Trim(Link.BranchName));
   Project.SetInfo(KEY_BRANCH_FOLDER, Trim(Link.BranchFolder));
+  Project.SetInfo(KEY_BOOK_COMMIT_BRANCH, Trim(Link.BookCommitBranch));
+  Project.SetInfo(KEY_BOOK_COMMIT_FOLDER, Trim(Link.BookCommitFolder));
+  if Link.LastBookCommitAt <> '' then
+    Project.SetInfo(KEY_LAST_BOOK_COMMIT_AT, Link.LastBookCommitAt);
   Project.SetInfo(KEY_TIM_ENABLED, BoolStr(Link.TimotheosEnabled));
   Project.SetInfo(KEY_TIM_REPO, NormalizeGitHubRepoUrl(Link.TimotheosRepoUrl));
   Project.SetInfo(KEY_TIM_BRANCH, Trim(Link.TimotheosBranch));
@@ -1474,6 +1508,399 @@ begin
     Result := True;
   finally
     SummaryParts.Free;
+  end;
+end;
+
+{ ---------------------------------------------- Single-Book Plain Text Commit }
+
+function BookAbbreviationByID(BookID: Integer; const FallbackName: string): string;
+const
+  CanonicalAbbrevs: array[1..66] of string = (
+    'Gen', 'Exod', 'Lev', 'Num', 'Deut', 'Josh', 'Judg', 'Ruth',
+    '1Sam', '2Sam', '1Kgs', '2Kgs', '1Chr', '2Chr', 'Ezra', 'Neh',
+    'Esth', 'Job', 'Ps', 'Prov', 'Eccl', 'Song', 'Isa', 'Jer',
+    'Lam', 'Ezek', 'Dan', 'Hos', 'Joel', 'Amos', 'Obad', 'Jonah',
+    'Mic', 'Nah', 'Hab', 'Zeph', 'Hag', 'Zech', 'Mal',
+    'Matt', 'Mark', 'Luke', 'John', 'Acts', 'Rom', '1Cor', '2Cor',
+    'Gal', 'Eph', 'Phil', 'Col', '1Thess', '2Thess', '1Tim', '2Tim',
+    'Titus', 'Phlm', 'Heb', 'Jas', '1Pet', '2Pet', '1John', '2John',
+    '3John', 'Jude', 'Rev'
+  );
+begin
+  if (BookID >= 1) and (BookID <= 66) then
+    Exit(CanonicalAbbrevs[BookID]);
+  case BookID of
+    67: Result := 'Tob';
+    68: Result := 'Jdt';
+    69: Result := 'AddEsth';
+    70: Result := 'Wis';
+    71: Result := 'Sir';
+    72: Result := 'Bar';
+    73: Result := 'EpJer';
+    74: Result := 'PrAzar';
+    75: Result := 'Sus';
+    76: Result := 'Bel';
+    77: Result := '1Macc';
+    78: Result := '2Macc';
+    79: Result := '1Esd';
+    80: Result := 'PrMan';
+    81: Result := 'Ps151';
+    82: Result := '3Macc';
+    83: Result := '2Esd';
+    84: Result := '4Macc';
+    85: Result := 'Odes';
+    86: Result := 'PsSol';
+  else
+    Result := Trim(FallbackName);
+    if Result = '' then
+      Result := 'Book' + IntToStr(BookID);
+  end;
+end;
+
+function FormatBookCodeFileName(BookID: Integer; const BookName: string): string;
+var
+  CleanName: string;
+begin
+  CleanName := Trim(BookName);
+  CleanName := StringReplace(CleanName, '/', '-', [rfReplaceAll]);
+  CleanName := StringReplace(CleanName, '\', '-', [rfReplaceAll]);
+  if CleanName = '' then
+    CleanName := BookAbbreviationByID(BookID);
+  if BookID < 10 then
+    Result := Format('%.2d %s', [BookID, CleanName])
+  else
+    Result := Format('%d %s', [BookID, CleanName]);
+end;
+
+function ResolveBookCodeRepoPath(const Folder: string; BookID: Integer;
+  const BookName: string): string;
+var
+  CleanFolder, FileName: string;
+begin
+  CleanFolder := NormalizeRepoRelativePath(Folder);
+  while (CleanFolder <> '') and (CleanFolder[Length(CleanFolder)] = '/') do
+    Delete(CleanFolder, Length(CleanFolder), 1);
+  FileName := FormatBookCodeFileName(BookID, BookName);
+  if CleanFolder <> '' then
+    Result := CleanFolder + '/' + FileName
+  else
+    Result := FileName;
+end;
+
+function FormatBookVerseLine(const BookAbbrev: string; Chapter, VerseNum: Integer;
+  const RawDestinationText: string): string;
+var
+  SingleLine: string;
+begin
+  SingleLine := RawDestinationText;
+  SingleLine := StringReplace(SingleLine, #13#10, ' ', [rfReplaceAll]);
+  SingleLine := StringReplace(SingleLine, #13, ' ', [rfReplaceAll]);
+  SingleLine := StringReplace(SingleLine, #10, ' ', [rfReplaceAll]);
+  SingleLine := Trim(SingleLine);
+  Result := Format('%s %d:%d %s', [Trim(BookAbbrev), Chapter, VerseNum, SingleLine]);
+end;
+
+function NormalizeLFText(const S: string): string;
+begin
+  Result := StringReplace(S, #13#10, #10, [rfReplaceAll]);
+  Result := StringReplace(Result, #13, #10, [rfReplaceAll]);
+end;
+
+function CountBookTextChangedLines(const OldText, NewText: string): Integer;
+var
+  OldLines, NewLines: TStringList;
+  OldSet, NewSet: TStringList;
+  I, Idx: Integer;
+begin
+  OldLines := TStringList.Create;
+  NewLines := TStringList.Create;
+  OldSet := TStringList.Create;
+  NewSet := TStringList.Create;
+  try
+    OldLines.LineBreak := #10;
+    NewLines.LineBreak := #10;
+    OldLines.Text := NormalizeLFText(OldText);
+    NewLines.Text := NormalizeLFText(NewText);
+    if (OldLines.Count > 0) and (OldLines[OldLines.Count - 1] = '') then
+      OldLines.Delete(OldLines.Count - 1);
+    if (NewLines.Count > 0) and (NewLines[NewLines.Count - 1] = '') then
+      NewLines.Delete(NewLines.Count - 1);
+
+    if NormalizeLFText(OldText) = NormalizeLFText(NewText) then
+      Exit(0);
+
+    OldSet.Sorted := True;
+    OldSet.Duplicates := dupAccept;
+    for I := 0 to OldLines.Count - 1 do
+      OldSet.Add(OldLines[I]);
+
+    NewSet.Sorted := True;
+    NewSet.Duplicates := dupAccept;
+    for I := 0 to NewLines.Count - 1 do
+      NewSet.Add(NewLines[I]);
+
+    Result := 0;
+    for I := 0 to NewLines.Count - 1 do
+    begin
+      if OldSet.Find(NewLines[I], Idx) then
+        OldSet.Delete(Idx)
+      else
+        Inc(Result);
+    end;
+    if Result = 0 then
+      Result := OldSet.Count;
+    if (Result = 0) and (OldLines.Count <> NewLines.Count) then
+      Result := Abs(NewLines.Count - OldLines.Count);
+  finally
+    NewSet.Free;
+    OldSet.Free;
+    NewLines.Free;
+    OldLines.Free;
+  end;
+end;
+
+function BuildBookPlainDestinationText(Project: TProject; BookID: Integer;
+  const BookName: string; out VerseCount: Integer; out ErrMsg: string): string;
+var
+  Refs, Texts, OutLines: TStringList;
+  Parts: TStringArray;
+  I, Chap, VNum: Integer;
+  Abbrev: string;
+begin
+  Result := '';
+  VerseCount := 0;
+  ErrMsg := '';
+  if not Assigned(Project) then
+  begin
+    ErrMsg := 'No project is open.';
+    Exit;
+  end;
+  if BookID <= 0 then
+  begin
+    ErrMsg := 'No Bible book is currently selected.';
+    Exit;
+  end;
+
+  Abbrev := BookAbbreviationByID(BookID, BookName);
+  Refs := TStringList.Create;
+  Texts := TStringList.Create;
+  OutLines := TStringList.Create;
+  try
+    Project.CollectBookDestinationVerses(BookID, Refs, Texts);
+    OutLines.LineBreak := #10;
+    for I := 0 to Refs.Count - 1 do
+    begin
+      Parts := Refs[I].Split(',');
+      if (Length(Parts) = 3) and TryStrToInt(Parts[1], Chap) and TryStrToInt(Parts[2], VNum) then
+      begin
+        OutLines.Add(FormatBookVerseLine(Abbrev, Chap, VNum, Texts[I]));
+        Inc(VerseCount);
+      end;
+    end;
+    if VerseCount > 0 then
+      Result := OutLines.Text;
+  finally
+    OutLines.Free;
+    Texts.Free;
+    Refs.Free;
+  end;
+end;
+
+function EncodeGitHubContentPath(const RelPath: string): string;
+var
+  Parts: TStringArray;
+  I: Integer;
+begin
+  Result := '';
+  Parts := NormalizeRepoRelativePath(RelPath).Split('/');
+  for I := 0 to High(Parts) do
+  begin
+    if I > 0 then
+      Result := Result + '/';
+    Result := Result + EncodeURLElement(Parts[I]);
+  end;
+end;
+
+function FetchGitHubRepoFileText(const Token, Owner, Repo, Branch, RepoPath: string;
+  out FileExistsRemote: Boolean; out FileText, ErrMsg: string): Boolean;
+var
+  Code, I: Integer;
+  Data: TJSONData;
+  Obj: TJSONObject;
+  ApiPath, Enc, B64, CleanB64: string;
+begin
+  Result := False;
+  FileExistsRemote := False;
+  FileText := '';
+  ErrMsg := '';
+
+  ApiPath := '/repos/' + Owner + '/' + Repo + '/contents/' + EncodeGitHubContentPath(RepoPath);
+  if Trim(Branch) <> '' then
+    ApiPath := ApiPath + '?ref=' + EncodeURLElement(Trim(Branch));
+
+  if not GitHubJsonRequest('GET', ApiPath, Token, nil, Code, Data, ErrMsg) then
+  begin
+    Data.Free;
+    if Code = 404 then
+    begin
+      FileExistsRemote := False;
+      ErrMsg := '';
+      Result := True;
+    end;
+    Exit;
+  end;
+  try
+    if (not Assigned(Data)) or (Data.JSONType <> jtObject) then
+    begin
+      ErrMsg := 'Unexpected GitHub file response.';
+      Exit;
+    end;
+    Obj := TJSONObject(Data);
+    Enc := LowerCase(Trim(Obj.Get('encoding', '')));
+    B64 := Obj.Get('content', '');
+    FileExistsRemote := True;
+    if (Enc = 'base64') and (B64 <> '') then
+    begin
+      CleanB64 := '';
+      for I := 1 to Length(B64) do
+        if not (B64[I] in [#10, #13, ' ', #9]) then
+          CleanB64 := CleanB64 + B64[I];
+      FileText := DecodeStringBase64(CleanB64);
+    end
+    else
+      FileText := B64;
+    Result := True;
+  finally
+    Data.Free;
+  end;
+end;
+
+function CommitBookCodeToGitHub(Project: TProject; const Token: string;
+  const Link: TGitHubProjectLink; BookID: Integer;
+  const BookName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
+  out RepoPath, FinalBranch, CommitUrl: string;
+  out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
+  out ErrMsg: string): Boolean;
+var
+  Owner, Repo, TargetBranch, NewText, RemoteText, CommitSha, MsgToUse: string;
+  TempDir, TempFile, FileName: string;
+  RemoteExists: Boolean;
+  LocalPaths, RepoPaths: TStringList;
+  FS: TFileStream;
+  RawBytes: RawByteString;
+  Code: Integer;
+  Data: TJSONData;
+begin
+  Result := False;
+  RepoPath := '';
+  FinalBranch := '';
+  CommitUrl := '';
+  VerseCount := 0;
+  ChangedLines := 0;
+  NoChanges := False;
+  ErrMsg := '';
+
+  if Trim(Token) = '' then
+  begin
+    ErrMsg := 'No GitHub token is configured. Open Project -> Publish to GitHub to sign in.';
+    Exit;
+  end;
+  if not ParseGitHubOwnerRepo(Link.RepoUrl, Owner, Repo) then
+  begin
+    ErrMsg := 'No valid GitHub repository URL is configured. Open Project -> Publish to GitHub to link a repository.';
+    Exit;
+  end;
+
+  NewText := BuildBookPlainDestinationText(Project, BookID, BookName, VerseCount, ErrMsg);
+  if ErrMsg <> '' then
+    Exit;
+  if VerseCount = 0 then
+  begin
+    ErrMsg := Format('No destination text verses were found in %s.', [BookName]);
+    Exit;
+  end;
+
+  TargetBranch := Trim(Link.BookCommitBranch);
+  if TargetBranch = '' then
+    TargetBranch := Trim(Link.BranchName);
+  if TargetBranch = '' then
+  begin
+    if not GitHubJsonRequest('GET', '/repos/' + Owner + '/' + Repo,
+         Token, nil, Code, Data, ErrMsg) then
+    begin
+      Data.Free;
+      Exit;
+    end;
+    try
+      if Assigned(Data) and (Data.JSONType = jtObject) then
+        TargetBranch := TJSONObject(Data).Get('default_branch', 'main')
+      else
+        TargetBranch := 'main';
+    finally
+      Data.Free;
+    end;
+  end;
+  FinalBranch := TargetBranch;
+
+  FileName := FormatBookCodeFileName(BookID, BookName);
+  RepoPath := ResolveBookCodeRepoPath(Link.BookCommitFolder, BookID, BookName);
+
+  if Assigned(Progress) then
+    Progress('Checking existing ' + RepoPath + ' on ' + Owner + '/' + Repo + ' (' + FinalBranch + ')...');
+
+  if not FetchGitHubRepoFileText(Token, Owner, Repo, FinalBranch, RepoPath,
+       RemoteExists, RemoteText, ErrMsg) then
+    Exit;
+
+  if RemoteExists and (NormalizeLFText(RemoteText) = NormalizeLFText(NewText)) then
+  begin
+    NoChanges := True;
+    ChangedLines := 0;
+    Result := True;
+    Exit;
+  end;
+
+  if RemoteExists then
+    ChangedLines := CountBookTextChangedLines(RemoteText, NewText)
+  else
+    ChangedLines := VerseCount;
+
+  MsgToUse := Trim(CommitMessage);
+  if MsgToUse = '' then
+  begin
+    if RemoteExists then
+      MsgToUse := Format('Update %s (%d verse(s), %d changed)', [FileName, VerseCount, ChangedLines])
+    else
+      MsgToUse := Format('Add %s (%d verse(s))', [FileName, VerseCount]);
+  end;
+
+  TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'tbm-book-commit-' + IntToStr(GetTickCount64);
+  ForceDirectories(TempDir);
+  TempFile := IncludeTrailingPathDelimiter(TempDir) + FileName;
+  LocalPaths := TStringList.Create;
+  RepoPaths := TStringList.Create;
+  try
+    RawBytes := NormalizeLFText(NewText);
+    FS := TFileStream.Create(TempFile, fmCreate);
+    try
+      if Length(RawBytes) > 0 then
+        FS.WriteBuffer(RawBytes[1], Length(RawBytes));
+    finally
+      FS.Free;
+    end;
+
+    LocalPaths.Add(TempFile);
+    RepoPaths.Add(RepoPath);
+    if not CommitFilesToBranch(Token, Owner, Repo, FinalBranch, MsgToUse,
+         LocalPaths, RepoPaths, Progress, FinalBranch, CommitSha, CommitUrl, ErrMsg) then
+      Exit;
+    Result := True;
+  finally
+    RepoPaths.Free;
+    LocalPaths.Free;
+    if DirectoryExists(TempDir) then
+      DeleteDirectory(TempDir, False);
   end;
 end;
 
