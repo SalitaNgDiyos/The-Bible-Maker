@@ -18,7 +18,7 @@ function ShowGitHubPublishDialog(AOwner: TComponent; AProject: TProject;
 function ShowGitHubCodeCommitDialog(AOwner: TComponent; AProject: TProject;
   AIni: TIniFile; BookID: Integer; const BookName: string;
   Chapter, VerseNum: Integer; out SelectedScope: TGitHubCodeCommitScope;
-  out FileName, CommitMessage: string): Boolean;
+  out FileName, CommitMessage, CustomRefsSpec: string): Boolean;
 
 implementation
 
@@ -1330,7 +1330,7 @@ type
     FChapter: Integer;
     FVerseNum: Integer;
     FLink: TGitHubProjectLink;
-    FScopeValues: array[0..3] of TGitHubCodeCommitScope;
+    FScopeValues: array[0..4] of TGitHubCodeCommitScope;
     FScopeCount: Integer;
     FCommitMsgEdited: Boolean;
     FUpdatingFields: Boolean;
@@ -1338,6 +1338,8 @@ type
     FLblRepoInfo: TLabel;
     FLblScope: TLabel;
     FCmbScope: TComboBox;
+    FLblCustomRefs: TLabel;
+    FEditCustomRefs: TEdit;
     FLblFileName: TLabel;
     FEditFileName: TEdit;
     FLblPathPreview: TLabel;
@@ -1363,6 +1365,7 @@ type
     function SelectedScope: TGitHubCodeCommitScope;
     function SelectedFileName: string;
     function SelectedCommitMessage: string;
+    function SelectedCustomRefs: string;
   end;
 
 constructor TGitHubCodeCommitDialog.CreateDialog(AOwner: TComponent;
@@ -1383,8 +1386,8 @@ begin
   Caption := 'Commit Destination Text to GitHub';
   BorderStyle := bsDialog;
   Position := poOwnerFormCenter;
-  ClientWidth := UIScale(Self, 540);
-  ClientHeight := UIScale(Self, 286);
+  ClientWidth := UIScale(Self, 560);
+  ClientHeight := UIScale(Self, 326);
 
   BuildUI;
   ApplyDialogStyle(Self);
@@ -1453,12 +1456,27 @@ begin
     Inc(FScopeCount);
   end;
 
+  FCmbScope.Items.Add('Specific Verses / Chapters (merge into existing file)');
+  FScopeValues[FScopeCount] := gccCustomRefs;
+  Inc(FScopeCount);
+
   if FBookID > 0 then
     FCmbScope.ItemIndex := 1
   else
     FCmbScope.ItemIndex := 0;
 
-  Inc(Y, UIScale(Self, 38));
+  Inc(Y, UIScale(Self, 36));
+
+  FLblCustomRefs := TLabel.Create(Self);
+  FLblCustomRefs.Parent := Self;
+  FLblCustomRefs.Caption := 'Verses / Chapters:';
+  FLblCustomRefs.SetBounds(M, Y + UIScale(Self, 4), LW, UIScale(Self, 20));
+
+  FEditCustomRefs := TEdit.Create(Self);
+  FEditCustomRefs.Parent := Self;
+  FEditCustomRefs.TextHint := 'e.g. Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10';
+  FEditCustomRefs.SetBounds(FieldX, Y, FieldW, UIScale(Self, 26));
+  Inc(Y, UIScale(Self, 36));
 
   FLblFileName := TLabel.Create(Self);
   FLblFileName.Parent := Self;
@@ -1562,10 +1580,20 @@ begin
   Result := Trim(FEditCommitMsg.Text);
 end;
 
+function TGitHubCodeCommitDialog.SelectedCustomRefs: string;
+begin
+  Result := Trim(FEditCustomRefs.Text);
+end;
+
 procedure TGitHubCodeCommitDialog.ApplyDefaultFileNameForScope;
 var
   DefName: string;
+  IsCustom: Boolean;
 begin
+  IsCustom := (SelectedScope = gccCustomRefs);
+  FLblCustomRefs.Enabled := IsCustom;
+  FEditCustomRefs.Enabled := IsCustom;
+
   DefName := FormatCodeCommitFileName(SelectedScope, FBookID, FBookName,
     FChapter, FVerseNum, FLink.BaseFileName);
   FUpdatingFields := True;
@@ -1586,7 +1614,10 @@ begin
     CleanName := FormatCodeCommitFileName(SelectedScope, FBookID, FBookName,
       FChapter, FVerseNum, FLink.BaseFileName);
   RepoPath := ResolveCodeCommitRepoPath(FLink.BookCommitFolder, CleanName);
-  FLblPathPreview.Caption := 'Target path in repo: ' + RepoPath;
+  if SelectedScope = gccCustomRefs then
+    FLblPathPreview.Caption := 'Target path in repo: ' + RepoPath + ' (merges only the typed verses/chapters into existing file)'
+  else
+    FLblPathPreview.Caption := 'Target path in repo: ' + RepoPath;
 
   if not FCommitMsgEdited then
   begin
@@ -1624,7 +1655,19 @@ begin
 end;
 
 procedure TGitHubCodeCommitDialog.CommitClick(Sender: TObject);
+var
+  Ranges: TGitHubVerseRefRangeArray;
+  RefErr: string;
 begin
+  if SelectedScope = gccCustomRefs then
+  begin
+    if not ParseVerseReferenceList(FEditCustomRefs.Text, Ranges, RefErr) then
+    begin
+      MessageDlg(Caption, RefErr, mtWarning, [mbOK], 0);
+      FEditCustomRefs.SetFocus;
+      Exit;
+    end;
+  end;
   if SanitizeCustomCodeFileName(FEditFileName.Text) = '' then
   begin
     MessageDlg(Caption, 'Please enter a valid file name for this commit.',
@@ -1638,7 +1681,7 @@ end;
 function ShowGitHubCodeCommitDialog(AOwner: TComponent; AProject: TProject;
   AIni: TIniFile; BookID: Integer; const BookName: string;
   Chapter, VerseNum: Integer; out SelectedScope: TGitHubCodeCommitScope;
-  out FileName, CommitMessage: string): Boolean;
+  out FileName, CommitMessage, CustomRefsSpec: string): Boolean;
 var
   Dlg: TGitHubCodeCommitDialog;
 begin
@@ -1646,6 +1689,7 @@ begin
   SelectedScope := gccBook;
   FileName := '';
   CommitMessage := '';
+  CustomRefsSpec := '';
   Dlg := TGitHubCodeCommitDialog.CreateDialog(AOwner, AProject, AIni,
     BookID, BookName, Chapter, VerseNum);
   try
@@ -1654,6 +1698,7 @@ begin
       SelectedScope := Dlg.SelectedScope;
       FileName := Dlg.SelectedFileName;
       CommitMessage := Dlg.SelectedCommitMessage;
+      CustomRefsSpec := Dlg.SelectedCustomRefs;
       Result := True;
     end;
   finally

@@ -33,8 +33,18 @@ type
     gccEntireBible,
     gccBook,
     gccChapter,
-    gccVerse
+    gccVerse,
+    gccCustomRefs
   );
+
+  TGitHubVerseRefRange = record
+    BookID: Integer;
+    StartChapter: Integer;
+    StartVerse: Integer;
+    EndChapter: Integer;
+    EndVerse: Integer;
+  end;
+  TGitHubVerseRefRangeArray = array of TGitHubVerseRefRange;
 
   TGitHubProjectLink = record
     RepoUrl: string;
@@ -97,6 +107,12 @@ function PublishToGitHub(const Token: string; const Link: TGitHubProjectLink;
   Progress: TGitHubPublishProgressProc; out ResultSummary, ErrMsg: string): Boolean;
 
 function BookAbbreviationByID(BookID: Integer; const FallbackName: string = ''): string;
+function TryResolveBookIDFromToken(const Token: string; out BookID: Integer): Boolean;
+function ParseVerseReferenceList(const Spec: string;
+  out Ranges: TGitHubVerseRefRangeArray; out ErrMsg: string): Boolean;
+function VerseMatchesRefRanges(BookID, Chapter, VerseNum: Integer;
+  const Ranges: TGitHubVerseRefRangeArray): Boolean;
+function MergePlainDestinationText(const ExistingRemoteText, PatchText: string): string;
 function FormatBookCodeFileName(BookID: Integer; const BookName: string): string;
 function SanitizeCustomCodeFileName(const CustomName: string): string;
 function FormatCodeCommitFileName(Scope: TGitHubCodeCommitScope; BookID: Integer;
@@ -111,7 +127,8 @@ function CountBookTextChangedLines(const OldText, NewText: string): Integer;
 function BuildScopedPlainDestinationText(Project: TProject;
   Scope: TGitHubCodeCommitScope; BookID: Integer; const BookName: string;
   Chapter, VerseNum: Integer; out VerseCount: Integer; out ErrMsg: string;
-  UseInactiveDestination: Boolean = False): string;
+  UseInactiveDestination: Boolean = False;
+  const CustomRefsSpec: string = ''): string;
 function BuildBookPlainDestinationText(Project: TProject; BookID: Integer;
   const BookName: string; out VerseCount: Integer; out ErrMsg: string;
   UseInactiveDestination: Boolean = False): string;
@@ -123,7 +140,8 @@ function CommitScopedCodeToGitHub(Project: TProject; const Token: string;
   const CustomFileName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
   out RepoPath, FinalBranch, CommitUrl: string;
   out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
-  out ErrMsg: string; UseInactiveDestination: Boolean = False): Boolean;
+  out ErrMsg: string; UseInactiveDestination: Boolean = False;
+  const CustomRefsSpec: string = ''): Boolean;
 function CommitBookCodeToGitHub(Project: TProject; const Token: string;
   const Link: TGitHubProjectLink; BookID: Integer;
   const BookName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
@@ -1627,6 +1645,581 @@ begin
   end;
 end;
 
+function NormalizeBookLookupKey(const Raw: string): string;
+var
+  I: Integer;
+  C: Char;
+begin
+  Result := '';
+  for I := 1 to Length(Raw) do
+  begin
+    C := Raw[I];
+    if C in ['A'..'Z'] then
+      Result := Result + Chr(Ord(C) + 32)
+    else if C in ['a'..'z', '0'..'9'] then
+      Result := Result + C;
+  end;
+end;
+
+function TryResolveBookIDFromToken(const Token: string; out BookID: Integer): Boolean;
+var
+  K: string;
+  I: Integer;
+begin
+  Result := False;
+  BookID := 0;
+  K := NormalizeBookLookupKey(Token);
+  if K = '' then
+    Exit;
+
+  for I := 1 to 86 do
+    if NormalizeBookLookupKey(BookAbbreviationByID(I)) = K then
+    begin
+      BookID := I;
+      Exit(True);
+    end;
+
+  if (K = 'gen') or (K = 'ge') or (K = 'gn') or (K = 'genesis') then BookID := 1
+  else if (K = 'exo') or (K = 'ex') or (K = 'exod') or (K = 'exodus') then BookID := 2
+  else if (K = 'lev') or (K = 'le') or (K = 'lv') or (K = 'leviticus') then BookID := 3
+  else if (K = 'num') or (K = 'nu') or (K = 'nm') or (K = 'nb') or (K = 'numbers') then BookID := 4
+  else if (K = 'deu') or (K = 'deut') or (K = 'dt') or (K = 'deuteronomy') then BookID := 5
+  else if (K = 'jos') or (K = 'josh') or (K = 'joshua') then BookID := 6
+  else if (K = 'jdg') or (K = 'judg') or (K = 'jg') or (K = 'judges') then BookID := 7
+  else if (K = 'rut') or (K = 'ruth') or (K = 'ru') then BookID := 8
+  else if (K = '1sa') or (K = '1sam') or (K = '1sm') or (K = '1samuel') then BookID := 9
+  else if (K = '2sa') or (K = '2sam') or (K = '2sm') or (K = '2samuel') then BookID := 10
+  else if (K = '1ki') or (K = '1kgs') or (K = '1kg') or (K = '1kings') then BookID := 11
+  else if (K = '2ki') or (K = '2kgs') or (K = '2kg') or (K = '2kings') then BookID := 12
+  else if (K = '1ch') or (K = '1chr') or (K = '1chron') or (K = '1chronicles') then BookID := 13
+  else if (K = '2ch') or (K = '2chr') or (K = '2chron') or (K = '2chronicles') then BookID := 14
+  else if (K = 'ezr') or (K = 'ezra') then BookID := 15
+  else if (K = 'neh') or (K = 'nehemiah') then BookID := 16
+  else if (K = 'est') or (K = 'esth') or (K = 'esther') then BookID := 17
+  else if (K = 'job') or (K = 'jb') or (K = 'iob') then BookID := 18
+  else if (K = 'ps') or (K = 'psa') or (K = 'psm') or (K = 'psalm') or (K = 'psalms') then BookID := 19
+  else if (K = 'pro') or (K = 'prov') or (K = 'pr') or (K = 'proverbs') then BookID := 20
+  else if (K = 'ecc') or (K = 'eccl') or (K = 'eccles') or (K = 'ecclesiastes') or (K = 'qoh') then BookID := 21
+  else if (K = 'sng') or (K = 'song') or (K = 'sos') or (K = 'cant') or (K = 'songofsongs') or (K = 'songofsolomon') then BookID := 22
+  else if (K = 'isa') or (K = 'is') or (K = 'isaiah') or (K = 'esaias') then BookID := 23
+  else if (K = 'jer') or (K = 'je') or (K = 'jeremiah') or (K = 'ieremias') then BookID := 24
+  else if (K = 'lam') or (K = 'la') or (K = 'lamentations') then BookID := 25
+  else if (K = 'ezk') or (K = 'eze') or (K = 'ezek') or (K = 'ezekiel') then BookID := 26
+  else if (K = 'dan') or (K = 'da') or (K = 'dn') or (K = 'daniel') then BookID := 27
+  else if (K = 'hos') or (K = 'ho') or (K = 'hosea') then BookID := 28
+  else if (K = 'jol') or (K = 'joe') or (K = 'joel') then BookID := 29
+  else if (K = 'amo') or (K = 'am') or (K = 'amos') then BookID := 30
+  else if (K = 'oba') or (K = 'ob') or (K = 'obad') or (K = 'obadiah') then BookID := 31
+  else if (K = 'jon') or (K = 'jnh') or (K = 'jonah') then BookID := 32
+  else if (K = 'mic') or (K = 'mi') or (K = 'micah') then BookID := 33
+  else if (K = 'nam') or (K = 'nah') or (K = 'na') or (K = 'nahum') then BookID := 34
+  else if (K = 'hab') or (K = 'hb') or (K = 'habakkuk') then BookID := 35
+  else if (K = 'zep') or (K = 'zeph') or (K = 'zp') or (K = 'zephaniah') then BookID := 36
+  else if (K = 'hag') or (K = 'hg') or (K = 'haggai') then BookID := 37
+  else if (K = 'zec') or (K = 'zech') or (K = 'zc') or (K = 'zechariah') then BookID := 38
+  else if (K = 'mal') or (K = 'ml') or (K = 'malachi') then BookID := 39
+  else if (K = 'mat') or (K = 'matt') or (K = 'mt') or (K = 'matthew') then BookID := 40
+  else if (K = 'mrk') or (K = 'mar') or (K = 'mark') or (K = 'mk') then BookID := 41
+  else if (K = 'luk') or (K = 'luke') or (K = 'lk') then BookID := 42
+  else if (K = 'jhn') or (K = 'joh') or (K = 'john') or (K = 'jn') then BookID := 43
+  else if (K = 'act') or (K = 'acts') or (K = 'ac') then BookID := 44
+  else if (K = 'rom') or (K = 'ro') or (K = 'rm') or (K = 'romans') then BookID := 45
+  else if (K = '1co') or (K = '1cor') or (K = '1corinthians') then BookID := 46
+  else if (K = '2co') or (K = '2cor') or (K = '2corinthians') then BookID := 47
+  else if (K = 'gal') or (K = 'ga') or (K = 'galatians') then BookID := 48
+  else if (K = 'eph') or (K = 'ephesians') then BookID := 49
+  else if (K = 'php') or (K = 'phil') or (K = 'philippians') then BookID := 50
+  else if (K = 'col') or (K = 'colossians') then BookID := 51
+  else if (K = '1th') or (K = '1thess') or (K = '1thessalonians') then BookID := 52
+  else if (K = '2th') or (K = '2thess') or (K = '2thessalonians') then BookID := 53
+  else if (K = '1ti') or (K = '1tim') or (K = '1timothy') then BookID := 54
+  else if (K = '2ti') or (K = '2tim') or (K = '2timothy') then BookID := 55
+  else if (K = 'tit') or (K = 'titus') then BookID := 56
+  else if (K = 'phm') or (K = 'phlm') or (K = 'philemon') then BookID := 57
+  else if (K = 'heb') or (K = 'hebrews') then BookID := 58
+  else if (K = 'jas') or (K = 'jam') or (K = 'james') then BookID := 59
+  else if (K = '1pe') or (K = '1pet') or (K = '1peter') or (K = '1pt') then BookID := 60
+  else if (K = '2pe') or (K = '2pet') or (K = '2peter') or (K = '2pt') then BookID := 61
+  else if (K = '1jn') or (K = '1joh') or (K = '1john') or (K = '1jo') then BookID := 62
+  else if (K = '2jn') or (K = '2joh') or (K = '2john') or (K = '2jo') then BookID := 63
+  else if (K = '3jn') or (K = '3joh') or (K = '3john') or (K = '3jo') then BookID := 64
+  else if (K = 'jud') or (K = 'jude') then BookID := 65
+  else if (K = 'rev') or (K = 're') or (K = 'rv') or (K = 'revelation') or (K = 'apocalypse') then BookID := 66
+  else if (K = 'tob') or (K = 'tobit') then BookID := 67
+  else if (K = 'jdt') or (K = 'judith') then BookID := 68
+  else if (K = 'addesth') or (K = 'esg') then BookID := 69
+  else if (K = 'wis') or (K = 'wisdom') or (K = 'wisd') then BookID := 70
+  else if (K = 'sir') or (K = 'sirach') or (K = 'ecclus') then BookID := 71
+  else if (K = 'bar') or (K = 'baruch') or (K = 'barouch') then BookID := 72
+  else if (K = 'epjer') or (K = 'lje') or (K = 'letterofjeremiah') then BookID := 73
+  else if (K = 'prazar') or (K = 's3y') then BookID := 74
+  else if (K = 'sus') or (K = 'susanna') then BookID := 75
+  else if (K = 'bel') or (K = 'belandthedragon') then BookID := 76
+  else if (K = '1mac') or (K = '1macc') or (K = '1maccabees') then BookID := 77
+  else if (K = '2mac') or (K = '2macc') or (K = '2maccabees') then BookID := 78
+  else if (K = '1esd') or (K = '1esdras') then BookID := 79
+  else if (K = 'prman') or (K = 'man') or (K = 'prayerofmanasseh') then BookID := 80
+  else if (K = 'ps151') or (K = 'psalm151') then BookID := 81
+  else if (K = '3mac') or (K = '3macc') or (K = '3maccabees') then BookID := 82
+  else if (K = '2esd') or (K = '2esdras') then BookID := 83
+  else if (K = '4mac') or (K = '4macc') or (K = '4maccabees') then BookID := 84
+  else if (K = 'odes') or (K = 'ode') then BookID := 85
+  else if (K = 'pssol') or (K = 'psalmsofsolomon') then BookID := 86;
+
+  Result := BookID > 0;
+end;
+
+function SplitBookAndRefSpec(const Item: string; out BookPart, RefPart: string): Boolean;
+var
+  S: string;
+  I, FirstRefIdx: Integer;
+begin
+  Result := False;
+  BookPart := '';
+  RefPart := '';
+  S := Trim(Item);
+  if S = '' then
+    Exit;
+
+  { Skip optional leading book ordinal like "1 Sam", "2 Cor", "3 John" }
+  I := 1;
+  if (Length(S) >= 2) and (S[1] in ['1'..'4']) then
+  begin
+    Inc(I);
+    while (I <= Length(S)) and (S[I] = ' ') do
+      Inc(I);
+  end;
+
+  { If the entire item starts with a digit and has no letters, it is a continuation
+    using the previous book (e.g. "2:3-5" or "4-10"). }
+  FirstRefIdx := 0;
+  while I <= Length(S) do
+  begin
+    if S[I] in ['0'..'9'] then
+    begin
+      if (I = 1) or (S[I - 1] in [' ', #9]) then
+      begin
+        FirstRefIdx := I;
+        Break;
+      end;
+    end;
+    Inc(I);
+  end;
+
+  if FirstRefIdx > 1 then
+  begin
+    BookPart := Trim(Copy(S, 1, FirstRefIdx - 1));
+    RefPart := Trim(Copy(S, FirstRefIdx, MaxInt));
+    Result := True;
+  end
+  else if (FirstRefIdx = 1) then
+  begin
+    BookPart := '';
+    RefPart := S;
+    Result := True;
+  end
+  else
+  begin
+    { Book name only, e.g. "Gen" or "Jude" }
+    BookPart := S;
+    RefPart := '';
+    Result := True;
+  end;
+end;
+
+function ParseChapterVersePoint(const Part: string; out Chap, VerseNum: Integer;
+  out HasColon: Boolean): Boolean;
+var
+  S: string;
+  ColonPos: Integer;
+begin
+  Result := False;
+  Chap := 0;
+  VerseNum := 0;
+  HasColon := False;
+  S := Trim(Part);
+  if S = '' then
+    Exit;
+  ColonPos := Pos(':', S);
+  if ColonPos > 0 then
+  begin
+    HasColon := True;
+    Result := TryStrToInt(Trim(Copy(S, 1, ColonPos - 1)), Chap) and
+      TryStrToInt(Trim(Copy(S, ColonPos + 1, MaxInt)), VerseNum) and
+      (Chap > 0) and (VerseNum > 0);
+  end
+  else
+  begin
+    Result := TryStrToInt(S, Chap) and (Chap > 0);
+    VerseNum := 0;
+  end;
+end;
+
+function ParseVerseReferenceList(const Spec: string;
+  out Ranges: TGitHubVerseRefRangeArray; out ErrMsg: string): Boolean;
+var
+  CleanSpec, Item, BookPart, RefPart, LeftPart, RightPart: string;
+  Items: TStringArray;
+  I, DashPos, LastBookID, LastChap, CurBook: Integer;
+  LastHadVerse, LeftHasColon, RightHasColon: Boolean;
+  R: TGitHubVerseRefRange;
+  SC, SV, EC, EV: Integer;
+begin
+  Result := False;
+  SetLength(Ranges, 0);
+  ErrMsg := '';
+  CleanSpec := Trim(Spec);
+  if CleanSpec = '' then
+  begin
+    ErrMsg := 'Enter at least one verse or chapter reference (e.g. Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10).';
+    Exit;
+  end;
+
+  CleanSpec := StringReplace(CleanSpec, ';', ',', [rfReplaceAll]);
+  Items := CleanSpec.Split(',');
+  LastBookID := 0;
+  LastChap := 0;
+  LastHadVerse := False;
+
+  for I := 0 to High(Items) do
+  begin
+    Item := Trim(Items[I]);
+    if Item = '' then
+      Continue;
+
+    if not SplitBookAndRefSpec(Item, BookPart, RefPart) then
+    begin
+      ErrMsg := Format('Could not parse reference "%s".', [Item]);
+      Exit;
+    end;
+
+    if BookPart <> '' then
+    begin
+      if not TryResolveBookIDFromToken(BookPart, CurBook) then
+      begin
+        ErrMsg := Format('Unknown Bible book "%s" in "%s".', [BookPart, Item]);
+        Exit;
+      end;
+      LastBookID := CurBook;
+      LastChap := 0;
+      LastHadVerse := False;
+    end
+    else
+    begin
+      if LastBookID <= 0 then
+      begin
+        ErrMsg := Format('Missing book name before "%s".', [Item]);
+        Exit;
+      end;
+      CurBook := LastBookID;
+    end;
+
+    FillChar(R, SizeOf(R), 0);
+    R.BookID := CurBook;
+
+    if RefPart = '' then
+    begin
+      { Whole book }
+      R.StartChapter := 0;
+      R.StartVerse := 0;
+      R.EndChapter := 0;
+      R.EndVerse := 0;
+      LastChap := 0;
+      LastHadVerse := False;
+    end
+    else
+    begin
+      DashPos := Pos('-', RefPart);
+      if DashPos > 0 then
+      begin
+        LeftPart := Trim(Copy(RefPart, 1, DashPos - 1));
+        RightPart := Trim(Copy(RefPart, DashPos + 1, MaxInt));
+        if not ParseChapterVersePoint(LeftPart, SC, SV, LeftHasColon) then
+        begin
+          ErrMsg := Format('Invalid start reference in "%s".', [Item]);
+          Exit;
+        end;
+        if not ParseChapterVersePoint(RightPart, EC, EV, RightHasColon) then
+        begin
+          ErrMsg := Format('Invalid end reference in "%s".', [Item]);
+          Exit;
+        end;
+
+        if LeftHasColon and (not RightHasColon) then
+        begin
+          { Same-chapter verse range: Gen 1:1-5 }
+          R.StartChapter := SC;
+          R.StartVerse := SV;
+          R.EndChapter := SC;
+          R.EndVerse := EC;
+          LastChap := SC;
+          LastHadVerse := True;
+        end
+        else if LeftHasColon and RightHasColon then
+        begin
+          { Cross-chapter verse range: Gen 1:28-2:3 }
+          R.StartChapter := SC;
+          R.StartVerse := SV;
+          R.EndChapter := EC;
+          R.EndVerse := EV;
+          LastChap := EC;
+          LastHadVerse := True;
+        end
+        else if (not LeftHasColon) and (not RightHasColon) then
+        begin
+          if (BookPart = '') and LastHadVerse and (LastChap > 0) then
+          begin
+            { Continuation verse range in same chapter: Gen 1:1-5, 8-10 }
+            R.StartChapter := LastChap;
+            R.StartVerse := SC;
+            R.EndChapter := LastChap;
+            R.EndVerse := EC;
+          end
+          else
+          begin
+            { Chapter range: Rev 4-10 }
+            R.StartChapter := SC;
+            R.StartVerse := 0;
+            R.EndChapter := EC;
+            R.EndVerse := 0;
+            LastChap := EC;
+            LastHadVerse := False;
+          end;
+        end
+        else
+        begin
+          { Chapter to Chapter:Verse: e.g. Gen 1-2:3 }
+          R.StartChapter := SC;
+          R.StartVerse := 1;
+          R.EndChapter := EC;
+          R.EndVerse := EV;
+          LastChap := EC;
+          LastHadVerse := True;
+        end;
+
+        if (R.StartChapter > R.EndChapter) or
+           ((R.StartChapter = R.EndChapter) and (R.StartVerse > 0) and (R.EndVerse > 0) and (R.StartVerse > R.EndVerse)) then
+        begin
+          ErrMsg := Format('Reference range "%s" has start after end.', [Item]);
+          Exit;
+        end;
+      end
+      else
+      begin
+        if not ParseChapterVersePoint(RefPart, SC, SV, LeftHasColon) then
+        begin
+          ErrMsg := Format('Invalid reference "%s".', [Item]);
+          Exit;
+        end;
+        if LeftHasColon then
+        begin
+          { Single verse: Exo 1:2 }
+          R.StartChapter := SC;
+          R.StartVerse := SV;
+          R.EndChapter := SC;
+          R.EndVerse := SV;
+          LastChap := SC;
+          LastHadVerse := True;
+        end
+        else if (BookPart = '') and LastHadVerse and (LastChap > 0) then
+        begin
+          { Continuation single verse in same chapter: Gen 1:1-5, 8 }
+          R.StartChapter := LastChap;
+          R.StartVerse := SC;
+          R.EndChapter := LastChap;
+          R.EndVerse := SC;
+        end
+        else
+        begin
+          { Whole single chapter: Matt 5 }
+          R.StartChapter := SC;
+          R.StartVerse := 0;
+          R.EndChapter := SC;
+          R.EndVerse := 0;
+          LastChap := SC;
+          LastHadVerse := False;
+        end;
+      end;
+    end;
+
+    SetLength(Ranges, Length(Ranges) + 1);
+    Ranges[High(Ranges)] := R;
+  end;
+
+  if Length(Ranges) = 0 then
+  begin
+    ErrMsg := 'Enter at least one verse or chapter reference.';
+    Exit;
+  end;
+  Result := True;
+end;
+
+function VerseMatchesRefRanges(BookID, Chapter, VerseNum: Integer;
+  const Ranges: TGitHubVerseRefRangeArray): Boolean;
+var
+  I: Integer;
+  R: TGitHubVerseRefRange;
+  CurPos, StartPos, EndPos: Int64;
+begin
+  Result := False;
+  for I := 0 to High(Ranges) do
+  begin
+    R := Ranges[I];
+    if R.BookID <> BookID then
+      Continue;
+    if R.StartChapter <= 0 then
+      Exit(True);
+    if (R.StartVerse <= 0) and (R.EndVerse <= 0) then
+    begin
+      if (Chapter >= R.StartChapter) and (Chapter <= R.EndChapter) then
+        Exit(True);
+    end
+    else
+    begin
+      CurPos := Int64(Chapter) * 10000 + Int64(VerseNum);
+      if R.StartVerse > 0 then
+        StartPos := Int64(R.StartChapter) * 10000 + Int64(R.StartVerse)
+      else
+        StartPos := Int64(R.StartChapter) * 10000;
+      if R.EndVerse > 0 then
+        EndPos := Int64(R.EndChapter) * 10000 + Int64(R.EndVerse)
+      else
+        EndPos := Int64(R.EndChapter) * 10000 + 9999;
+      if (CurPos >= StartPos) and (CurPos <= EndPos) then
+        Exit(True);
+    end;
+  end;
+end;
+
+function TryParseBookVerseLineKey(const Line: string;
+  out BookID, Chapter, VerseNum: Integer): Boolean;
+var
+  S, Tok1, Tok2: string;
+  Sp1, Sp2, ColonPos: Integer;
+begin
+  Result := False;
+  BookID := 0;
+  Chapter := 0;
+  VerseNum := 0;
+  S := Trim(Line);
+  if S = '' then
+    Exit;
+  Sp1 := Pos(' ', S);
+  if Sp1 <= 1 then
+    Exit;
+  Tok1 := Copy(S, 1, Sp1 - 1);
+  if not TryResolveBookIDFromToken(Tok1, BookID) then
+    Exit;
+  S := TrimLeft(Copy(S, Sp1 + 1, MaxInt));
+  Sp2 := Pos(' ', S);
+  if Sp2 > 1 then
+    Tok2 := Copy(S, 1, Sp2 - 1)
+  else
+    Tok2 := S;
+  ColonPos := Pos(':', Tok2);
+  if ColonPos <= 1 then
+    Exit;
+  Result := TryStrToInt(Copy(Tok2, 1, ColonPos - 1), Chapter) and
+    TryStrToInt(Copy(Tok2, ColonPos + 1, MaxInt), VerseNum) and
+    (Chapter > 0) and (VerseNum > 0);
+end;
+
+function MakeVerseSortKey(BookID, Chapter, VerseNum: Integer): Int64;
+begin
+  Result := Int64(BookID) * 100000000 + Int64(Chapter) * 10000 + Int64(VerseNum);
+end;
+
+function MergePlainDestinationText(const ExistingRemoteText, PatchText: string): string;
+type
+  TMergeLine = record
+    HasKey: Boolean;
+    SortKey: Int64;
+    TextLine: string;
+  end;
+var
+  ExistingLines, PatchLines, OutLines: TStringList;
+  Items: array of TMergeLine;
+  I, J, InsertPos, B, C, V: Integer;
+  LineText: string;
+  Key: Int64;
+  Found: Boolean;
+begin
+  if Trim(ExistingRemoteText) = '' then
+    Exit(StringReplace(StringReplace(PatchText, #13#10, #10, [rfReplaceAll]), #13, #10, [rfReplaceAll]));
+
+  ExistingLines := TStringList.Create;
+  PatchLines := TStringList.Create;
+  OutLines := TStringList.Create;
+  try
+    ExistingLines.LineBreak := #10;
+    PatchLines.LineBreak := #10;
+    OutLines.LineBreak := #10;
+
+    ExistingLines.Text := StringReplace(StringReplace(ExistingRemoteText, #13#10, #10, [rfReplaceAll]), #13, #10, [rfReplaceAll]);
+    if (ExistingLines.Count > 0) and (ExistingLines[ExistingLines.Count - 1] = '') then
+      ExistingLines.Delete(ExistingLines.Count - 1);
+
+    PatchLines.Text := StringReplace(StringReplace(PatchText, #13#10, #10, [rfReplaceAll]), #13, #10, [rfReplaceAll]);
+    if (PatchLines.Count > 0) and (PatchLines[PatchLines.Count - 1] = '') then
+      PatchLines.Delete(PatchLines.Count - 1);
+
+    SetLength(Items, ExistingLines.Count);
+    for I := 0 to ExistingLines.Count - 1 do
+    begin
+      Items[I].TextLine := ExistingLines[I];
+      Items[I].HasKey := TryParseBookVerseLineKey(ExistingLines[I], B, C, V);
+      if Items[I].HasKey then
+        Items[I].SortKey := MakeVerseSortKey(B, C, V)
+      else
+        Items[I].SortKey := -1;
+    end;
+
+    for I := 0 to PatchLines.Count - 1 do
+    begin
+      LineText := PatchLines[I];
+      if Trim(LineText) = '' then
+        Continue;
+      if not TryParseBookVerseLineKey(LineText, B, C, V) then
+        Continue;
+      Key := MakeVerseSortKey(B, C, V);
+
+      Found := False;
+      for J := 0 to High(Items) do
+        if Items[J].HasKey and (Items[J].SortKey = Key) then
+        begin
+          Items[J].TextLine := LineText;
+          Found := True;
+          Break;
+        end;
+
+      if not Found then
+      begin
+        InsertPos := Length(Items);
+        for J := 0 to High(Items) do
+          if Items[J].HasKey and (Items[J].SortKey > Key) then
+          begin
+            InsertPos := J;
+            Break;
+          end;
+        SetLength(Items, Length(Items) + 1);
+        for J := High(Items) downto InsertPos + 1 do
+          Items[J] := Items[J - 1];
+        Items[InsertPos].HasKey := True;
+        Items[InsertPos].SortKey := Key;
+        Items[InsertPos].TextLine := LineText;
+      end;
+    end;
+
+    for I := 0 to High(Items) do
+      OutLines.Add(Items[I].TextLine);
+    Result := OutLines.Text;
+  finally
+    OutLines.Free;
+    PatchLines.Free;
+    ExistingLines.Free;
+  end;
+end;
+
 function FormatBookCodeFileName(BookID: Integer; const BookName: string): string;
 var
   CleanName: string;
@@ -1695,6 +2288,18 @@ begin
       Result := Format('%s %d', [FormatBookCodeFileName(BookID, BookName), Chapter]);
     gccVerse:
       Result := Format('%s %d-%d', [FormatBookCodeFileName(BookID, BookName), Chapter, VerseNum]);
+    gccCustomRefs:
+      begin
+        if BookID > 0 then
+          Result := FormatBookCodeFileName(BookID, BookName)
+        else
+        begin
+          Base := SanitizeCustomCodeFileName(BibleBaseName);
+          if Base = '' then
+            Base := 'Bible';
+          Result := Base;
+        end;
+      end;
   else
     Result := FormatBookCodeFileName(BookID, BookName);
   end;
@@ -1797,10 +2402,11 @@ end;
 function BuildScopedPlainDestinationText(Project: TProject;
   Scope: TGitHubCodeCommitScope; BookID: Integer; const BookName: string;
   Chapter, VerseNum: Integer; out VerseCount: Integer; out ErrMsg: string;
-  UseInactiveDestination: Boolean): string;
+  UseInactiveDestination: Boolean; const CustomRefsSpec: string): string;
 var
   Refs, Texts, OutLines: TStringList;
   Parts: TStringArray;
+  Ranges: TGitHubVerseRefRangeArray;
   I, VBook, Chap, VNum: Integer;
   Abbrev: string;
   FilterBook, FilterChap, FilterVerse: Integer;
@@ -1808,6 +2414,7 @@ begin
   Result := '';
   VerseCount := 0;
   ErrMsg := '';
+  SetLength(Ranges, 0);
   if not Assigned(Project) then
   begin
     ErrMsg := 'No project is open.';
@@ -1849,6 +2456,19 @@ begin
         FilterChap := Chapter;
         FilterVerse := VerseNum;
       end;
+    gccCustomRefs:
+      begin
+        if not ParseVerseReferenceList(CustomRefsSpec, Ranges, ErrMsg) then
+          Exit;
+        { Optimize DB scan if all ranges target one single book }
+        FilterBook := Ranges[0].BookID;
+        for I := 1 to High(Ranges) do
+          if Ranges[I].BookID <> FilterBook then
+          begin
+            FilterBook := 0;
+            Break;
+          end;
+      end;
   end;
 
   Refs := TStringList.Create;
@@ -1864,7 +2484,9 @@ begin
       if (Length(Parts) = 3) and TryStrToInt(Parts[0], VBook) and
          TryStrToInt(Parts[1], Chap) and TryStrToInt(Parts[2], VNum) then
       begin
-        if Scope = gccEntireBible then
+        if (Scope = gccCustomRefs) and (not VerseMatchesRefRanges(VBook, Chap, VNum, Ranges)) then
+          Continue;
+        if Scope in [gccEntireBible, gccCustomRefs] then
           Abbrev := BookAbbreviationByID(VBook)
         else
           Abbrev := BookAbbreviationByID(VBook, BookName);
@@ -1964,9 +2586,10 @@ function CommitScopedCodeToGitHub(Project: TProject; const Token: string;
   const CustomFileName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
   out RepoPath, FinalBranch, CommitUrl: string;
   out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
-  out ErrMsg: string; UseInactiveDestination: Boolean): Boolean;
+  out ErrMsg: string; UseInactiveDestination: Boolean;
+  const CustomRefsSpec: string): Boolean;
 var
-  Owner, Repo, TargetBranch, NewText, RemoteText, CommitSha, MsgToUse: string;
+  Owner, Repo, TargetBranch, NewText, FinalText, RemoteText, CommitSha, MsgToUse: string;
   TempDir, TempFile, FileName, ScopeDesc: string;
   RemoteExists: Boolean;
   LocalPaths, RepoPaths: TStringList;
@@ -1996,7 +2619,7 @@ begin
   end;
 
   NewText := BuildScopedPlainDestinationText(Project, Scope, BookID, BookName,
-    Chapter, VerseNum, VerseCount, ErrMsg, UseInactiveDestination);
+    Chapter, VerseNum, VerseCount, ErrMsg, UseInactiveDestination, CustomRefsSpec);
   if ErrMsg <> '' then
     Exit;
   if VerseCount = 0 then
@@ -2006,6 +2629,7 @@ begin
       gccBook: ScopeDesc := BookName;
       gccChapter: ScopeDesc := Format('%s %d', [BookName, Chapter]);
       gccVerse: ScopeDesc := Format('%s %d:%d', [BookName, Chapter, VerseNum]);
+      gccCustomRefs: ScopeDesc := Trim(CustomRefsSpec);
     else
       ScopeDesc := BookName;
     end;
@@ -2048,7 +2672,12 @@ begin
        RemoteExists, RemoteText, ErrMsg) then
     Exit;
 
-  if RemoteExists and (NormalizeLFText(RemoteText) = NormalizeLFText(NewText)) then
+  if RemoteExists and (Scope = gccCustomRefs) then
+    FinalText := MergePlainDestinationText(RemoteText, NewText)
+  else
+    FinalText := NewText;
+
+  if RemoteExists and (NormalizeLFText(RemoteText) = NormalizeLFText(FinalText)) then
   begin
     NoChanges := True;
     ChangedLines := 0;
@@ -2057,7 +2686,7 @@ begin
   end;
 
   if RemoteExists then
-    ChangedLines := CountBookTextChangedLines(RemoteText, NewText)
+    ChangedLines := CountBookTextChangedLines(RemoteText, FinalText)
   else
     ChangedLines := VerseCount;
 
@@ -2077,7 +2706,7 @@ begin
   LocalPaths := TStringList.Create;
   RepoPaths := TStringList.Create;
   try
-    RawBytes := NormalizeLFText(NewText);
+    RawBytes := NormalizeLFText(FinalText);
     FS := TFileStream.Create(TempFile, fmCreate);
     try
       if Length(RawBytes) > 0 then

@@ -17,6 +17,8 @@ type
     procedure TestCountBookTextChangedLines;
     procedure TestFormatCodeCommitFileNameScopes;
     procedure TestSanitizeCustomCodeFileNameAndRepoPath;
+    procedure TestParseVerseReferenceListAndMatching;
+    procedure TestMergePlainDestinationTextPreservesUntouchedAndOrdersNew;
   end;
 
 implementation
@@ -93,6 +95,54 @@ begin
   AssertEquals('safe/file', SanitizeCustomCodeFileName('../safe/../file'));
   AssertEquals('books/MyCustomName', ResolveCodeCommitRepoPath('books', 'MyCustomName'));
   AssertEquals('MyCustomName', ResolveCodeCommitRepoPath('', 'MyCustomName'));
+end;
+
+procedure TGitHubBookCommitTest.TestParseVerseReferenceListAndMatching;
+var
+  Ranges: TGitHubVerseRefRangeArray;
+  ErrMsg: string;
+begin
+  AssertTrue(ParseVerseReferenceList('Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10', Ranges, ErrMsg));
+  AssertEquals('', ErrMsg);
+  AssertEquals(4, Length(Ranges));
+
+  AssertTrue(VerseMatchesRefRanges(1, 1, 1, Ranges));
+  AssertTrue(VerseMatchesRefRanges(1, 1, 5, Ranges));
+  AssertFalse(VerseMatchesRefRanges(1, 1, 6, Ranges));
+  AssertTrue(VerseMatchesRefRanges(2, 1, 2, Ranges));
+  AssertFalse(VerseMatchesRefRanges(2, 1, 3, Ranges));
+  AssertTrue(VerseMatchesRefRanges(40, 5, 1, Ranges));
+  AssertTrue(VerseMatchesRefRanges(40, 5, 48, Ranges));
+  AssertFalse(VerseMatchesRefRanges(40, 6, 1, Ranges));
+  AssertTrue(VerseMatchesRefRanges(66, 4, 1, Ranges));
+  AssertTrue(VerseMatchesRefRanges(66, 10, 11, Ranges));
+  AssertFalse(VerseMatchesRefRanges(66, 11, 1, Ranges));
+
+  AssertFalse(ParseVerseReferenceList('NotABook 1:1', Ranges, ErrMsg));
+  AssertTrue(ErrMsg <> '');
+end;
+
+procedure TGitHubBookCommitTest.TestMergePlainDestinationTextPreservesUntouchedAndOrdersNew;
+var
+  RemoteText, PatchText, Merged: string;
+begin
+  RemoteText :=
+    'Gen 1:1 Old verse one.' + #10 +
+    'Gen 1:2 Untouched verse two.' + #10 +
+    'Gen 1:4 Untouched verse four.' + #10;
+  PatchText :=
+    'Gen 1:1 Updated verse one.' + #10 +
+    'Gen 1:3 Inserted verse three.' + #10 +
+    'Exod 1:2 Inserted Exodus verse.' + #10;
+
+  Merged := MergePlainDestinationText(RemoteText, PatchText);
+  AssertEquals(
+    'Gen 1:1 Updated verse one.' + #10 +
+    'Gen 1:2 Untouched verse two.' + #10 +
+    'Gen 1:3 Inserted verse three.' + #10 +
+    'Gen 1:4 Untouched verse four.' + #10 +
+    'Exod 1:2 Inserted Exodus verse.' + #10,
+    Merged);
 end;
 
 initialization
