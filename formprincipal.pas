@@ -6478,7 +6478,7 @@ procedure TMainForm.CommitBookGitHubClick(Sender: TObject);
 var
   Link: TGitHubProjectLink;
   Scope: TGitHubCodeCommitScope;
-  Tok, SourceLbl, RepoOwner, Repo, BookName, CustomFileName, RepoPath: string;
+  Tok, SourceLbl, RepoOwner, Repo, BookName, CustomFileName, CustomRefsSpec, RepoPath: string;
   CommitMsg, FinalBranch, CommitUrl, ErrMsg, DestLabel: string;
   BookID, ChapNum, VerseNum, VerseCount, ChangedLines: Integer;
   NoChanges: Boolean;
@@ -6523,7 +6523,7 @@ begin
   end;
 
   if not ShowGitHubCodeCommitDialog(Self, CurrentProject, opts, BookID,
-       BookName, ChapNum, VerseNum, Scope, CustomFileName, CommitMsg) then
+       BookName, ChapNum, VerseNum, Scope, CustomFileName, CommitMsg, CustomRefsSpec) then
     Exit;
 
   { Reload link & token in case the user changed them via GitHub Settings... }
@@ -6543,7 +6543,7 @@ begin
     if not CommitScopedCodeToGitHub(CurrentProject, Tok, Link, Scope, BookID,
          BookName, ChapNum, VerseNum, CustomFileName, CommitMsg, nil,
          RepoPath, FinalBranch, CommitUrl, VerseCount, ChangedLines,
-         NoChanges, ErrMsg) then
+         NoChanges, ErrMsg, False, CustomRefsSpec) then
     begin
       ThemedMessageDlg('Commit Destination Text to GitHub',
         'Could not commit ' + RepoPath + ':' + LineEnding + LineEnding + ErrMsg,

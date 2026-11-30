@@ -6,6 +6,11 @@
 
 ## Version History
 
+### 0. Version 2.0.0.026 (2026-11-30) - Specific Verses / Chapters Merge Commits to GitHub
+
+* **Specific Verses / Chapters commit mode (`github_publisher.pas`, `form_github_publish.pas`, `formprincipal.pas`):** Added **Specific Verses / Chapters (merge into existing file)** to the **Commit Destination Text to GitHub** dialog. Supports multiple comma- or semicolon-separated verse/chapter/book references (e.g., `Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10`, up to all Bible verses), defaulting the file name to the current book (editable) and merging updated/inserted verses in canonical order into the existing GitHub file while leaving all other verses untouched.
+* **Tests (`tests/github_book_commit_test.pas`):** Added unit tests for multi-reference parsing, range matching, and canonical remote-file merging.
+
 ### 0. Version 2.0.0.025 (2026-11-30) - Scoped GitHub Code Commit & Custom File Names
 
 * **Commit scope & custom file name (`form_github_publish.pas`, `github_publisher.pas`, `Project.pas`, `formprincipal.pas`):** Replaced the single-line commit prompt with a themed **Commit Destination Text to GitHub** dialog supporting **Entire Bible**, **Current Book**, **Current Chapter**, or **Current Verse**, plus an editable **File name** field (with live repo path preview and quick access to **GitHub Settings...**) so you can name new files for new commits.
