@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.030 (64-bit Edition) - 2026-11-30
+- Fixed: USFM and USFX exports now track ActiveIndent across verses so continuation verses repeating <PI1..4> without a <CM>/<CI>/<CL> boundary stay inline inside the open \pi* / <p sfm="pi*"> paragraph instead of starting a new paragraph on every verse.
+
 Version 2.0.0.029 (64-bit Edition) - 2026-11-30
 - Fixed: USFX export now emits full paragraph, indent, poetry, and heading-level tags (<p sfm="p|m|pi1..3">, <q level="1..4" sfm="q1..4">, <s level="1..3">) matching theWord syntax instead of stripping <CM>/<CL>/<CI>/<PI*> tags.
 - Improved: USFM 3.0 export now distinguishes <CI> from <CM>, carries trailing <PI*> indents across verse boundaries, preserves <PF1..3> first-line indents, and converts mid-verse <PI*> tags.

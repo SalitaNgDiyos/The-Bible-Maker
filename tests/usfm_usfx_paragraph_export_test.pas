@@ -12,6 +12,7 @@ type
   published
     procedure TestUSFMExportsParagraphIndentHeadingAndTrailingCarry;
     procedure TestUSFXExportsParagraphIndentPoetryAndHeadingLevels;
+    procedure TestContinuationPIVersesStayInlineInUSFMAndUSFX;
   end;
 
 implementation
@@ -102,6 +103,80 @@ begin
     AssertTrue('Expected closing </p>', Pos('</p>', Txt) > 0);
     AssertTrue('Expected closing </q>', Pos('</q>', Txt) > 0);
     AssertTrue('Expected closing </usfx>', Pos('</usfx>', Txt) > 0);
+  finally
+    Refs.Free;
+    Verses.Free;
+    if DirectoryExists(TempDir) then
+      DeleteDirectory(TempDir, False);
+  end;
+end;
+
+function CountOccurrences(const SubStr, Text: string): Integer;
+var
+  P: Integer;
+begin
+  Result := 0;
+  P := Pos(SubStr, Text);
+  while P > 0 do
+  begin
+    Inc(Result);
+    P := Pos(SubStr, Copy(Text, P + Length(SubStr), MaxInt));
+    if P > 0 then
+      { restart using PosEx via loop below }
+      Break;
+  end;
+  { exact PosEx loop }
+  Result := 0;
+  P := 1;
+  while P <= Length(Text) do
+  begin
+    P := Pos(SubStr, Copy(Text, P, MaxInt)) + P - 1;
+    if (P < 1) or (Copy(Text, P, Length(SubStr)) <> SubStr) then
+      Break;
+    Inc(Result);
+    Inc(P, Length(SubStr));
+  end;
+end;
+
+procedure TUSFMUSFXParagraphExportTest.TestContinuationPIVersesStayInlineInUSFMAndUSFX;
+var
+  Verses, Refs: TStringList;
+  TempDir, UsfmFile, UsfxFile, UsfmTxt, UsfxTxt: string;
+begin
+  TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'tbm-pi-cont-test-' + IntToStr(GetTickCount64);
+  ForceDirectories(TempDir);
+  Verses := TStringList.Create;
+  Refs := TStringList.Create;
+  try
+    { Simulates Genesis 9:1-4: v1 normal, v2 enters <PI1>, v3 continues <PI1> without <CM>,
+      v4 returns to Indent = 0 without <CM>. }
+    Refs.Add('1,9,1');
+    Verses.Add('<CM>And God blessed Noah.');
+    Refs.Add('1,9,2');
+    Verses.Add('<PI1>And the fear of you shall be upon every beast.');
+    Refs.Add('1,9,3');
+    Verses.Add('<PI1>Every moving thing that lives shall be food for you.');
+    Refs.Add('1,9,4');
+    Verses.Add('But flesh with its life you shall not eat.');
+
+    UsfmFile := IncludeTrailingPathDelimiter(TempDir) + 'gen9.usfm';
+    TESwordModule.ExportUSFMBible(Verses, Refs, UsfmFile, 'title=Test', True, False);
+    UsfmTxt := ReadWholeFile(UsfmFile);
+
+    AssertEquals('USFM should emit \pi1 only once for v2-v3 continuation', 1,
+      CountOccurrences('\pi1', UsfmTxt));
+    AssertTrue('USFM should reopen \p when v4 returns to indent 0',
+      CountOccurrences('\p' + LineEnding, UsfmTxt) + CountOccurrences('\p' + #10, UsfmTxt) >= 2);
+
+    UsfxFile := IncludeTrailingPathDelimiter(TempDir) + 'gen9.usfx';
+    TESwordModule.ExportUSFXBible(Verses, Refs, UsfxFile, 'title=Test', True, False);
+    UsfxTxt := ReadWholeFile(UsfxFile);
+
+    AssertEquals('USFX should emit <p sfm="pi1"> only once for v2-v3 continuation', 1,
+      CountOccurrences('<p sfm="pi1">', UsfxTxt));
+    AssertEquals('USFX should open <p sfm="p"> twice (v1 and v4 return to indent 0)', 2,
+      CountOccurrences('<p sfm="p">', UsfxTxt));
   finally
     Refs.Free;
     Verses.Free;

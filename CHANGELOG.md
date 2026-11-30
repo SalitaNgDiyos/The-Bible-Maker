@@ -6,6 +6,11 @@
 
 ## Version History
 
+### 0. Version 2.0.0.030 (2026-11-30) - Fix Repeated Indented Paragraph Breaks on Continuation Verses
+
+* **USFM & USFX export (`esword_usfm.pas`):** Tracked `ActiveIndent` across verses within each chapter (resetting at each chapter and updating whenever a paragraph/block opens or closes). Continuation verses repeating `<PI1..4>` with no `<CM>`/`<CI>`/`<CL>` boundary now stay inline inside the already-open `\pi*` / `<p sfm="pi*">` paragraph instead of starting a new paragraph on every verse, while entering or leaving an indented block (`Indent <> ActiveIndent`) still opens the appropriate paragraph cleanly.
+* **Tests (`tests/usfm_usfx_paragraph_export_test.pas`):** Added regression test verifying that repeated `<PI1>` continuation verses emit only one `\pi1` (USFM) and one `<p sfm="pi1">` (USFX) and reopen `\p` / `<p sfm="p">` when returning to indent 0.
+
 ### 0. Version 2.0.0.029 (2026-11-30) - USFM & USFX Paragraph/Indent Export Parity
 
 * **USFX export (`esword_usfm.pas`):** Upgraded `ExportUSFXBible` to emit full paragraph, indent, poetry, and heading-level markup (`<p sfm="p">`, `<p sfm="m">`, `<p sfm="pi1..3">`, `<q level="1..4" sfm="q1..4">`, `<s level="1..3">`) for leading, mid-verse, and trailing theWord tags instead of stripping `<CM>/<CL>/<CI>/<PI*>` into spaces.
