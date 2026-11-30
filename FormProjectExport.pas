@@ -67,6 +67,8 @@ type
     FMemoDest2: TMemo;
     FExportingDestination: Integer;
     procedure EnsureDestinationTabs;
+    procedure DestChoiceChange(Sender: TObject);
+    procedure DestPagesChange(Sender: TObject);
     procedure LayoutDestinationTab(Sender: TObject);
     function Destination2Available: Boolean;
     function DestinationMemo(Destination: Integer): TMemo;
@@ -1195,6 +1197,11 @@ begin
   RefreshPropertiesPreview(0, True);
   RefreshPropertiesPreview(1, True);
   RefreshPropertiesPreview(2, True);
+  if Destination2Available then
+  begin
+    LayoutDestinationTab(FDestTabs[0]);
+    LayoutDestinationTab(FDestTabs[1]);
+  end;
   if Assigned(ExportPageControl) then
   begin
     ActiveIdx := ExportPageControl.ActivePageIndex;
@@ -1342,13 +1349,17 @@ begin
   begin
     LoadDestinationSettings(1);
     LoadDestinationSettings(2);
+    for Index := 0 to 4 do
+      if Assigned(FDestChecks[0, Index]) and Assigned(FDestChecks[1, Index]) then
+        FDestChecks[1, Index].Caption := FDestChecks[0, Index].Caption;
+    if Assigned(FLblDest2) and Assigned(LblTaggedDestinationProperties) then
+      FLblDest2.Caption := LblTaggedDestinationProperties.Caption;
   end;
   if Assigned(FDestPages) then
   begin
     FDestChoice.Visible := Destination2Available;
     FDestTabs[1].TabVisible := Destination2Available;
     FDestPages.ShowTabs := Destination2Available;
-    FDestPages.ActivePageIndex := 0;
     FDestChoice.Caption := SExportDestinationChoice;
     FDestChoice.Items[0] := SExportDestination1;
     FDestChoice.Items[1] := SExportDestination2;
@@ -1358,6 +1369,14 @@ begin
     FDestChoice.ItemIndex := StrToIntDef(FProject.GetInfo(SDestinationChoiceKey), 3) - 1;
     if (FDestChoice.ItemIndex < 0) or (FDestChoice.ItemIndex > 2) then
       FDestChoice.ItemIndex := 2;
+    if not Destination2Available then
+      FDestPages.ActivePageIndex := 0
+    else if FDestChoice.ItemIndex = 1 then
+      FDestPages.ActivePageIndex := 1
+    else if (FDestChoice.ItemIndex = 2) and (FProject.ActiveDestination = 2) then
+      FDestPages.ActivePageIndex := 1
+    else
+      FDestPages.ActivePageIndex := 0;
     RefreshPropertiesPreview(0, True);
     RefreshPropertiesPreview(2, True);
   end;
@@ -1397,6 +1416,16 @@ procedure TProjectExportForm.LoadDestinationSettings(Destination: Integer);
 var
   D: Integer;
   Memo: TMemo;
+
+  function ReadExportOption(const ActiveKey: string): Boolean;
+  var
+    Raw: string;
+  begin
+    Raw := Trim(FProject.GetInfo(FProject.DestinationInfoKey(Destination, ActiveKey)));
+    if (Raw = '') and (Destination = 2) then
+      Raw := Trim(FProject.GetInfo(FProject.DestinationInfoKey(1, ActiveKey)));
+    Result := Raw = '1';
+  end;
 begin
   D := Destination - 1;
   if not Assigned(FDestChecks[D, 0]) then
@@ -1406,16 +1435,41 @@ begin
     Memo.Text := FProject.GetInfo('propriedades.destino')
   else
     Memo.Text := FProject.GetInfo('propriedades.referencia1');
-  FDestChecks[D, 0].Checked := FProject.GetInfo(
-    FProject.DestinationInfoKey(Destination, 'opcoes.exportar.na.como.italicos')) = '1';
-  FDestChecks[D, 1].Checked := FProject.GetInfo(
-    FProject.DestinationInfoKey(Destination, 'opcoes.exportar.morfologia')) = '1';
+  FDestChecks[D, 0].Checked := ReadExportOption('opcoes.exportar.na.como.italicos');
+  FDestChecks[D, 1].Checked := ReadExportOption('opcoes.exportar.morfologia');
   FDestChecks[D, 2].Checked := False;
   FDestChecks[D, 2].Visible := False;
-  FDestChecks[D, 3].Checked := FProject.GetInfo(
-    FProject.DestinationInfoKey(Destination, 'opcoes.exportar.strongs.reutilizados')) = '1';
-  FDestChecks[D, 4].Checked := FProject.GetInfo(
-    FProject.DestinationInfoKey(Destination, 'opcoes.exportar.strongs.nao.traduzidos')) = '1';
+  FDestChecks[D, 3].Checked := ReadExportOption('opcoes.exportar.strongs.reutilizados');
+  FDestChecks[D, 4].Checked := ReadExportOption('opcoes.exportar.strongs.nao.traduzidos');
+end;
+
+procedure TProjectExportForm.DestChoiceChange(Sender: TObject);
+begin
+  if not Assigned(FDestChoice) or not Assigned(FDestPages) then
+    Exit;
+  if FDestChoice.ItemIndex = 0 then
+    FDestPages.ActivePageIndex := 0
+  else if FDestChoice.ItemIndex = 1 then
+    FDestPages.ActivePageIndex := 1;
+  DestPagesChange(FDestPages);
+end;
+
+procedure TProjectExportForm.DestPagesChange(Sender: TObject);
+var
+  PageIdx, PropsIdx: Integer;
+begin
+  if not Assigned(FDestPages) then
+    Exit;
+  PageIdx := FDestPages.ActivePageIndex;
+  if (PageIdx < 0) or (PageIdx > 1) then
+    Exit;
+  if Assigned(FDestTabs[PageIdx]) then
+    LayoutDestinationTab(FDestTabs[PageIdx]);
+  if PageIdx = 0 then
+    PropsIdx := 0
+  else
+    PropsIdx := 2;
+  RefreshPropertiesPreview(PropsIdx, True);
 end;
 
 { Builds the Destination 1 / Destination 2 tabs inside the tagged
@@ -1447,12 +1501,14 @@ begin
   FDestChoice.Items.Add(SExportBothDestinations);
   FDestChoice.ItemIndex := 2;
   FDestChoice.Visible := False;
+  FDestChoice.OnSelectionChanged := @DestChoiceChange;
 
   FDestPages := TPageControl.Create(Self);
   FDestPages.Parent := TaggedDestinationTab;
   FDestPages.Align := alClient;
   FDestPages.BorderSpacing.Around := UIScale(Self, 4);
   FDestPages.ShowTabs := False;
+  FDestPages.OnChange := @DestPagesChange;
 
   for D := 0 to 1 do
   begin

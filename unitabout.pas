@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.021 (64-bit Edition) - 2026-11-30' + LineEnding +
+  '- Fixed: Selecting Destination 2 in Project -> Export project now switches straight to the Destination 2 options tab (instead of showing Destination 1 checkboxes), and unset Destination 2 export options (such as Export morphology tags) inherit Destination 1 settings until saved explicitly.' + LineEnding +
+  LineEnding +
   'Version 2.0.0.020 (64-bit Edition) - 2026-11-30' + LineEnding +
   '- Improved: Module, concordance, text, and patch export save dialogs now show hidden folders (such as Linux dot-directories and Windows AppData) so you can browse and export directly into them.' + LineEnding +
   LineEnding +
