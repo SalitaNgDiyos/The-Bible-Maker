@@ -532,7 +532,8 @@ type
     function ExportInterlinearText(arquivo: string; opcoes: TOpcoesExportacao): TExportResult;
     function ExportInterlinearText(arquivo: string; pb: TProgressBar; opcoes: TOpcoesExportacao): TExportResult;
     function ExportPlainSourceText(arquivo: string; pb: TProgressBar): TExportResult;
-    procedure CollectBookDestinationVerses(ABookID: Integer; OutRefs, OutTexts: TStrings);
+    procedure CollectBookDestinationVerses(ABookID: Integer; OutRefs, OutTexts: TStrings;
+      UseInactiveDestination: Boolean = False);
     function ExportConcordance(arquivo: string; opcoes: TOpcoesExportacao; abbreviation: string): TExportResult;
     function ExportConcordance(arquivo: string; pb: TProgressBar;
       opcoes: TOpcoesExportacao; abbreviation: string;
@@ -8240,9 +8241,10 @@ begin
 end;
 
 procedure TProject.CollectBookDestinationVerses(ABookID: Integer;
-  OutRefs, OutTexts: TStrings);
+  OutRefs, OutTexts: TStrings; UseInactiveDestination: Boolean);
 var
   RefID, Prefix, RawText: string;
+  FieldIdx: Integer;
 begin
   if Assigned(OutRefs) then OutRefs.Clear;
   if Assigned(OutTexts) then OutTexts.Clear;
@@ -8250,6 +8252,13 @@ begin
     Exit;
   if (not Assigned(OutRefs)) or (not Assigned(OutTexts)) then
     Exit;
+  if UseInactiveDestination and (not Destination2Enabled) then
+    Exit;
+
+  if UseInactiveDestination then
+    FieldIdx := FACamposTexto[tbConsulta1]
+  else
+    FieldIdx := FACamposTexto[tbDestino];
 
   Prefix := IntToStr(ABookID) + ',';
   StartScrollingSession;
@@ -8260,7 +8269,7 @@ begin
       RefID := FVerseRepository.CurrentReferenceID;
       if Copy(RefID, 1, Length(Prefix)) = Prefix then
       begin
-        RawText := FVerseRepository.CurrentText(FACamposTexto[tbDestino]);
+        RawText := FVerseRepository.CurrentText(FieldIdx);
         if Trim(RawText) <> '' then
         begin
           OutRefs.Add(RefID);

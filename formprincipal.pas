@@ -6477,7 +6477,7 @@ end;
 procedure TMainForm.CommitBookGitHubClick(Sender: TObject);
 var
   Link: TGitHubProjectLink;
-  Tok, SourceLbl, Owner, Repo, BookName, BookFileName, RepoPath: string;
+  Tok, SourceLbl, RepoOwner, Repo, BookName, BookFileName, RepoPath: string;
   BranchLabel, CommitMsg, PromptText, FinalBranch, CommitUrl, ErrMsg: string;
   BookID, VerseCount, ChangedLines: Integer;
   NoChanges: Boolean;
@@ -6506,7 +6506,7 @@ begin
   Link := LoadGitHubProjectLink(CurrentProject);
   Tok := ResolveGitHubToken(opts, SourceLbl);
 
-  if (not ParseGitHubOwnerRepo(Link.RepoUrl, Owner, Repo)) or (Tok = '') then
+  if (not ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo)) or (Tok = '') then
   begin
     if ThemedMessageDlg('Commit Book to GitHub',
          'Configure your GitHub repository URL and sign-in token in Publish to GitHub first.' +
@@ -6525,12 +6525,21 @@ begin
     BranchLabel := '(default branch)';
 
   CommitMsg := 'Update ' + BookFileName;
-  PromptText := Format(
-    'Repository: %s/%s' + LineEnding +
-    'Branch: %s' + LineEnding +
-    'File: %s (plain destination text, one verse per line, no release)' + LineEnding + LineEnding +
-    'Commit message:',
-    [Owner, Repo, BranchLabel, RepoPath]);
+  if CurrentProject.Destination2Enabled then
+    PromptText := Format(
+      'Active Text: Destination %d' + LineEnding +
+      'Repository: %s/%s' + LineEnding +
+      'Branch: %s' + LineEnding +
+      'File: %s (plain destination text, one verse per line, no release)' + LineEnding + LineEnding +
+      'Commit message:',
+      [CurrentProject.ActiveDestination, RepoOwner, Repo, BranchLabel, RepoPath])
+  else
+    PromptText := Format(
+      'Repository: %s/%s' + LineEnding +
+      'Branch: %s' + LineEnding +
+      'File: %s (plain destination text, one verse per line, no release)' + LineEnding + LineEnding +
+      'Commit message:',
+      [RepoOwner, Repo, BranchLabel, RepoPath]);
 
   if not InputQuery('Commit Book to GitHub', PromptText, CommitMsg) then
     Exit;
@@ -6556,7 +6565,7 @@ begin
     ThemedMessageDlg('Commit Book to GitHub',
       Format('%s (%d verse(s)) is already up to date on %s/%s (%s).' + LineEnding +
         'No changes to commit.',
-        [RepoPath, VerseCount, Owner, Repo, FinalBranch]),
+        [RepoPath, VerseCount, RepoOwner, Repo, FinalBranch]),
       mtInformation, [mbOK], 0);
     Exit;
   end;
@@ -6564,7 +6573,7 @@ begin
   Link.LastBookCommitAt := FormatDateTime('yyyy-mm-dd hh:nn', Now);
   SaveGitHubProjectLink(CurrentProject, Link);
   RecordProjectChange(CurrentProject.FileName, 'GitHub',
-    Format('Committed %s to %s/%s (%s)', [RepoPath, Owner, Repo, FinalBranch]),
+    Format('Committed %s to %s/%s (%s)', [RepoPath, RepoOwner, Repo, FinalBranch]),
     Format('%d verse(s), %d changed line(s): %s', [VerseCount, ChangedLines, CommitUrl]));
 
   ThemedMessageDlg('Commit Book to GitHub',
@@ -6572,7 +6581,7 @@ begin
       'Repository: %s/%s (%s)' + LineEnding +
       'Verses exported: %d (%d line(s) changed)' + LineEnding +
       'Commit: %s',
-      [RepoPath, Owner, Repo, FinalBranch, VerseCount, ChangedLines, CommitUrl]),
+      [RepoPath, RepoOwner, Repo, FinalBranch, VerseCount, ChangedLines, CommitUrl]),
     mtInformation, [mbOK], 0);
 end;
 

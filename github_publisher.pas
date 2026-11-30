@@ -57,8 +57,10 @@ type
   TGitHubPublishProgressProc = procedure(const Msg: string) of object;
 
 function DefaultGitHubProjectLink(Project: TProject): TGitHubProjectLink;
-function LoadGitHubProjectLink(Project: TProject): TGitHubProjectLink;
-procedure SaveGitHubProjectLink(Project: TProject; const Link: TGitHubProjectLink);
+function LoadGitHubProjectLink(Project: TProject;
+  UseInactiveDestination: Boolean = False): TGitHubProjectLink;
+procedure SaveGitHubProjectLink(Project: TProject; const Link: TGitHubProjectLink;
+  UseInactiveDestination: Boolean = False);
 
 function ParseGitHubOwnerRepo(const Input: string; out Owner, Repo: string): Boolean;
 function NormalizeGitHubRepoUrl(const Input: string): string;
@@ -80,7 +82,8 @@ function NormalizeReadmeToAboutHtml(const RawReadme: string): string;
 function ExportProjectFilesForGitHub(Project: TProject; const Token: string;
   const Link: TGitHubProjectLink; const OutDir: string;
   ProgressBar: TProgressBar; ExportedFiles: TStrings;
-  out TheWordFile, ErrMsg: string): Boolean;
+  out TheWordFile, ErrMsg: string;
+  UseInactiveDestination: Boolean = False): Boolean;
 
 function PublishToGitHub(const Token: string; const Link: TGitHubProjectLink;
   ExportedFiles: TStrings; const TheWordFile, CommitMessage: string;
@@ -94,7 +97,8 @@ function FormatBookVerseLine(const BookAbbrev: string; Chapter, VerseNum: Intege
   const RawDestinationText: string): string;
 function CountBookTextChangedLines(const OldText, NewText: string): Integer;
 function BuildBookPlainDestinationText(Project: TProject; BookID: Integer;
-  const BookName: string; out VerseCount: Integer; out ErrMsg: string): string;
+  const BookName: string; out VerseCount: Integer; out ErrMsg: string;
+  UseInactiveDestination: Boolean = False): string;
 function FetchGitHubRepoFileText(const Token, Owner, Repo, Branch, RepoPath: string;
   out FileExistsRemote: Boolean; out FileText, ErrMsg: string): Boolean;
 function CommitBookCodeToGitHub(Project: TProject; const Token: string;
@@ -102,13 +106,13 @@ function CommitBookCodeToGitHub(Project: TProject; const Token: string;
   const BookName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
   out RepoPath, FinalBranch, CommitUrl: string;
   out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
-  out ErrMsg: string): Boolean;
+  out ErrMsg: string; UseInactiveDestination: Boolean = False): Boolean;
 
 implementation
 
 uses
   StrUtils, DateUtils, Process, fpjson, jsonparser, base64, fphttpclient,
-  tls_runtime, ai_credential_store, FileUtil, LazFileUtils;
+  tls_runtime, ai_credential_store, destination_slots, FileUtil, LazFileUtils;
 
 const
   GITHUB_INI_SECTION = 'GitHub';
@@ -229,81 +233,99 @@ begin
   Result.LastPublishSummary := '';
 end;
 
-function LoadGitHubProjectLink(Project: TProject): TGitHubProjectLink;
+function GitHubSlotKey(const BaseKey: string; UseInactiveDestination: Boolean): string;
+begin
+  if UseInactiveDestination then
+    Result := BaseKey + DEST_INACTIVE_SUFFIX
+  else
+    Result := BaseKey;
+end;
+
+function LoadGitHubProjectLink(Project: TProject;
+  UseInactiveDestination: Boolean): TGitHubProjectLink;
 var
   V: string;
+  function K(const BaseKey: string): string;
+  begin
+    Result := GitHubSlotKey(BaseKey, UseInactiveDestination);
+  end;
 begin
   Result := DefaultGitHubProjectLink(Project);
   if not Assigned(Project) then
     Exit;
 
-  V := Trim(Project.GetInfo(KEY_REPO_URL));
+  V := Trim(Project.GetInfo(K(KEY_REPO_URL)));
   if V <> '' then Result.RepoUrl := V;
 
-  V := Trim(Project.GetInfo(KEY_TEXT_KIND));
+  V := Trim(Project.GetInfo(K(KEY_TEXT_KIND)));
   if V <> '' then Result.TextKind := StrToTextKind(V);
 
-  V := Trim(Project.GetInfo(KEY_BASE_FILENAME));
+  V := Trim(Project.GetInfo(K(KEY_BASE_FILENAME)));
   if V <> '' then
     Result.BaseFileName := V
   else if Pos('ang-malayang-biblia-translation', LowerCase(Result.RepoUrl)) > 0 then
     Result.BaseFileName := 'amb+';
 
-  Result.PublishTheWord := StrToBoolDefault(Project.GetInfo(KEY_FMT_THEWORD), True);
-  Result.PublishUSFMZip := StrToBoolDefault(Project.GetInfo(KEY_FMT_USFM_ZIP), True);
-  Result.PublishESwordBbli := StrToBoolDefault(Project.GetInfo(KEY_FMT_ESWORD_BBLI), True);
-  Result.SyncAboutFromReadme := StrToBoolDefault(Project.GetInfo(KEY_SYNC_README_ABOUT), True);
-  Result.UpdateRelease := StrToBoolDefault(Project.GetInfo(KEY_UPDATE_RELEASE), True);
-  Result.ReleaseTag := Trim(Project.GetInfo(KEY_RELEASE_TAG));
-  Result.CommitToBranch := StrToBoolDefault(Project.GetInfo(KEY_COMMIT_BRANCH), False);
-  Result.BranchName := Trim(Project.GetInfo(KEY_BRANCH_NAME));
-  Result.BranchFolder := Trim(Project.GetInfo(KEY_BRANCH_FOLDER));
-  Result.BookCommitBranch := Trim(Project.GetInfo(KEY_BOOK_COMMIT_BRANCH));
-  Result.BookCommitFolder := Trim(Project.GetInfo(KEY_BOOK_COMMIT_FOLDER));
-  Result.LastBookCommitAt := Trim(Project.GetInfo(KEY_LAST_BOOK_COMMIT_AT));
-  Result.TimotheosEnabled := StrToBoolDefault(Project.GetInfo(KEY_TIM_ENABLED), False);
+  Result.PublishTheWord := StrToBoolDefault(Project.GetInfo(K(KEY_FMT_THEWORD)), True);
+  Result.PublishUSFMZip := StrToBoolDefault(Project.GetInfo(K(KEY_FMT_USFM_ZIP)), True);
+  Result.PublishESwordBbli := StrToBoolDefault(Project.GetInfo(K(KEY_FMT_ESWORD_BBLI)), True);
+  Result.SyncAboutFromReadme := StrToBoolDefault(Project.GetInfo(K(KEY_SYNC_README_ABOUT)), True);
+  Result.UpdateRelease := StrToBoolDefault(Project.GetInfo(K(KEY_UPDATE_RELEASE)), True);
+  Result.ReleaseTag := Trim(Project.GetInfo(K(KEY_RELEASE_TAG)));
+  Result.CommitToBranch := StrToBoolDefault(Project.GetInfo(K(KEY_COMMIT_BRANCH)), False);
+  Result.BranchName := Trim(Project.GetInfo(K(KEY_BRANCH_NAME)));
+  Result.BranchFolder := Trim(Project.GetInfo(K(KEY_BRANCH_FOLDER)));
+  Result.BookCommitBranch := Trim(Project.GetInfo(K(KEY_BOOK_COMMIT_BRANCH)));
+  Result.BookCommitFolder := Trim(Project.GetInfo(K(KEY_BOOK_COMMIT_FOLDER)));
+  Result.LastBookCommitAt := Trim(Project.GetInfo(K(KEY_LAST_BOOK_COMMIT_AT)));
+  Result.TimotheosEnabled := StrToBoolDefault(Project.GetInfo(K(KEY_TIM_ENABLED)), False);
 
-  V := Trim(Project.GetInfo(KEY_TIM_REPO));
+  V := Trim(Project.GetInfo(K(KEY_TIM_REPO)));
   if V <> '' then Result.TimotheosRepoUrl := V;
-  V := Trim(Project.GetInfo(KEY_TIM_BRANCH));
+  V := Trim(Project.GetInfo(K(KEY_TIM_BRANCH)));
   if V <> '' then Result.TimotheosBranch := V;
-  V := Trim(Project.GetInfo(KEY_TIM_PATH));
+  V := Trim(Project.GetInfo(K(KEY_TIM_PATH)));
   if V <> '' then Result.TimotheosFilePath := V;
-  Result.TimotheosSkipCI := StrToBoolDefault(Project.GetInfo(KEY_TIM_SKIP_CI), True);
+  Result.TimotheosSkipCI := StrToBoolDefault(Project.GetInfo(K(KEY_TIM_SKIP_CI)), True);
 
-  Result.LastPublishedAt := Trim(Project.GetInfo(KEY_LAST_PUB_AT));
-  Result.LastPublishSummary := Trim(Project.GetInfo(KEY_LAST_PUB_SUMMARY));
+  Result.LastPublishedAt := Trim(Project.GetInfo(K(KEY_LAST_PUB_AT)));
+  Result.LastPublishSummary := Trim(Project.GetInfo(K(KEY_LAST_PUB_SUMMARY)));
 end;
 
-procedure SaveGitHubProjectLink(Project: TProject; const Link: TGitHubProjectLink);
+procedure SaveGitHubProjectLink(Project: TProject; const Link: TGitHubProjectLink;
+  UseInactiveDestination: Boolean);
+  function K(const BaseKey: string): string;
+  begin
+    Result := GitHubSlotKey(BaseKey, UseInactiveDestination);
+  end;
 begin
   if not Assigned(Project) then
     Exit;
-  Project.SetInfo(KEY_REPO_URL, NormalizeGitHubRepoUrl(Link.RepoUrl));
-  Project.SetInfo(KEY_TEXT_KIND, TextKindToStr(Link.TextKind));
-  Project.SetInfo(KEY_BASE_FILENAME, Trim(Link.BaseFileName));
-  Project.SetInfo(KEY_FMT_THEWORD, BoolStr(Link.PublishTheWord));
-  Project.SetInfo(KEY_FMT_USFM_ZIP, BoolStr(Link.PublishUSFMZip));
-  Project.SetInfo(KEY_FMT_ESWORD_BBLI, BoolStr(Link.PublishESwordBbli));
-  Project.SetInfo(KEY_SYNC_README_ABOUT, BoolStr(Link.SyncAboutFromReadme));
-  Project.SetInfo(KEY_UPDATE_RELEASE, BoolStr(Link.UpdateRelease));
-  Project.SetInfo(KEY_RELEASE_TAG, Trim(Link.ReleaseTag));
-  Project.SetInfo(KEY_COMMIT_BRANCH, BoolStr(Link.CommitToBranch));
-  Project.SetInfo(KEY_BRANCH_NAME, Trim(Link.BranchName));
-  Project.SetInfo(KEY_BRANCH_FOLDER, Trim(Link.BranchFolder));
-  Project.SetInfo(KEY_BOOK_COMMIT_BRANCH, Trim(Link.BookCommitBranch));
-  Project.SetInfo(KEY_BOOK_COMMIT_FOLDER, Trim(Link.BookCommitFolder));
+  Project.SetInfo(K(KEY_REPO_URL), NormalizeGitHubRepoUrl(Link.RepoUrl));
+  Project.SetInfo(K(KEY_TEXT_KIND), TextKindToStr(Link.TextKind));
+  Project.SetInfo(K(KEY_BASE_FILENAME), Trim(Link.BaseFileName));
+  Project.SetInfo(K(KEY_FMT_THEWORD), BoolStr(Link.PublishTheWord));
+  Project.SetInfo(K(KEY_FMT_USFM_ZIP), BoolStr(Link.PublishUSFMZip));
+  Project.SetInfo(K(KEY_FMT_ESWORD_BBLI), BoolStr(Link.PublishESwordBbli));
+  Project.SetInfo(K(KEY_SYNC_README_ABOUT), BoolStr(Link.SyncAboutFromReadme));
+  Project.SetInfo(K(KEY_UPDATE_RELEASE), BoolStr(Link.UpdateRelease));
+  Project.SetInfo(K(KEY_RELEASE_TAG), Trim(Link.ReleaseTag));
+  Project.SetInfo(K(KEY_COMMIT_BRANCH), BoolStr(Link.CommitToBranch));
+  Project.SetInfo(K(KEY_BRANCH_NAME), Trim(Link.BranchName));
+  Project.SetInfo(K(KEY_BRANCH_FOLDER), Trim(Link.BranchFolder));
+  Project.SetInfo(K(KEY_BOOK_COMMIT_BRANCH), Trim(Link.BookCommitBranch));
+  Project.SetInfo(K(KEY_BOOK_COMMIT_FOLDER), Trim(Link.BookCommitFolder));
   if Link.LastBookCommitAt <> '' then
-    Project.SetInfo(KEY_LAST_BOOK_COMMIT_AT, Link.LastBookCommitAt);
-  Project.SetInfo(KEY_TIM_ENABLED, BoolStr(Link.TimotheosEnabled));
-  Project.SetInfo(KEY_TIM_REPO, NormalizeGitHubRepoUrl(Link.TimotheosRepoUrl));
-  Project.SetInfo(KEY_TIM_BRANCH, Trim(Link.TimotheosBranch));
-  Project.SetInfo(KEY_TIM_PATH, Trim(Link.TimotheosFilePath));
-  Project.SetInfo(KEY_TIM_SKIP_CI, BoolStr(Link.TimotheosSkipCI));
+    Project.SetInfo(K(KEY_LAST_BOOK_COMMIT_AT), Link.LastBookCommitAt);
+  Project.SetInfo(K(KEY_TIM_ENABLED), BoolStr(Link.TimotheosEnabled));
+  Project.SetInfo(K(KEY_TIM_REPO), NormalizeGitHubRepoUrl(Link.TimotheosRepoUrl));
+  Project.SetInfo(K(KEY_TIM_BRANCH), Trim(Link.TimotheosBranch));
+  Project.SetInfo(K(KEY_TIM_PATH), Trim(Link.TimotheosFilePath));
+  Project.SetInfo(K(KEY_TIM_SKIP_CI), BoolStr(Link.TimotheosSkipCI));
   if Link.LastPublishedAt <> '' then
-    Project.SetInfo(KEY_LAST_PUB_AT, Link.LastPublishedAt);
+    Project.SetInfo(K(KEY_LAST_PUB_AT), Link.LastPublishedAt);
   if Link.LastPublishSummary <> '' then
-    Project.SetInfo(KEY_LAST_PUB_SUMMARY, Link.LastPublishSummary);
+    Project.SetInfo(K(KEY_LAST_PUB_SUMMARY), Link.LastPublishSummary);
 end;
 
 function ParseGitHubOwnerRepo(const Input: string; out Owner, Repo: string): Boolean;
@@ -1181,37 +1203,53 @@ end;
 
 { -------------------------------------------------- Project Export Staging -- }
 
-function BuildSavedDestinationOptions(Project: TProject): TOpcoesExportacao;
+function BuildSavedDestinationOptions(Project: TProject;
+  UseInactiveDestination: Boolean): TOpcoesExportacao;
+  function ReadOpt(const BaseKey: string): Boolean;
+  var
+    Raw: string;
+  begin
+    if UseInactiveDestination then
+    begin
+      Raw := Trim(Project.GetInfo(BaseKey + DEST_INACTIVE_SUFFIX));
+      if Raw <> '' then
+        Exit(StrToBoolDefault(Raw, False));
+    end;
+    Result := StrToBoolDefault(Project.GetInfo(BaseKey), False);
+  end;
 begin
   Result := [];
-  if StrToBoolDefault(Project.GetInfo('opcoes.exportar.na.como.italicos'), False) then
+  if ReadOpt('opcoes.exportar.na.como.italicos') then
     Include(Result, oeExportarNAComoItalicos);
-  if StrToBoolDefault(Project.GetInfo('opcoes.exportar.comentarios'), False) then
+  if ReadOpt('opcoes.exportar.comentarios') then
     Include(Result, oeExportarComentarios);
-  if StrToBoolDefault(Project.GetInfo('opcoes.exportar.morfologia'), False) then
+  if ReadOpt('opcoes.exportar.morfologia') then
     Include(Result, oeExportarMorfologia);
-  if StrToBoolDefault(Project.GetInfo('opcoes.exportar.strongs.reutilizados'), False) then
+  if ReadOpt('opcoes.exportar.strongs.reutilizados') then
     Include(Result, oeStrongsReutilizados);
-  if StrToBoolDefault(Project.GetInfo('opcoes.exportar.strongs.nao.traduzidos'), False) then
+  if ReadOpt('opcoes.exportar.strongs.nao.traduzidos') then
     Include(Result, oeStrongsNaoTraduzidos);
 end;
 
 function RunSingleExport(Project: TProject; Kind: TGitHubTextKind;
   const FileName: string; ProgressBar: TProgressBar;
-  const Opts: TOpcoesExportacao; out ErrMsg: string): Boolean;
+  const Opts: TOpcoesExportacao; UseInactiveDestination: Boolean;
+  out ErrMsg: string): Boolean;
 var
   Res: TExportResult;
 begin
   ErrMsg := '';
   case Kind of
     ghtDestinationTagged:
-      Res := Project.ExportDestinationTextWithStrongs(FileName, ProgressBar, Opts);
+      Res := Project.ExportDestinationTextWithStrongs(FileName, ProgressBar, Opts,
+        UseInactiveDestination);
     ghtInterlinearSource:
       Res := Project.ExportInterlinearText(FileName, ProgressBar, []);
     ghtSourcePlain:
       Res := Project.ExportPlainSourceText(FileName, ProgressBar);
   else
-    Res := Project.ExportDestinationTextWithStrongs(FileName, ProgressBar, Opts);
+    Res := Project.ExportDestinationTextWithStrongs(FileName, ProgressBar, Opts,
+      UseInactiveDestination);
   end;
   Result := Res.Status <> esFailed;
   if not Result then
@@ -1320,7 +1358,8 @@ end;
 function ExportProjectFilesForGitHub(Project: TProject; const Token: string;
   const Link: TGitHubProjectLink; const OutDir: string;
   ProgressBar: TProgressBar; ExportedFiles: TStrings;
-  out TheWordFile, ErrMsg: string): Boolean;
+  out TheWordFile, ErrMsg: string;
+  UseInactiveDestination: Boolean): Boolean;
 var
   Base, Ext, FPath, Owner, Repo, RawReadme, AboutHtml, ReadmeErr, PropKey: string;
   Opts: TOpcoesExportacao;
@@ -1344,7 +1383,12 @@ begin
       if AboutHtml <> '' then
       begin
         if Link.TextKind = ghtDestinationTagged then
-          PropKey := 'propriedades.destino'
+        begin
+          if UseInactiveDestination then
+            PropKey := 'propriedades.referencia1'
+          else
+            PropKey := 'propriedades.destino';
+        end
         else
           PropKey := 'propriedades.origem';
         Project.SetInfo(PropKey, UpsertAboutInProperties(Project.GetInfo(PropKey), AboutHtml));
@@ -1356,13 +1400,14 @@ begin
   if Base = '' then
     Base := DefaultBaseNameForProject(Project);
   Ext := ScopeTheWordExtension(Project.Escopo);
-  Opts := BuildSavedDestinationOptions(Project);
+  Opts := BuildSavedDestinationOptions(Project, UseInactiveDestination);
   ForceDirectories(OutDir);
 
   if Link.PublishTheWord or Link.TimotheosEnabled then
   begin
     FPath := IncludeTrailingPathDelimiter(OutDir) + Base + Ext;
-    if not RunSingleExport(Project, Link.TextKind, FPath, ProgressBar, Opts, ErrMsg) then
+    if not RunSingleExport(Project, Link.TextKind, FPath, ProgressBar, Opts,
+         UseInactiveDestination, ErrMsg) then
       Exit;
     TheWordFile := FPath;
     if Link.PublishTheWord then
@@ -1372,7 +1417,8 @@ begin
   if Link.PublishUSFMZip then
   begin
     FPath := IncludeTrailingPathDelimiter(OutDir) + Base + '.usfm.zip';
-    if not RunSingleExport(Project, Link.TextKind, FPath, ProgressBar, Opts, ErrMsg) then
+    if not RunSingleExport(Project, Link.TextKind, FPath, ProgressBar, Opts,
+         UseInactiveDestination, ErrMsg) then
       Exit;
     ExportedFiles.Add(FPath);
   end;
@@ -1380,7 +1426,8 @@ begin
   if Link.PublishESwordBbli then
   begin
     FPath := IncludeTrailingPathDelimiter(OutDir) + Base + '.bbli';
-    if not RunSingleExport(Project, Link.TextKind, FPath, ProgressBar, Opts, ErrMsg) then
+    if not RunSingleExport(Project, Link.TextKind, FPath, ProgressBar, Opts,
+         UseInactiveDestination, ErrMsg) then
       Exit;
     ExportedFiles.Add(FPath);
   end;
@@ -1660,7 +1707,8 @@ begin
 end;
 
 function BuildBookPlainDestinationText(Project: TProject; BookID: Integer;
-  const BookName: string; out VerseCount: Integer; out ErrMsg: string): string;
+  const BookName: string; out VerseCount: Integer; out ErrMsg: string;
+  UseInactiveDestination: Boolean): string;
 var
   Refs, Texts, OutLines: TStringList;
   Parts: TStringArray;
@@ -1686,7 +1734,7 @@ begin
   Texts := TStringList.Create;
   OutLines := TStringList.Create;
   try
-    Project.CollectBookDestinationVerses(BookID, Refs, Texts);
+    Project.CollectBookDestinationVerses(BookID, Refs, Texts, UseInactiveDestination);
     OutLines.LineBreak := #10;
     for I := 0 to Refs.Count - 1 do
     begin
@@ -1780,7 +1828,7 @@ function CommitBookCodeToGitHub(Project: TProject; const Token: string;
   const BookName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
   out RepoPath, FinalBranch, CommitUrl: string;
   out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
-  out ErrMsg: string): Boolean;
+  out ErrMsg: string; UseInactiveDestination: Boolean): Boolean;
 var
   Owner, Repo, TargetBranch, NewText, RemoteText, CommitSha, MsgToUse: string;
   TempDir, TempFile, FileName: string;
@@ -1811,7 +1859,8 @@ begin
     Exit;
   end;
 
-  NewText := BuildBookPlainDestinationText(Project, BookID, BookName, VerseCount, ErrMsg);
+  NewText := BuildBookPlainDestinationText(Project, BookID, BookName, VerseCount,
+    ErrMsg, UseInactiveDestination);
   if ErrMsg <> '' then
     Exit;
   if VerseCount = 0 then

@@ -6,6 +6,12 @@
 
 ## Version History
 
+### 0. Version 2.0.0.024 (2026-11-30) - Separate Destination 1 & Destination 2 GitHub Repos
+
+* **Separate Destination 1 & Destination 2 GitHub repos (`destination_slots.pas`, `Project.pas`, `github_publisher.pas`, `form_github_publish.pas`, `formprincipal.pas`):** Added all per-project `github.*` keys to destination slot swapping and added a **Destination 1 / Destination 2** selector inside **Publish to GitHub** so both destinations keep independent repositories, branches, folders, release tags, and Timotheos targets.
+* **Build fix (`formprincipal.pas`):** Renamed the local `Owner` variable in `TMainForm.CommitBookGitHubClick` to `RepoOwner` to avoid shadowing `TComponent.Owner`.
+* **Tests (`tests/destination_slots_test.pas`):** Added unit test verifying that switching between Destination 1 and Destination 2 swaps `github.*` repository and book-commit settings cleanly.
+
 ### 0. Version 2.0.0.023 (2026-11-30) - Direct Book Code Commit to GitHub
 
 * **Toolbar & Project menu (`formprincipal.pas`, `github_publisher.pas`, `Project.pas`):** Added a **Commit current book to GitHub** button on the main toolbar ribbon strip (and **Project -> Commit Current Book to GitHub...**) that commits the active Bible book (named `01 Genesis`, `40 Matthew`, etc., no extension) directly to the linked GitHub repository branch without publishing a release.
