@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.025 (64-bit Edition) - 2026-11-30
+- Added: Commit Destination Text to GitHub dialog with scope options (Entire Bible, Current Book, Current Chapter, or Current Verse) and an editable File Name field for naming new files on new commits.
+
 Version 2.0.0.024 (64-bit Edition) - 2026-11-30
 - Added: Separate GitHub Publish and Book Code Commit settings for Destination 1 and Destination 2 (independent repository URL, branch, folder, release tag, and Timotheos target per destination, with a Destination 1 / Destination 2 selector in Project -> Publish to GitHub and automatic slot swapping).
 - Fixed: Renamed local variable Owner to RepoOwner in CommitBookGitHubClick to fix compilation under Free Pascal.

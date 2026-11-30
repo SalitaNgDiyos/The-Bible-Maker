@@ -1558,7 +1558,7 @@ begin
   FCommitBookToolButton.Top := FTheWordToolButton.Top;
   FCommitBookToolButton.Style := tbsButton;
   FCommitBookToolButton.ImageIndex := AppIconIndex(aiProjectExport);
-  FCommitBookToolButton.Hint := 'Commit current book to GitHub (plain destination text, no release)';
+  FCommitBookToolButton.Hint := 'Commit destination text to GitHub (Bible, book, chapter, or verse; no release)';
   FCommitBookToolButton.ShowHint := True;
   FCommitBookToolButton.Enabled := Assigned(CurrentProject);
   FCommitBookToolButton.OnClick := @CommitBookGitHubClick;
@@ -1801,7 +1801,7 @@ begin
   if FCommitBookGitHubItem = nil then
   begin
     FCommitBookGitHubItem := TMenuItem.Create(MainMenu1);
-    FCommitBookGitHubItem.Caption := '&Commit Current Book to GitHub...';
+    FCommitBookGitHubItem.Caption := '&Commit Destination Text to GitHub...';
     FCommitBookGitHubItem.OnClick := @CommitBookGitHubClick;
   end
   else if Assigned(FCommitBookGitHubItem.Parent) then
@@ -6477,9 +6477,10 @@ end;
 procedure TMainForm.CommitBookGitHubClick(Sender: TObject);
 var
   Link: TGitHubProjectLink;
-  Tok, SourceLbl, RepoOwner, Repo, BookName, BookFileName, RepoPath: string;
-  BranchLabel, CommitMsg, PromptText, FinalBranch, CommitUrl, ErrMsg: string;
-  BookID, VerseCount, ChangedLines: Integer;
+  Scope: TGitHubCodeCommitScope;
+  Tok, SourceLbl, RepoOwner, Repo, BookName, CustomFileName, RepoPath: string;
+  CommitMsg, FinalBranch, CommitUrl, ErrMsg, DestLabel: string;
+  BookID, ChapNum, VerseNum, VerseCount, ChangedLines: Integer;
   NoChanges: Boolean;
 begin
   if not Assigned(CurrentProject) then
@@ -6489,69 +6490,62 @@ begin
   UpdateStateHeader;
 
   BookID := CurrentProject.BookID;
-  if BookID <= 0 then
-  begin
-    ThemedMessageDlg('Commit Book to GitHub',
-      'Select a verse in a Bible book before committing.',
-      mtWarning, [mbOK], 0);
-    Exit;
-  end;
+  ChapNum := CurrentProject.Chapter;
+  VerseNum := CurrentProject.Verse;
 
-  BookName := Trim(CurrentProject.TreeBookName(BookID));
-  if BookName = '' then
-    BookName := LocalizedBookNameByID(BookID);
-  if BookName = '' then
-    BookName := 'Book ' + IntToStr(BookID);
+  if BookID > 0 then
+  begin
+    BookName := Trim(CurrentProject.TreeBookName(BookID));
+    if BookName = '' then
+      BookName := LocalizedBookNameByID(BookID);
+    if BookName = '' then
+      BookName := 'Book ' + IntToStr(BookID);
+  end
+  else
+    BookName := '';
+
+  if CurrentProject.Destination2Enabled then
+    DestLabel := Format('Destination %d', [CurrentProject.ActiveDestination])
+  else
+    DestLabel := 'Destination';
 
   Link := LoadGitHubProjectLink(CurrentProject);
   Tok := ResolveGitHubToken(opts, SourceLbl);
 
   if (not ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo)) or (Tok = '') then
   begin
-    if ThemedMessageDlg('Commit Book to GitHub',
-         'Configure your GitHub repository URL and sign-in token in Publish to GitHub first.' +
+    if ThemedMessageDlg('Commit Destination Text to GitHub',
+         Format('Configure the GitHub repository URL for %s and your sign-in token in Publish to GitHub first.', [DestLabel]) +
          LineEnding + LineEnding + 'Open Publish to GitHub settings now?',
          mtInformation, [mbYes, mbNo], 0) = mrYes then
       ShowGitHubPublishDialog(Self, CurrentProject, opts);
     Exit;
   end;
 
-  BookFileName := FormatBookCodeFileName(BookID, BookName);
-  RepoPath := ResolveBookCodeRepoPath(Link.BookCommitFolder, BookID, BookName);
-  BranchLabel := Trim(Link.BookCommitBranch);
-  if BranchLabel = '' then
-    BranchLabel := Trim(Link.BranchName);
-  if BranchLabel = '' then
-    BranchLabel := '(default branch)';
-
-  CommitMsg := 'Update ' + BookFileName;
-  if CurrentProject.Destination2Enabled then
-    PromptText := Format(
-      'Active Text: Destination %d' + LineEnding +
-      'Repository: %s/%s' + LineEnding +
-      'Branch: %s' + LineEnding +
-      'File: %s (plain destination text, one verse per line, no release)' + LineEnding + LineEnding +
-      'Commit message:',
-      [CurrentProject.ActiveDestination, RepoOwner, Repo, BranchLabel, RepoPath])
-  else
-    PromptText := Format(
-      'Repository: %s/%s' + LineEnding +
-      'Branch: %s' + LineEnding +
-      'File: %s (plain destination text, one verse per line, no release)' + LineEnding + LineEnding +
-      'Commit message:',
-      [RepoOwner, Repo, BranchLabel, RepoPath]);
-
-  if not InputQuery('Commit Book to GitHub', PromptText, CommitMsg) then
+  if not ShowGitHubCodeCommitDialog(Self, CurrentProject, opts, BookID,
+       BookName, ChapNum, VerseNum, Scope, CustomFileName, CommitMsg) then
     Exit;
 
-  RecordCrashBreadcrumb('Commit current book to GitHub: ' + BookFileName);
+  { Reload link & token in case the user changed them via GitHub Settings... }
+  Link := LoadGitHubProjectLink(CurrentProject);
+  Tok := ResolveGitHubToken(opts, SourceLbl);
+  if (not ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo)) or (Tok = '') then
+  begin
+    ThemedMessageDlg('Commit Destination Text to GitHub',
+      Format('Configure a valid GitHub repository URL for %s and sign-in token first.', [DestLabel]),
+      mtWarning, [mbOK], 0);
+    Exit;
+  end;
+
+  RecordCrashBreadcrumb('Commit destination text to GitHub: ' + CustomFileName);
   Screen.Cursor := crHourGlass;
   try
-    if not CommitBookCodeToGitHub(CurrentProject, Tok, Link, BookID, BookName,
-         CommitMsg, nil, RepoPath, FinalBranch, CommitUrl, VerseCount,
-         ChangedLines, NoChanges, ErrMsg) then
+    if not CommitScopedCodeToGitHub(CurrentProject, Tok, Link, Scope, BookID,
+         BookName, ChapNum, VerseNum, CustomFileName, CommitMsg, nil,
+         RepoPath, FinalBranch, CommitUrl, VerseCount, ChangedLines,
+         NoChanges, ErrMsg) then
     begin
-      ThemedMessageDlg('Commit Book to GitHub',
+      ThemedMessageDlg('Commit Destination Text to GitHub',
         'Could not commit ' + RepoPath + ':' + LineEnding + LineEnding + ErrMsg,
         mtError, [mbOK], 0);
       Exit;
@@ -6562,7 +6556,7 @@ begin
 
   if NoChanges then
   begin
-    ThemedMessageDlg('Commit Book to GitHub',
+    ThemedMessageDlg('Commit Destination Text to GitHub',
       Format('%s (%d verse(s)) is already up to date on %s/%s (%s).' + LineEnding +
         'No changes to commit.',
         [RepoPath, VerseCount, RepoOwner, Repo, FinalBranch]),
@@ -6573,15 +6567,16 @@ begin
   Link.LastBookCommitAt := FormatDateTime('yyyy-mm-dd hh:nn', Now);
   SaveGitHubProjectLink(CurrentProject, Link);
   RecordProjectChange(CurrentProject.FileName, 'GitHub',
-    Format('Committed %s to %s/%s (%s)', [RepoPath, RepoOwner, Repo, FinalBranch]),
+    Format('Committed %s (%s) to %s/%s (%s)', [RepoPath, DestLabel, RepoOwner, Repo, FinalBranch]),
     Format('%d verse(s), %d changed line(s): %s', [VerseCount, ChangedLines, CommitUrl]));
 
-  ThemedMessageDlg('Commit Book to GitHub',
+  ThemedMessageDlg('Commit Destination Text to GitHub',
     Format('Committed %s successfully!' + LineEnding + LineEnding +
+      'Destination: %s' + LineEnding +
       'Repository: %s/%s (%s)' + LineEnding +
       'Verses exported: %d (%d line(s) changed)' + LineEnding +
       'Commit: %s',
-      [RepoPath, RepoOwner, Repo, FinalBranch, VerseCount, ChangedLines, CommitUrl]),
+      [RepoPath, DestLabel, RepoOwner, Repo, FinalBranch, VerseCount, ChangedLines, CommitUrl]),
     mtInformation, [mbOK], 0);
 end;
 

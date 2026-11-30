@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.025 (64-bit Edition) - 2026-11-30' + LineEnding +
+  '- Added scope selector (Entire Bible, Current Book, Current Chapter, or Current Verse) and editable File Name field to the Commit Destination Text to GitHub dialog so you can commit any scope or name a new file on new commits.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.024 (64-bit Edition) - 2026-11-30' + LineEnding +
   '- Added separate GitHub publishing and Book Code Commit settings for Destination 1 and Destination 2 (independent repository URL, branch, folder, release tag, and Timotheos target per destination, with a Destination 1 / Destination 2 selector inside Project -> Publish to GitHub and automatic slot swapping).' + LineEnding +
   '- Fixed a Free Pascal compile error in CommitBookGitHubClick (renamed local variable RepoOwner to avoid shadowing TComponent.Owner).' + LineEnding +
