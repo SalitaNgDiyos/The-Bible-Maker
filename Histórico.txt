@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.027 (64-bit Edition) - 2026-11-30
+- Improved: Specific Verses / Chapters commits now automatically detect all referenced books (e.g. Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10), create missing book files in the repo, merge updates in canonical order into existing book files, and push all changed books in one atomic commit with no need to specify file names.
+
 Version 2.0.0.026 (64-bit Edition) - 2026-11-30
 - Added: Specific Verses / Chapters (merge into existing file) option in Commit Destination Text to GitHub supporting multiple comma-separated references (e.g. Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10) up to all Bible verses, updating/inserting only matching verses in canonical order while preserving all other verses in the remote file.
 

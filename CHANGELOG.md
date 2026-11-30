@@ -6,6 +6,11 @@
 
 ## Version History
 
+### 0. Version 2.0.0.027 (2026-11-30) - Automatic Multi-Book File Routing for Reference Commits
+
+* **Automatic per-book routing (`github_publisher.pas`, `form_github_publish.pas`):** When using **Specific Verses / Chapters (auto-update/create book files)** with **File name** left blank (the new default), The Bible Maker automatically detects every book in the typed references (e.g., `Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10`), creates any book files that do not yet exist in the repo, merges updates in canonical order into existing book files, skips unchanged books, and pushes all changes in one atomic commit.
+* **Tests (`tests/github_book_commit_test.pas`):** Added unit tests verifying canonical multi-book path routing and deduplication.
+
 ### 0. Version 2.0.0.026 (2026-11-30) - Specific Verses / Chapters Merge Commits to GitHub
 
 * **Specific Verses / Chapters commit mode (`github_publisher.pas`, `form_github_publish.pas`, `formprincipal.pas`):** Added **Specific Verses / Chapters (merge into existing file)** to the **Commit Destination Text to GitHub** dialog. Supports multiple comma- or semicolon-separated verse/chapter/book references (e.g., `Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10`, up to all Bible verses), defaulting the file name to the current book (editable) and merging updated/inserted verses in canonical order into the existing GitHub file while leaving all other verses untouched.

@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.027 (64-bit Edition) - 2026-11-30' + LineEnding +
+  '- Upgraded Specific Verses / Chapters commits to automatically route multi-book references (e.g. Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10) to each book''s own file in one atomic GitHub commit, creating missing book files and merging into existing book files without needing to type any file name.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.026 (64-bit Edition) - 2026-11-30' + LineEnding +
   '- Added Specific Verses / Chapters update option to the Commit Destination Text to GitHub dialog (supports multiple comma-separated references such as Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10 up to all Bible verses, merging updated and inserted verses in canonical order into the existing GitHub file while keeping untouched verses intact).' + LineEnding +
   '' + LineEnding +

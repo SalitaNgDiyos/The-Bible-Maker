@@ -1354,6 +1354,7 @@ type
     procedure ApplyDefaultFileNameForScope;
     procedure UpdatePreviewAndDefaultMessage;
     procedure ScopeChange(Sender: TObject);
+    procedure CustomRefsChange(Sender: TObject);
     procedure FileNameChange(Sender: TObject);
     procedure CommitMsgChange(Sender: TObject);
     procedure SettingsClick(Sender: TObject);
@@ -1456,7 +1457,7 @@ begin
     Inc(FScopeCount);
   end;
 
-  FCmbScope.Items.Add('Specific Verses / Chapters (merge into existing file)');
+  FCmbScope.Items.Add('Specific Verses / Chapters (auto-update/create book files)');
   FScopeValues[FScopeCount] := gccCustomRefs;
   Inc(FScopeCount);
 
@@ -1476,6 +1477,7 @@ begin
   FEditCustomRefs.Parent := Self;
   FEditCustomRefs.TextHint := 'e.g. Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10';
   FEditCustomRefs.SetBounds(FieldX, Y, FieldW, UIScale(Self, 26));
+  FEditCustomRefs.OnChange := @CustomRefsChange;
   Inc(Y, UIScale(Self, 36));
 
   FLblFileName := TLabel.Create(Self);
@@ -1593,6 +1595,10 @@ begin
   IsCustom := (SelectedScope = gccCustomRefs);
   FLblCustomRefs.Enabled := IsCustom;
   FEditCustomRefs.Enabled := IsCustom;
+  if IsCustom then
+    FEditFileName.TextHint := '(leave blank to auto-update/create each book file)'
+  else
+    FEditFileName.TextHint := 'e.g. 01 Genesis (or custom name for a new file)';
 
   DefName := FormatCodeCommitFileName(SelectedScope, FBookID, FBookName,
     FChapter, FVerseNum, FLink.BaseFileName);
@@ -1607,15 +1613,47 @@ end;
 
 procedure TGitHubCodeCommitDialog.UpdatePreviewAndDefaultMessage;
 var
-  CleanName, RepoPath: string;
+  CleanName, RepoPath, AutoPaths, AutoMsg: string;
+  BookCnt: Integer;
 begin
   CleanName := SanitizeCustomCodeFileName(FEditFileName.Text);
+  if (SelectedScope = gccCustomRefs) and (CleanName = '') then
+  begin
+    AutoPaths := DescribeCustomRefsTargetBookPaths(FProject, FLink.BookCommitFolder,
+      FEditCustomRefs.Text, BookCnt);
+    if BookCnt > 0 then
+    begin
+      FLblPathPreview.Caption := 'Auto book files: ' + AutoPaths +
+        ' (creates missing books, merges existing)';
+      if BookCnt <= 3 then
+        AutoMsg := 'Update ' + AutoPaths
+      else
+        AutoMsg := Format('Update %d book file(s)', [BookCnt]);
+    end
+    else
+    begin
+      FLblPathPreview.Caption := 'Auto book files: type references above (creates missing books, merges existing)';
+      AutoMsg := 'Update Bible book files';
+    end;
+
+    if not FCommitMsgEdited then
+    begin
+      FUpdatingFields := True;
+      try
+        FEditCommitMsg.Text := AutoMsg;
+      finally
+        FUpdatingFields := False;
+      end;
+    end;
+    Exit;
+  end;
+
   if CleanName = '' then
     CleanName := FormatCodeCommitFileName(SelectedScope, FBookID, FBookName,
       FChapter, FVerseNum, FLink.BaseFileName);
   RepoPath := ResolveCodeCommitRepoPath(FLink.BookCommitFolder, CleanName);
   if SelectedScope = gccCustomRefs then
-    FLblPathPreview.Caption := 'Target path in repo: ' + RepoPath + ' (merges only the typed verses/chapters into existing file)'
+    FLblPathPreview.Caption := 'Target path in repo: ' + RepoPath + ' (merges only the typed verses/chapters into this file)'
   else
     FLblPathPreview.Caption := 'Target path in repo: ' + RepoPath;
 
@@ -1633,6 +1671,12 @@ end;
 procedure TGitHubCodeCommitDialog.ScopeChange(Sender: TObject);
 begin
   ApplyDefaultFileNameForScope;
+end;
+
+procedure TGitHubCodeCommitDialog.CustomRefsChange(Sender: TObject);
+begin
+  if not FUpdatingFields then
+    UpdatePreviewAndDefaultMessage;
 end;
 
 procedure TGitHubCodeCommitDialog.FileNameChange(Sender: TObject);
@@ -1668,7 +1712,7 @@ begin
       Exit;
     end;
   end;
-  if SanitizeCustomCodeFileName(FEditFileName.Text) = '' then
+  if (SelectedScope <> gccCustomRefs) and (SanitizeCustomCodeFileName(FEditFileName.Text) = '') then
   begin
     MessageDlg(Caption, 'Please enter a valid file name for this commit.',
       mtWarning, [mbOK], 0);
