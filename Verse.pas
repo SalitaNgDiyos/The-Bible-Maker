@@ -2016,15 +2016,15 @@ function TVerse.GetONTLine(Morphology: boolean; AutoItalics: boolean; ReusedStro
       UntranslatedStrongs: boolean): string;
 var
   lineStream: TStringStream;
-  stg, prox: TSyntagm;
+  stg: TSyntagm;
   s, p, m: smallint;
   UsedStrongs: TList;
+  AlreadyUsed: Boolean;
   temp: string;
   label NextSyntagm;
 begin
   result := '';
   UsedStrongs := TList.Create; // used to store the Strongs already used in the verse
-  prox := nil;
 
   try
     lineStream := TStringStream.Create('');
@@ -2048,41 +2048,25 @@ begin
 
       if (stg.Pairs.Count > 0) and (stg.Kind = skSyntagm) then
       begin
-        if (s < (Syntagms.Count-1)) and // is not the last syntagm and
-           (stg.Siblings.Count > 0) then // tem irmãos
-        begin
-          prox := nil;
-          for m := s+1 to Syntagms.Count-1 do
-          begin // looking for the next syntagm (skipping spaces, punctuation, etc.)
-            if Syntagms[m].Kind = skSyntagm then
-            begin
-              prox := Syntagms[m];
-              break;
-            end;
-          end;
-          if (prox <> nil) and (stg.Siblings.IndexOf(prox) >= 0) then // o próximo syntagm é irmão deste?
-            goto NextSyntagm;
-        end;
-
-        prox := nil;
-        for p := 0 to stg.Pairs.Count-1 do
-        begin // pairs
-          for m := 0 to stg.Pairs[p].Strong.Count-1 do // strongs
+        for p := 0 to stg.Pairs.Count - 1 do
+        begin // emit all Strong's tags across linked source words first
+          AlreadyUsed := ReusedStrongs and
+            (UsedStrongs.IndexOf(stg.Pairs[p].Strong) >= 0);
+          for m := 0 to stg.Pairs[p].Strong.Count - 1 do
           begin
-            if (not ReusedStrongs) or (UsedStrongs.IndexOf(stg.Pairs[p].Strong) = -1) then // has this Strong already been used?
-            begin // não
-              temp := temp + format('<W%s>', [stg.Pairs[p].Strong[m]]);
-              UsedStrongs.Add(stg.Pairs[p].Strong)
-            end else // strong reutilizado
+            if not AlreadyUsed then
+              temp := temp + format('<W%s>', [stg.Pairs[p].Strong[m]])
+            else
               temp := temp + format('<W%ss>', [stg.Pairs[p].Strong[m]]);
           end;
-
-          if not Morphology then
-            continue;
-
-          for m := 0 to stg.Pairs[p].Morph.Count-1 do // Morphologylogia
-            temp := temp + format('<WT%s>', [stg.Pairs[p].Morph[m]]);
+          if UsedStrongs.IndexOf(stg.Pairs[p].Strong) = -1 then
+            UsedStrongs.Add(stg.Pairs[p].Strong);
         end;
+
+        if Morphology then
+          for p := 0 to stg.Pairs.Count - 1 do
+            for m := 0 to stg.Pairs[p].Morph.Count - 1 do
+              temp := temp + format('<WT%s>', [stg.Pairs[p].Morph[m]]);
       end;
 
       NextSyntagm:

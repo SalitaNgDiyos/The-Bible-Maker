@@ -5611,7 +5611,7 @@ end;
 
 class function TESwordModule.ConvertONTToUSFX(const ontText: string; out headingBeforeVerse: string): string;
 var
-  s, rawTag, tagUpper, plainRun, wordToken, prefixPunct, strongList, morphCode, attrStr: string;
+  s, rawTag, tagUpper, plainRun, wordToken, prefixPunct, strongList, morphCode, morphPiece, attrStr: string;
   i, len, tagEnd, k, wordStart: integer;
 begin
   Result := '';
@@ -5661,7 +5661,13 @@ begin
           end
           else if (Length(rawTag) > 2) and AnsiStartsText('WT', rawTag) then
           begin
-            morphCode := CleanMorphTagContent(Copy(rawTag, 3, Length(rawTag) - 2));
+            morphPiece := CleanMorphTagContent(Copy(rawTag, 3, Length(rawTag) - 2));
+            if morphPiece <> '' then
+            begin
+              if morphCode <> '' then
+                morphCode := morphCode + ' ';
+              morphCode := morphCode + morphPiece;
+            end;
             i := tagEnd + 1;
           end
           else if SameText(rawTag, 'wt') then

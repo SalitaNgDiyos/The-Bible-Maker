@@ -6,7 +6,13 @@
 
 ## Version History
 
-### 0. Version 2.0.0.021 (2026-11-30) — Sync Destination 2 Export Tab & Inherit Export Options
+### 0. Version 2.0.0.022 (2026-11-30) — Multi-Word & Multi-Source Tag Export Fixes
+
+* **Module export tagging (`Verse.pas`, `esword_usfm.pas`):** Updated `TVerse.GetONTLine` so multi-word links of any length copy tags completely across exported Bible modules (theWord, MySword, e-Sword, USFM, and USFX):
+  * **1 source word → multiple destination words (2, 3, or more):** Every linked destination word now receives the source word's `<wt>`, Strong's, and Morph tags (instead of only the last consecutive destination word).
+  * **Multiple source words → 1 (or more) destination word(s):** All Strong's tags and all Morph tags from every linked source word are emitted onto each linked destination word in grouped canonical order (`<WG1><WG2>...<WT1><WT2>...`, all Strong's first followed by all Morph tags in matching order), and `TESwordModule.ConvertONTToUSFX` now preserves all space-separated Morph codes instead of only keeping the last one.
+
+### 0a. Version 2.0.0.021 (2026-11-30) — Sync Destination 2 Export Tab & Inherit Export Options
 
 * **Destination 2 export (`FormProjectExport.pas`):** Synchronized the **Destination 1 / Destination 2** export options tab with the **Export** radio choice (and opened on Destination 2 when active), copied localized captions onto Destination 2 controls, laid out both tabs on show, and inherited Destination 1 export options (such as **Export morphology tags**) when Destination 2's own option has never been set yet.
 
