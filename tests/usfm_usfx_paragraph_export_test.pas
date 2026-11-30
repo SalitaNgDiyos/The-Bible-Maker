@@ -42,7 +42,7 @@ begin
   Refs := TStringList.Create;
   try
     Refs.Add('1,1,1');
-    Verses.Add('<TS1>Creation<Ts><CM>In the beginning.<CM><PI1>');
+    Verses.Add('<TS1>Creation<Ts><CM>In the beginning.<CM><PI1><PF>');
     Refs.Add('1,1,2');
     Verses.Add('Indented from trailing carry.<CL><PI2>Second poetry line.');
     Refs.Add('1,1,3');
@@ -81,7 +81,7 @@ begin
   Refs := TStringList.Create;
   try
     Refs.Add('1,1,1');
-    Verses.Add('<TS1>Creation<Ts><CM>In the beginning.<CM><PI1>');
+    Verses.Add('<TS1>Creation<Ts><CM>In the beginning.<CM><PI1><PF>');
     Refs.Add('1,1,2');
     Verses.Add('Indented from trailing carry.<CL><PI2>Second poetry line.');
     Refs.Add('1,1,3');
@@ -175,7 +175,9 @@ begin
     TESwordModule.ExportUSFMBible(Verses, Refs, UsfmFile, 'title=Test', True, False);
     UsfmTxt := ReadWholeFile(UsfmFile);
 
-    AssertEquals('USFM should emit \pi1 twice (once for v2-v3, once for v9-v11)', 2,
+    AssertEquals('USFM should emit \mi once for v2-v3 (<PI1> without <PF>)', 1,
+      CountOccurrences('\mi', UsfmTxt));
+    AssertEquals('USFM should emit \pi1 once for v9-v11 (<PI1><PF> quote with first-line indent)', 1,
       CountOccurrences('\pi1', UsfmTxt));
     AssertEquals('USFM must not emit \p before untagged continuation v10', 0,
       Pos('\p' + #10 + '\v 10', StringReplace(UsfmTxt, #13#10, #10, [rfReplaceAll])));
@@ -186,7 +188,9 @@ begin
     TESwordModule.ExportUSFXBible(Verses, Refs, UsfxFile, 'title=Test', True, False);
     UsfxTxt := ReadWholeFile(UsfxFile);
 
-    AssertEquals('USFX should emit <p sfm="pi1"> twice (once for v2-v3, once for v9-v11)', 2,
+    AssertEquals('USFX should emit <p sfm="mi"> once for v2-v3 (<PI1> without <PF>)', 1,
+      CountOccurrences('<p sfm="mi">', UsfxTxt));
+    AssertEquals('USFX should emit <p sfm="pi1"> once for v9-v11 (<PI1><PF> quote with first-line indent)', 1,
       CountOccurrences('<p sfm="pi1">', UsfxTxt));
     AssertEquals('USFX should open <p sfm="p"> three times (v1, v4 <PI0>, and v12 after v11 <CM>)', 3,
       CountOccurrences('<p sfm="p">', UsfxTxt));

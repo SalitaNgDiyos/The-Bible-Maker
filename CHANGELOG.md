@@ -6,6 +6,11 @@
 
 ## Version History
 
+### 0. Version 2.0.0.032 (2026-11-30) - Distinguish First-Line Indented Quotes (\pi1) from Flush-Left Indented Blocks (\mi)
+
+* **USFM & USFX export (`esword_usfm.pas`):** Tracked `<PF>` first-line indent separately from `<PI*>` block indent (including trailing carry across verses) so `<CM><PI1><PF>` quotes export as `\pi1` / `<p sfm="pi1">` (indented paragraph with first-line indent per USFM 3.0), `<CM><PI1>` without `<PF>` exports as `\mi` / `<p sfm="mi">` (indented flush-left without first-line indent), and `<CM><PF>` without `<PI*>` exports as `\p` / `<p sfm="p">`.
+* **Tests (`tests/usfm_usfx_paragraph_export_test.pas`):** Updated regression assertions to verify `\pi1` vs `\mi` in both USFM and USFX.
+
 ### 0. Version 2.0.0.031 (2026-11-30) - Preserve Active Indent on Untagged Continuation Verses in USFM and USFX
 
 * **USFM & USFX export (`esword_usfm.pas`):** Added `HasExplicitIndent` tracking so plain continuation verses that have no `<CM>`/`<CI>`/`<CL>` break and omit `<PI*>` (such as Genesis 9:10-11 following `<PI1><PF>` in 9:9) remain inline inside the already-open `\pi*` / `<p sfm="pi*">` paragraph instead of inserting a premature `\p` / `<p sfm="p">` break.
