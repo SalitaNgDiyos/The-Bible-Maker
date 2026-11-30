@@ -15,7 +15,7 @@ interface
 
 uses
   Classes, SysUtils, IniFiles, ComCtrls,
-  Project, BibleScope, project_exporter;
+  Project, BibleScope, project_exporter, lxx_rahlfs_versification, apocrypha_books;
 
 const
   GITHUB_DEFAULT_TIMOTHEOS_REPO = 'https://github.com/SalitaNgDiyos/Timotheos';
@@ -106,27 +106,45 @@ function PublishToGitHub(const Token: string; const Link: TGitHubProjectLink;
   ExportedFiles: TStrings; const TheWordFile, CommitMessage: string;
   Progress: TGitHubPublishProgressProc; out ResultSummary, ErrMsg: string): Boolean;
 
-function BookAbbreviationByID(BookID: Integer; const FallbackName: string = ''): string;
-function DefaultBookNameByID(BookID: Integer): string;
+function ProjectVersificationOrDefault(Project: TProject): TBibleVersification;
+function BookSortRankForVersification(BookID: Integer;
+  Versification: TBibleVersification = bvKJV): Integer;
+function FormatProjectChapterLabel(BookID, Chapter: Integer;
+  Versification: TBibleVersification = bvKJV): string;
+function FormatProjectVerseLabel(BookID, Chapter, VerseIndex: Integer;
+  Versification: TBibleVersification = bvKJV): string;
+function BookAbbreviationByID(BookID: Integer; const FallbackName: string = '';
+  Versification: TBibleVersification = bvKJV): string;
+function DefaultBookNameByID(BookID: Integer;
+  Versification: TBibleVersification = bvKJV): string;
 function ResolveProjectBookName(Project: TProject; BookID: Integer): string;
 function DescribeCustomRefsTargetBookPaths(Project: TProject;
-  const Folder, CustomRefsSpec: string; out BookCount: Integer): string;
-function TryResolveBookIDFromToken(const Token: string; out BookID: Integer): Boolean;
+  const Folder, CustomRefsSpec: string; out BookCount: Integer;
+  Versification: TBibleVersification = bvKJV): string;
+function TryResolveBookIDFromToken(const Token: string; out BookID: Integer;
+  Versification: TBibleVersification = bvKJV): Boolean;
 function ParseVerseReferenceList(const Spec: string;
-  out Ranges: TGitHubVerseRefRangeArray; out ErrMsg: string): Boolean;
+  out Ranges: TGitHubVerseRefRangeArray; out ErrMsg: string;
+  Versification: TBibleVersification = bvKJV): Boolean;
 function VerseMatchesRefRanges(BookID, Chapter, VerseNum: Integer;
   const Ranges: TGitHubVerseRefRangeArray): Boolean;
-function MergePlainDestinationText(const ExistingRemoteText, PatchText: string): string;
-function FormatBookCodeFileName(BookID: Integer; const BookName: string): string;
+function MergePlainDestinationText(const ExistingRemoteText, PatchText: string;
+  Versification: TBibleVersification = bvKJV): string;
+function FormatBookCodeFileName(BookID: Integer; const BookName: string;
+  Versification: TBibleVersification = bvKJV): string;
 function SanitizeCustomCodeFileName(const CustomName: string): string;
 function FormatCodeCommitFileName(Scope: TGitHubCodeCommitScope; BookID: Integer;
   const BookName: string; Chapter, VerseNum: Integer;
-  const BibleBaseName: string = ''): string;
+  const BibleBaseName: string = '';
+  Versification: TBibleVersification = bvKJV): string;
 function ResolveCodeCommitRepoPath(const Folder, FileName: string): string;
 function ResolveBookCodeRepoPath(const Folder: string; BookID: Integer;
-  const BookName: string): string;
+  const BookName: string; Versification: TBibleVersification = bvKJV): string;
 function FormatBookVerseLine(const BookAbbrev: string; Chapter, VerseNum: Integer;
   const RawDestinationText: string): string;
+function FormatBookVerseLineForVersification(BookID, Chapter, VerseIndex: Integer;
+  const FallbackBookName, RawDestinationText: string;
+  Versification: TBibleVersification = bvKJV): string;
 function CountBookTextChangedLines(const OldText, NewText: string): Integer;
 function BuildScopedPlainDestinationText(Project: TProject;
   Scope: TGitHubCodeCommitScope; BookID: Integer; const BookName: string;
@@ -1605,7 +1623,51 @@ end;
 
 { ---------------------------------------------- Single-Book Plain Text Commit }
 
-function BookAbbreviationByID(BookID: Integer; const FallbackName: string): string;
+function ProjectVersificationOrDefault(Project: TProject): TBibleVersification;
+begin
+  if Assigned(Project) then
+    Result := Project.Versification
+  else
+    Result := bvKJV;
+end;
+
+function BookSortRankForVersification(BookID: Integer;
+  Versification: TBibleVersification): Integer;
+var
+  Idx: Integer;
+begin
+  if Versification = bvLXXRahlfs then
+  begin
+    Idx := RahlfsBookOrderIndex(BookID);
+    if Idx >= 0 then
+      Exit(Idx + 1);
+    if (BookID >= 40) and (BookID <= 66) then
+      Exit(100 + BookID);
+    Exit(200 + BookID);
+  end;
+  Result := BookID;
+end;
+
+function FormatProjectChapterLabel(BookID, Chapter: Integer;
+  Versification: TBibleVersification): string;
+begin
+  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+    Result := RahlfsChapterLabel(BookID, Chapter)
+  else
+    Result := IntToStr(Chapter);
+end;
+
+function FormatProjectVerseLabel(BookID, Chapter, VerseIndex: Integer;
+  Versification: TBibleVersification): string;
+begin
+  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+    Result := RahlfsVerseLabel(BookID, Chapter, VerseIndex)
+  else
+    Result := IntToStr(VerseIndex);
+end;
+
+function BookAbbreviationByID(BookID: Integer; const FallbackName: string;
+  Versification: TBibleVersification): string;
 const
   CanonicalAbbrevs: array[1..66] of string = (
     'Gen', 'Exod', 'Lev', 'Num', 'Deut', 'Josh', 'Judg', 'Ruth',
@@ -1619,29 +1681,42 @@ const
     '3John', 'Jude', 'Rev'
   );
 begin
+  if Versification = bvLXXRahlfs then
+  begin
+    case BookID of
+      9: Exit('1Kgdms');
+      10: Exit('2Kgdms');
+      11: Exit('3Kgdms');
+      12: Exit('4Kgdms');
+      13: Exit('1Par');
+      14: Exit('2Par');
+      15: Exit('2Esd');
+    end;
+  end;
   if (BookID >= 1) and (BookID <= 66) then
     Exit(CanonicalAbbrevs[BookID]);
   case BookID of
-    67: Result := 'Tob';
-    68: Result := 'Jdt';
-    69: Result := 'AddEsth';
-    70: Result := 'Wis';
-    71: Result := 'Sir';
-    72: Result := 'Bar';
-    73: Result := 'EpJer';
-    74: Result := 'PrAzar';
-    75: Result := 'Sus';
-    76: Result := 'Bel';
-    77: Result := '1Macc';
-    78: Result := '2Macc';
-    79: Result := '1Esd';
-    80: Result := 'PrMan';
-    81: Result := 'Ps151';
-    82: Result := '3Macc';
-    83: Result := '2Esd';
-    84: Result := '4Macc';
-    85: Result := 'Odes';
-    86: Result := 'PsSol';
+    67: Result := '1Esd';
+    68: Result := '2Esd';
+    69: Result := 'Tob';
+    70: Result := 'Jdt';
+    71: Result := '1Macc';
+    72: Result := '2Macc';
+    73: Result := '3Macc';
+    74: Result := '4Macc';
+    75: Result := 'PrMan';
+    76: Result := 'Wis';
+    77: Result := 'Sir';
+    78: Result := 'Bar';
+    79: Result := 'EpJer';
+    80: Result := 'PrAzar';
+    81: Result := 'Sus';
+    82: Result := 'Bel';
+    83: Result := 'AddEsth';
+    84: Result := 'Ps151';
+    85: Result := 'PsSol';
+    86: Result := 'Odes';
+    87: Result := 'Laod';
   else
     Result := Trim(FallbackName);
     if Result = '' then
@@ -1649,8 +1724,13 @@ begin
   end;
 end;
 
-function DefaultBookNameByID(BookID: Integer): string;
+function DefaultBookNameByID(BookID: Integer;
+  Versification: TBibleVersification): string;
 begin
+  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+    Exit(RahlfsBookName(BookID));
+  if BookID >= FIRST_APOCRYPHA_BOOK then
+    Exit(DefaultApocryphaBookName(BookID));
   case BookID of
     1: Result := 'Genesis';
     2: Result := 'Exodus';
@@ -1749,7 +1829,7 @@ begin
   if Assigned(Project) and (BookID > 0) then
     Result := Trim(Project.TreeBookName(BookID));
   if Result = '' then
-    Result := DefaultBookNameByID(BookID);
+    Result := DefaultBookNameByID(BookID, ProjectVersificationOrDefault(Project));
 end;
 
 function NormalizeBookLookupKey(const Raw: string): string;
@@ -1768,7 +1848,8 @@ begin
   end;
 end;
 
-function TryResolveBookIDFromToken(const Token: string; out BookID: Integer): Boolean;
+function TryResolveBookIDFromToken(const Token: string; out BookID: Integer;
+  Versification: TBibleVersification): Boolean;
 var
   K: string;
   I: Integer;
@@ -1779,8 +1860,19 @@ begin
   if K = '' then
     Exit;
 
-  for I := 1 to 86 do
-    if NormalizeBookLookupKey(BookAbbreviationByID(I)) = K then
+  if Versification = bvLXXRahlfs then
+  begin
+    if (K = '1kgdms') or (K = '1kingdoms') or (K = '1kdm') then begin BookID := 9; Exit(True); end
+    else if (K = '2kgdms') or (K = '2kingdoms') or (K = '2kdm') then begin BookID := 10; Exit(True); end
+    else if (K = '3kgdms') or (K = '3kingdoms') or (K = '3kdm') then begin BookID := 11; Exit(True); end
+    else if (K = '4kgdms') or (K = '4kingdoms') or (K = '4kdm') then begin BookID := 12; Exit(True); end
+    else if (K = '1par') or (K = '1paralipomenon') then begin BookID := 13; Exit(True); end
+    else if (K = '2par') or (K = '2paralipomenon') then begin BookID := 14; Exit(True); end
+    else if (K = '2esd') or (K = '2esdras') then begin BookID := 15; Exit(True); end;
+  end;
+
+  for I := 1 to 87 do
+    if NormalizeBookLookupKey(BookAbbreviationByID(I, '', Versification)) = K then
     begin
       BookID := I;
       Exit(True);
@@ -1852,26 +1944,33 @@ begin
   else if (K = '3jn') or (K = '3joh') or (K = '3john') or (K = '3jo') then BookID := 64
   else if (K = 'jud') or (K = 'jude') then BookID := 65
   else if (K = 'rev') or (K = 're') or (K = 'rv') or (K = 'revelation') or (K = 'apocalypse') then BookID := 66
-  else if (K = 'tob') or (K = 'tobit') then BookID := 67
-  else if (K = 'jdt') or (K = 'judith') then BookID := 68
-  else if (K = 'addesth') or (K = 'esg') then BookID := 69
-  else if (K = 'wis') or (K = 'wisdom') or (K = 'wisd') then BookID := 70
-  else if (K = 'sir') or (K = 'sirach') or (K = 'ecclus') then BookID := 71
-  else if (K = 'bar') or (K = 'baruch') or (K = 'barouch') then BookID := 72
-  else if (K = 'epjer') or (K = 'lje') or (K = 'letterofjeremiah') then BookID := 73
-  else if (K = 'prazar') or (K = 's3y') then BookID := 74
-  else if (K = 'sus') or (K = 'susanna') then BookID := 75
-  else if (K = 'bel') or (K = 'belandthedragon') then BookID := 76
-  else if (K = '1mac') or (K = '1macc') or (K = '1maccabees') then BookID := 77
-  else if (K = '2mac') or (K = '2macc') or (K = '2maccabees') then BookID := 78
-  else if (K = '1esd') or (K = '1esdras') then BookID := 79
-  else if (K = 'prman') or (K = 'man') or (K = 'prayerofmanasseh') then BookID := 80
-  else if (K = 'ps151') or (K = 'psalm151') then BookID := 81
-  else if (K = '3mac') or (K = '3macc') or (K = '3maccabees') then BookID := 82
-  else if (K = '2esd') or (K = '2esdras') then BookID := 83
-  else if (K = '4mac') or (K = '4macc') or (K = '4maccabees') then BookID := 84
-  else if (K = 'odes') or (K = 'ode') then BookID := 85
-  else if (K = 'pssol') or (K = 'psalmsofsolomon') then BookID := 86;
+  else if (K = '1kgdms') or (K = '1kingdoms') then BookID := 9
+  else if (K = '2kgdms') or (K = '2kingdoms') then BookID := 10
+  else if (K = '3kgdms') or (K = '3kingdoms') then BookID := 11
+  else if (K = '4kgdms') or (K = '4kingdoms') then BookID := 12
+  else if (K = '1par') or (K = '1paralipomenon') then BookID := 13
+  else if (K = '2par') or (K = '2paralipomenon') then BookID := 14
+  else if (K = '1esd') or (K = '1esdras') then BookID := 67
+  else if (K = '2esd') or (K = '2esdras') then BookID := 68
+  else if (K = 'tob') or (K = 'tobit') then BookID := 69
+  else if (K = 'jdt') or (K = 'judith') then BookID := 70
+  else if (K = '1mac') or (K = '1macc') or (K = '1maccabees') then BookID := 71
+  else if (K = '2mac') or (K = '2macc') or (K = '2maccabees') then BookID := 72
+  else if (K = '3mac') or (K = '3macc') or (K = '3maccabees') then BookID := 73
+  else if (K = '4mac') or (K = '4macc') or (K = '4maccabees') then BookID := 74
+  else if (K = 'prman') or (K = 'man') or (K = 'prayerofmanasseh') then BookID := 75
+  else if (K = 'wis') or (K = 'wisdom') or (K = 'wisd') then BookID := 76
+  else if (K = 'sir') or (K = 'sirach') or (K = 'ecclus') then BookID := 77
+  else if (K = 'bar') or (K = 'baruch') or (K = 'barouch') then BookID := 78
+  else if (K = 'epjer') or (K = 'lje') or (K = 'letterofjeremiah') then BookID := 79
+  else if (K = 'prazar') or (K = 's3y') then BookID := 80
+  else if (K = 'sus') or (K = 'susanna') then BookID := 81
+  else if (K = 'bel') or (K = 'belandthedragon') then BookID := 82
+  else if (K = 'addesth') or (K = 'esg') then BookID := 83
+  else if (K = 'ps151') or (K = 'psalm151') then BookID := 84
+  else if (K = 'pssol') or (K = 'psalmsofsolomon') then BookID := 85
+  else if (K = 'odes') or (K = 'ode') then BookID := 86
+  else if (K = 'laod') or (K = 'laodiceans') then BookID := 87;
 
   Result := BookID > 0;
 end;
@@ -1897,18 +1996,20 @@ begin
       Inc(I);
   end;
 
-  { If the entire item starts with a digit and has no letters, it is a continuation
-    using the previous book (e.g. "2:3-5" or "4-10"). }
+  { Check for Rahlfs Sirach "Prologue" chapter keyword after book name }
   FirstRefIdx := 0;
   while I <= Length(S) do
   begin
-    if S[I] in ['0'..'9'] then
+    if (S[I] in ['0'..'9']) and ((I = 1) or (S[I - 1] in [' ', #9])) then
     begin
-      if (I = 1) or (S[I - 1] in [' ', #9]) then
-      begin
-        FirstRefIdx := I;
-        Break;
-      end;
+      FirstRefIdx := I;
+      Break;
+    end;
+    if (I > 1) and (S[I - 1] in [' ', #9]) and
+       AnsiStartsText('prologue', Copy(S, I, MaxInt)) then
+    begin
+      FirstRefIdx := I;
+      Break;
     end;
     Inc(I);
   end;
@@ -1934,7 +2035,49 @@ begin
   end;
 end;
 
-function ParseChapterVersePoint(const Part: string; out Chap, VerseNum: Integer;
+function ParseChapterToken(BookID: Integer; const ChapStr: string;
+  Versification: TBibleVersification; out Chap: Integer): Boolean;
+var
+  S: string;
+begin
+  Result := False;
+  Chap := 0;
+  S := Trim(ChapStr);
+  if S = '' then
+    Exit;
+  if (Versification = bvLXXRahlfs) and (BookID = 77) and SameText(S, 'prologue') then
+  begin
+    Chap := 0;
+    Exit(True);
+  end;
+  if TryStrToInt(S, Chap) then
+  begin
+    if (Versification = bvLXXRahlfs) and (BookID = 77) and (Chap = 0) then
+      Exit(True);
+    Result := Chap > 0;
+  end;
+end;
+
+function ParseVerseToken(BookID, Chap: Integer; const VerseStr: string;
+  Versification: TBibleVersification; out VerseNum: Integer): Boolean;
+var
+  S: string;
+begin
+  Result := False;
+  VerseNum := 0;
+  S := Trim(VerseStr);
+  if S = '' then
+    Exit;
+  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+  begin
+    if TryParseRahlfsVerseLabel(BookID, Chap, S, VerseNum) then
+      Exit(True);
+  end;
+  Result := TryStrToInt(S, VerseNum) and (VerseNum > 0);
+end;
+
+function ParseChapterVersePoint(BookID: Integer; const Part: string;
+  Versification: TBibleVersification; out Chap, VerseNum: Integer;
   out HasColon: Boolean): Boolean;
 var
   S: string;
@@ -1951,19 +2094,19 @@ begin
   if ColonPos > 0 then
   begin
     HasColon := True;
-    Result := TryStrToInt(Trim(Copy(S, 1, ColonPos - 1)), Chap) and
-      TryStrToInt(Trim(Copy(S, ColonPos + 1, MaxInt)), VerseNum) and
-      (Chap > 0) and (VerseNum > 0);
+    Result := ParseChapterToken(BookID, Copy(S, 1, ColonPos - 1), Versification, Chap) and
+      ParseVerseToken(BookID, Chap, Copy(S, ColonPos + 1, MaxInt), Versification, VerseNum);
   end
   else
   begin
-    Result := TryStrToInt(S, Chap) and (Chap > 0);
+    Result := ParseChapterToken(BookID, S, Versification, Chap);
     VerseNum := 0;
   end;
 end;
 
 function ParseVerseReferenceList(const Spec: string;
-  out Ranges: TGitHubVerseRefRangeArray; out ErrMsg: string): Boolean;
+  out Ranges: TGitHubVerseRefRangeArray; out ErrMsg: string;
+  Versification: TBibleVersification): Boolean;
 var
   CleanSpec, Item, BookPart, RefPart, LeftPart, RightPart: string;
   Items: TStringArray;
@@ -2002,7 +2145,7 @@ begin
 
     if BookPart <> '' then
     begin
-      if not TryResolveBookIDFromToken(BookPart, CurBook) then
+      if not TryResolveBookIDFromToken(BookPart, CurBook, Versification) then
       begin
         ErrMsg := Format('Unknown Bible book "%s" in "%s".', [BookPart, Item]);
         Exit;
@@ -2027,9 +2170,9 @@ begin
     if RefPart = '' then
     begin
       { Whole book }
-      R.StartChapter := 0;
+      R.StartChapter := -1;
       R.StartVerse := 0;
-      R.EndChapter := 0;
+      R.EndChapter := -1;
       R.EndVerse := 0;
       LastChap := 0;
       LastHadVerse := False;
@@ -2041,12 +2184,23 @@ begin
       begin
         LeftPart := Trim(Copy(RefPart, 1, DashPos - 1));
         RightPart := Trim(Copy(RefPart, DashPos + 1, MaxInt));
-        if not ParseChapterVersePoint(LeftPart, SC, SV, LeftHasColon) then
+        if not ParseChapterVersePoint(CurBook, LeftPart, Versification, SC, SV, LeftHasColon) then
         begin
           ErrMsg := Format('Invalid start reference in "%s".', [Item]);
           Exit;
         end;
-        if not ParseChapterVersePoint(RightPart, EC, EV, RightHasColon) then
+        if LeftHasColon and (Pos(':', RightPart) = 0) then
+        begin
+          { Same-chapter verse range: Gen 1:1-5 or Rahlfs Esth 1:1a-1d }
+          RightHasColon := False;
+          if not ParseVerseToken(CurBook, SC, RightPart, Versification, EV) then
+          begin
+            ErrMsg := Format('Invalid end verse in "%s".', [Item]);
+            Exit;
+          end;
+          EC := SC;
+        end
+        else if not ParseChapterVersePoint(CurBook, RightPart, Versification, EC, EV, RightHasColon) then
         begin
           ErrMsg := Format('Invalid end reference in "%s".', [Item]);
           Exit;
@@ -2054,11 +2208,11 @@ begin
 
         if LeftHasColon and (not RightHasColon) then
         begin
-          { Same-chapter verse range: Gen 1:1-5 }
+          { Same-chapter verse range: Gen 1:1-5 or Esth 1:1a-1d }
           R.StartChapter := SC;
           R.StartVerse := SV;
           R.EndChapter := SC;
-          R.EndVerse := EC;
+          R.EndVerse := EV;
           LastChap := SC;
           LastHadVerse := True;
         end
@@ -2113,7 +2267,7 @@ begin
       end
       else
       begin
-        if not ParseChapterVersePoint(RefPart, SC, SV, LeftHasColon) then
+        if not ParseChapterVersePoint(CurBook, RefPart, Versification, SC, SV, LeftHasColon) then
         begin
           ErrMsg := Format('Invalid reference "%s".', [Item]);
           Exit;
@@ -2174,7 +2328,7 @@ begin
     R := Ranges[I];
     if R.BookID <> BookID then
       Continue;
-    if R.StartChapter <= 0 then
+    if R.StartChapter < 0 then
       Exit(True);
     if (R.StartVerse <= 0) and (R.EndVerse <= 0) then
     begin
@@ -2199,6 +2353,7 @@ begin
 end;
 
 function TryParseBookVerseLineKey(const Line: string;
+  Versification: TBibleVersification;
   out BookID, Chapter, VerseNum: Integer): Boolean;
 var
   S, Tok1, Tok2: string;
@@ -2215,7 +2370,7 @@ begin
   if Sp1 <= 1 then
     Exit;
   Tok1 := Copy(S, 1, Sp1 - 1);
-  if not TryResolveBookIDFromToken(Tok1, BookID) then
+  if not TryResolveBookIDFromToken(Tok1, BookID, Versification) then
     Exit;
   S := TrimLeft(Copy(S, Sp1 + 1, MaxInt));
   Sp2 := Pos(' ', S);
@@ -2226,17 +2381,19 @@ begin
   ColonPos := Pos(':', Tok2);
   if ColonPos <= 1 then
     Exit;
-  Result := TryStrToInt(Copy(Tok2, 1, ColonPos - 1), Chapter) and
-    TryStrToInt(Copy(Tok2, ColonPos + 1, MaxInt), VerseNum) and
-    (Chapter > 0) and (VerseNum > 0);
+  Result := ParseChapterToken(BookID, Copy(Tok2, 1, ColonPos - 1), Versification, Chapter) and
+    ParseVerseToken(BookID, Chapter, Copy(Tok2, ColonPos + 1, MaxInt), Versification, VerseNum);
 end;
 
-function MakeVerseSortKey(BookID, Chapter, VerseNum: Integer): Int64;
+function MakeVerseSortKey(BookID, Chapter, VerseNum: Integer;
+  Versification: TBibleVersification): Int64;
 begin
-  Result := Int64(BookID) * 100000000 + Int64(Chapter) * 10000 + Int64(VerseNum);
+  Result := Int64(BookSortRankForVersification(BookID, Versification)) * 100000000 +
+    Int64(Chapter + 1) * 10000 + Int64(VerseNum);
 end;
 
-function MergePlainDestinationText(const ExistingRemoteText, PatchText: string): string;
+function MergePlainDestinationText(const ExistingRemoteText, PatchText: string;
+  Versification: TBibleVersification): string;
 type
   TMergeLine = record
     HasKey: Boolean;
@@ -2274,9 +2431,9 @@ begin
     for I := 0 to ExistingLines.Count - 1 do
     begin
       Items[I].TextLine := ExistingLines[I];
-      Items[I].HasKey := TryParseBookVerseLineKey(ExistingLines[I], B, C, V);
+      Items[I].HasKey := TryParseBookVerseLineKey(ExistingLines[I], Versification, B, C, V);
       if Items[I].HasKey then
-        Items[I].SortKey := MakeVerseSortKey(B, C, V)
+        Items[I].SortKey := MakeVerseSortKey(B, C, V, Versification)
       else
         Items[I].SortKey := -1;
     end;
@@ -2286,9 +2443,9 @@ begin
       LineText := PatchLines[I];
       if Trim(LineText) = '' then
         Continue;
-      if not TryParseBookVerseLineKey(LineText, B, C, V) then
+      if not TryParseBookVerseLineKey(LineText, Versification, B, C, V) then
         Continue;
-      Key := MakeVerseSortKey(B, C, V);
+      Key := MakeVerseSortKey(B, C, V, Versification);
 
       Found := False;
       for J := 0 to High(Items) do
@@ -2328,19 +2485,26 @@ begin
 end;
 
 function DescribeCustomRefsTargetBookPaths(Project: TProject;
-  const Folder, CustomRefsSpec: string; out BookCount: Integer): string;
+  const Folder, CustomRefsSpec: string; out BookCount: Integer;
+  Versification: TBibleVersification): string;
 var
   Ranges: TGitHubVerseRefRangeArray;
   BookIDs: array of Integer;
   Err: string;
   I, J, Tmp: Integer;
   Exists: Boolean;
-  PathItem: string;
+  PathItem, BName: string;
+  EffVers: TBibleVersification;
 begin
   Result := '';
   BookCount := 0;
   SetLength(BookIDs, 0);
-  if not ParseVerseReferenceList(CustomRefsSpec, Ranges, Err) then
+  if Assigned(Project) then
+    EffVers := Project.Versification
+  else
+    EffVers := Versification;
+
+  if not ParseVerseReferenceList(CustomRefsSpec, Ranges, Err, EffVers) then
     Exit;
 
   for I := 0 to High(Ranges) do
@@ -2359,10 +2523,11 @@ begin
     end;
   end;
 
-  { Sort canonical ascending }
+  { Sort in active project versification order }
   for I := 0 to High(BookIDs) - 1 do
     for J := I + 1 to High(BookIDs) do
-      if BookIDs[J] < BookIDs[I] then
+      if BookSortRankForVersification(BookIDs[J], EffVers) <
+         BookSortRankForVersification(BookIDs[I], EffVers) then
       begin
         Tmp := BookIDs[I];
         BookIDs[I] := BookIDs[J];
@@ -2377,27 +2542,41 @@ begin
       Result := Result + Format(', ... (+%d more)', [BookCount - I]);
       Break;
     end;
-    PathItem := ResolveBookCodeRepoPath(Folder, BookIDs[I],
-      ResolveProjectBookName(Project, BookIDs[I]));
+    if Assigned(Project) then
+      BName := ResolveProjectBookName(Project, BookIDs[I])
+    else
+      BName := DefaultBookNameByID(BookIDs[I], EffVers);
+    PathItem := ResolveBookCodeRepoPath(Folder, BookIDs[I], BName, EffVers);
     if Result <> '' then
       Result := Result + ', ';
     Result := Result + PathItem;
   end;
 end;
 
-function FormatBookCodeFileName(BookID: Integer; const BookName: string): string;
+function FormatBookCodeFileName(BookID: Integer; const BookName: string;
+  Versification: TBibleVersification): string;
 var
   CleanName: string;
+  OrderNum, RahlfsIdx: Integer;
 begin
   CleanName := Trim(BookName);
   CleanName := StringReplace(CleanName, '/', '-', [rfReplaceAll]);
   CleanName := StringReplace(CleanName, '\', '-', [rfReplaceAll]);
   if CleanName = '' then
-    CleanName := BookAbbreviationByID(BookID);
-  if BookID < 10 then
-    Result := Format('%.2d %s', [BookID, CleanName])
+    CleanName := BookAbbreviationByID(BookID, '', Versification);
+
+  OrderNum := BookID;
+  if Versification = bvLXXRahlfs then
+  begin
+    RahlfsIdx := RahlfsBookOrderIndex(BookID);
+    if RahlfsIdx >= 0 then
+      OrderNum := RahlfsIdx + 1;
+  end;
+
+  if OrderNum < 10 then
+    Result := Format('%.2d %s', [OrderNum, CleanName])
   else
-    Result := Format('%d %s', [BookID, CleanName]);
+    Result := Format('%d %s', [OrderNum, CleanName]);
 end;
 
 function SanitizeCustomCodeFileName(const CustomName: string): string;
@@ -2435,9 +2614,9 @@ end;
 
 function FormatCodeCommitFileName(Scope: TGitHubCodeCommitScope; BookID: Integer;
   const BookName: string; Chapter, VerseNum: Integer;
-  const BibleBaseName: string): string;
+  const BibleBaseName: string; Versification: TBibleVersification): string;
 var
-  Base: string;
+  Base, ChapLbl, VerseLbl: string;
 begin
   case Scope of
     gccEntireBible:
@@ -2448,15 +2627,23 @@ begin
         Result := Base;
       end;
     gccBook:
-      Result := FormatBookCodeFileName(BookID, BookName);
+      Result := FormatBookCodeFileName(BookID, BookName, Versification);
     gccChapter:
-      Result := Format('%s %d', [FormatBookCodeFileName(BookID, BookName), Chapter]);
+      begin
+        ChapLbl := FormatProjectChapterLabel(BookID, Chapter, Versification);
+        Result := Format('%s %s', [FormatBookCodeFileName(BookID, BookName, Versification), ChapLbl]);
+      end;
     gccVerse:
-      Result := Format('%s %d-%d', [FormatBookCodeFileName(BookID, BookName), Chapter, VerseNum]);
+      begin
+        ChapLbl := FormatProjectChapterLabel(BookID, Chapter, Versification);
+        VerseLbl := FormatProjectVerseLabel(BookID, Chapter, VerseNum, Versification);
+        Result := Format('%s %s-%s',
+          [FormatBookCodeFileName(BookID, BookName, Versification), ChapLbl, VerseLbl]);
+      end;
     gccCustomRefs:
       Result := '';
   else
-    Result := FormatBookCodeFileName(BookID, BookName);
+    Result := FormatBookCodeFileName(BookID, BookName, Versification);
   end;
 end;
 
@@ -2477,9 +2664,10 @@ begin
 end;
 
 function ResolveBookCodeRepoPath(const Folder: string; BookID: Integer;
-  const BookName: string): string;
+  const BookName: string; Versification: TBibleVersification): string;
 begin
-  Result := ResolveCodeCommitRepoPath(Folder, FormatBookCodeFileName(BookID, BookName));
+  Result := ResolveCodeCommitRepoPath(Folder,
+    FormatBookCodeFileName(BookID, BookName, Versification));
 end;
 
 function FormatBookVerseLine(const BookAbbrev: string; Chapter, VerseNum: Integer;
@@ -2493,6 +2681,23 @@ begin
   SingleLine := StringReplace(SingleLine, #10, ' ', [rfReplaceAll]);
   SingleLine := Trim(SingleLine);
   Result := Format('%s %d:%d %s', [Trim(BookAbbrev), Chapter, VerseNum, SingleLine]);
+end;
+
+function FormatBookVerseLineForVersification(BookID, Chapter, VerseIndex: Integer;
+  const FallbackBookName, RawDestinationText: string;
+  Versification: TBibleVersification): string;
+var
+  SingleLine, Abbrev, ChapLbl, VerseLbl: string;
+begin
+  Abbrev := BookAbbreviationByID(BookID, FallbackBookName, Versification);
+  ChapLbl := FormatProjectChapterLabel(BookID, Chapter, Versification);
+  VerseLbl := FormatProjectVerseLabel(BookID, Chapter, VerseIndex, Versification);
+  SingleLine := RawDestinationText;
+  SingleLine := StringReplace(SingleLine, #13#10, ' ', [rfReplaceAll]);
+  SingleLine := StringReplace(SingleLine, #13, ' ', [rfReplaceAll]);
+  SingleLine := StringReplace(SingleLine, #10, ' ', [rfReplaceAll]);
+  SingleLine := Trim(SingleLine);
+  Result := Format('%s %s:%s %s', [Trim(Abbrev), ChapLbl, VerseLbl, SingleLine]);
 end;
 
 function NormalizeLFText(const S: string): string;
@@ -2613,7 +2818,8 @@ begin
       end;
     gccCustomRefs:
       begin
-        if not ParseVerseReferenceList(CustomRefsSpec, Ranges, ErrMsg) then
+        if not ParseVerseReferenceList(CustomRefsSpec, Ranges, ErrMsg,
+             ProjectVersificationOrDefault(Project)) then
           Exit;
         { Optimize DB scan if all ranges target one single book }
         FilterBook := Ranges[0].BookID;
@@ -2642,10 +2848,11 @@ begin
         if (Scope = gccCustomRefs) and (not VerseMatchesRefRanges(VBook, Chap, VNum, Ranges)) then
           Continue;
         if Scope in [gccEntireBible, gccCustomRefs] then
-          Abbrev := BookAbbreviationByID(VBook)
+          Abbrev := ''
         else
-          Abbrev := BookAbbreviationByID(VBook, BookName);
-        OutLines.Add(FormatBookVerseLine(Abbrev, Chap, VNum, Texts[I]));
+          Abbrev := BookName;
+        OutLines.Add(FormatBookVerseLineForVersification(VBook, Chap, VNum,
+          Abbrev, Texts[I], ProjectVersificationOrDefault(Project)));
         Inc(VerseCount);
       end;
     end;
@@ -2769,7 +2976,8 @@ begin
   ErrMsg := '';
   SetLength(Groups, 0);
 
-  if not ParseVerseReferenceList(CustomRefsSpec, Ranges, ErrMsg) then
+  if not ParseVerseReferenceList(CustomRefsSpec, Ranges, ErrMsg,
+       ProjectVersificationOrDefault(Project)) then
     Exit;
 
   FilterBook := Ranges[0].BookID;
@@ -2813,8 +3021,8 @@ begin
           Groups[GroupIdx].Lines := TStringList.Create;
           Groups[GroupIdx].Lines.LineBreak := #10;
         end;
-        Groups[GroupIdx].Lines.Add(FormatBookVerseLine(BookAbbreviationByID(VBook),
-          Chap, VNum, Texts[I]));
+        Groups[GroupIdx].Lines.Add(FormatBookVerseLineForVersification(VBook,
+          Chap, VNum, '', Texts[I], ProjectVersificationOrDefault(Project)));
         Inc(VerseCount);
       end;
     end;
@@ -2825,10 +3033,11 @@ begin
       Exit;
     end;
 
-    { Sort book groups in canonical order }
+    { Sort book groups in active project versification order }
     for I := 0 to High(Groups) - 1 do
       for J := I + 1 to High(Groups) do
-        if Groups[J].BookID < Groups[I].BookID then
+        if BookSortRankForVersification(Groups[J].BookID, ProjectVersificationOrDefault(Project)) <
+           BookSortRankForVersification(Groups[I].BookID, ProjectVersificationOrDefault(Project)) then
         begin
           TmpGroup := Groups[I];
           Groups[I] := Groups[J];
@@ -2847,7 +3056,7 @@ begin
     begin
       ThisBookName := ResolveProjectBookName(Project, Groups[I].BookID);
       ThisRepoPath := ResolveBookCodeRepoPath(Link.BookCommitFolder,
-        Groups[I].BookID, ThisBookName);
+        Groups[I].BookID, ThisBookName, ProjectVersificationOrDefault(Project));
       GroupText := Groups[I].Lines.Text;
 
       if Assigned(Progress) then
@@ -2859,7 +3068,8 @@ begin
 
       if RemoteExists then
       begin
-        FinalText := MergePlainDestinationText(RemoteText, GroupText);
+        FinalText := MergePlainDestinationText(RemoteText, GroupText,
+          ProjectVersificationOrDefault(Project));
         if NormalizeLFText(RemoteText) = NormalizeLFText(FinalText) then
           Continue;
         Inc(ChangedLines, CountBookTextChangedLines(RemoteText, FinalText));
@@ -3032,7 +3242,7 @@ begin
   FileName := SanitizeCustomCodeFileName(CustomFileName);
   if FileName = '' then
     FileName := FormatCodeCommitFileName(Scope, BookID, BookName, Chapter, VerseNum,
-      Link.BaseFileName);
+      Link.BaseFileName, ProjectVersificationOrDefault(Project));
   RepoPath := ResolveCodeCommitRepoPath(Link.BookCommitFolder, FileName);
 
   if Assigned(Progress) then
@@ -3043,7 +3253,8 @@ begin
     Exit;
 
   if RemoteExists and (Scope = gccCustomRefs) then
-    FinalText := MergePlainDestinationText(RemoteText, NewText)
+    FinalText := MergePlainDestinationText(RemoteText, NewText,
+      ProjectVersificationOrDefault(Project))
   else
     FinalText := NewText;
 

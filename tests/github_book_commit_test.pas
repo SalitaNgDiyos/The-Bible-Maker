@@ -5,7 +5,7 @@ unit github_book_commit_test;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, github_publisher;
+  Classes, SysUtils, fpcunit, testregistry, BibleScope, github_publisher;
 
 type
   TGitHubBookCommitTest = class(TTestCase)
@@ -20,6 +20,7 @@ type
     procedure TestParseVerseReferenceListAndMatching;
     procedure TestMergePlainDestinationTextPreservesUntouchedAndOrdersNew;
     procedure TestDescribeCustomRefsTargetBookPathsAutoRouting;
+    procedure TestLXXRahlfsVersificationCommitFormattingParsingAndMerge;
   end;
 
 implementation
@@ -31,7 +32,7 @@ begin
   AssertEquals('09 1 Samuel', FormatBookCodeFileName(9, '1 Samuel'));
   AssertEquals('40 Matthew', FormatBookCodeFileName(40, 'Matthew'));
   AssertEquals('66 Revelation', FormatBookCodeFileName(66, 'Revelation'));
-  AssertEquals('67 Tobit', FormatBookCodeFileName(67, 'Tobit'));
+  AssertEquals('69 Tobit', FormatBookCodeFileName(69, 'Tobit'));
 end;
 
 procedure TGitHubBookCommitTest.TestResolveBookCodeRepoPath;
@@ -48,8 +49,9 @@ begin
   AssertEquals('Ps', BookAbbreviationByID(19));
   AssertEquals('Matt', BookAbbreviationByID(40));
   AssertEquals('Rev', BookAbbreviationByID(66));
-  AssertEquals('Tob', BookAbbreviationByID(67));
-  AssertEquals('3Macc', BookAbbreviationByID(82));
+  AssertEquals('1Esd', BookAbbreviationByID(67));
+  AssertEquals('Tob', BookAbbreviationByID(69));
+  AssertEquals('3Macc', BookAbbreviationByID(73));
 end;
 
 procedure TGitHubBookCommitTest.TestFormatBookVerseLinePreservesParagraphTagsAndFlattensNewlines;
@@ -157,6 +159,47 @@ begin
   AssertEquals('books/01 Genesis, books/02 Exodus',
     DescribeCustomRefsTargetBookPaths(nil, 'books', 'Exo 1:2, Gen 1:1-5, Gen 2:3', Cnt));
   AssertEquals(2, Cnt);
+end;
+
+procedure TGitHubBookCommitTest.TestLXXRahlfsVersificationCommitFormattingParsingAndMerge;
+var
+  Ranges: TGitHubVerseRefRangeArray;
+  ErrMsg, RemoteText, PatchText, Merged: string;
+  Cnt: Integer;
+begin
+  { Rahlfs book names & order: 1 Kingdoms (9), 1 Esdras (67 -> #15), 2 Esdras (15 -> #16), Sirach (77 -> #31) }
+  AssertEquals('15 1 Esdras', FormatBookCodeFileName(67, '1 Esdras', bvLXXRahlfs));
+  AssertEquals('16 2 Esdras', FormatBookCodeFileName(15, '2 Esdras', bvLXXRahlfs));
+  AssertEquals('1Kgdms', BookAbbreviationByID(9, '', bvLXXRahlfs));
+
+  { Rahlfs multi-book routing sorts by Rahlfs book order, not raw BookID }
+  AssertEquals('15 1 Esdras, 16 2 Esdras, 19 Tobit',
+    DescribeCustomRefsTargetBookPaths(nil, '', 'Tob 1:1, 2 Esdras 1:1, 1 Esdras 1:1', Cnt, bvLXXRahlfs));
+  AssertEquals(3, Cnt);
+
+  { Rahlfs Sirach Prologue (chapter 0) & special verse labels (e.g. Esther 1:1a) }
+  AssertTrue(ParseVerseReferenceList('Sir Prologue:1-5, 2 Esdras 1:1', Ranges, ErrMsg, bvLXXRahlfs));
+  AssertEquals(2, Length(Ranges));
+  AssertEquals(77, Ranges[0].BookID);
+  AssertEquals(0, Ranges[0].StartChapter);
+  AssertEquals(15, Ranges[1].BookID);
+
+  AssertEquals('Sir Prologue:1 Whereas many great teachings...',
+    FormatBookVerseLineForVersification(77, 0, 1, 'Sirach', 'Whereas many great teachings...', bvLXXRahlfs));
+
+  { Merge preserves Rahlfs ordering & updates Rahlfs Prologue line cleanly }
+  RemoteText :=
+    'Sir Prologue:1 Old prologue line.' + #10 +
+    'Sir 1:1 All wisdom is from the Lord.' + #10;
+  PatchText :=
+    'Sir Prologue:1 Updated prologue line.' + #10 +
+    'Sir Prologue:2 Inserted prologue line.' + #10;
+  Merged := MergePlainDestinationText(RemoteText, PatchText, bvLXXRahlfs);
+  AssertEquals(
+    'Sir Prologue:1 Updated prologue line.' + #10 +
+    'Sir Prologue:2 Inserted prologue line.' + #10 +
+    'Sir 1:1 All wisdom is from the Lord.' + #10,
+    Merged);
 end;
 
 initialization

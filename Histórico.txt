@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.028 (64-bit Edition) - 2026-11-30
+- Improved: GitHub destination-text commits and multi-book reference merges now follow the current project's versification (KJV or LXX Rahlfs), including Rahlfs book numbering/order, book names, Sirach Prologue (chapter 0), and Rahlfs special verse labels.
+
 Version 2.0.0.027 (64-bit Edition) - 2026-11-30
 - Improved: Specific Verses / Chapters commits now automatically detect all referenced books (e.g. Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10), create missing book files in the repo, merge updates in canonical order into existing book files, and push all changed books in one atomic commit with no need to specify file names.
 

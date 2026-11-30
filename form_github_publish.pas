@@ -25,7 +25,7 @@ implementation
 uses
   StdCtrls, ExtCtrls, ComCtrls, Dialogs, Graphics, LCLIntf, LazFileUtils, FileUtil,
   Math, StrUtils,
-  ui_style, unitskins, project_change_log;
+  ui_style, unitskins, project_change_log, BibleScope, lxx_rahlfs_versification;
 
 type
   TGitHubPublishForm = class;
@@ -1444,15 +1444,19 @@ begin
     FScopeValues[FScopeCount] := gccBook;
     Inc(FScopeCount);
   end;
-  if (FBookID > 0) and (FChapter > 0) then
+  if (FBookID > 0) and ((FChapter > 0) or ((ProjectVersificationOrDefault(FProject) = bvLXXRahlfs) and (FBookID = 77) and (FChapter = 0))) then
   begin
-    FCmbScope.Items.Add(Format('Current Chapter (%s %d)', [BookLabel, FChapter]));
+    FCmbScope.Items.Add(Format('Current Chapter (%s %s)',
+      [BookLabel, FormatProjectChapterLabel(FBookID, FChapter, ProjectVersificationOrDefault(FProject))]));
     FScopeValues[FScopeCount] := gccChapter;
     Inc(FScopeCount);
   end;
-  if (FBookID > 0) and (FChapter > 0) and (FVerseNum > 0) then
+  if (FBookID > 0) and ((FChapter > 0) or ((ProjectVersificationOrDefault(FProject) = bvLXXRahlfs) and (FBookID = 77) and (FChapter = 0))) and (FVerseNum > 0) then
   begin
-    FCmbScope.Items.Add(Format('Current Verse (%s %d:%d)', [BookLabel, FChapter, FVerseNum]));
+    FCmbScope.Items.Add(Format('Current Verse (%s %s:%s)',
+      [BookLabel,
+       FormatProjectChapterLabel(FBookID, FChapter, ProjectVersificationOrDefault(FProject)),
+       FormatProjectVerseLabel(FBookID, FChapter, FVerseNum, ProjectVersificationOrDefault(FProject))]));
     FScopeValues[FScopeCount] := gccVerse;
     Inc(FScopeCount);
   end;
@@ -1557,9 +1561,9 @@ begin
     DestLabel := '';
 
   FLblRepoInfo.Caption := Format(
-    '%sRepository: %s   Branch: %s' + LineEnding +
+    '%sRepository: %s   Branch: %s   Versification: %s' + LineEnding +
     'Plain destination text (one verse per line, paragraph tags kept, no Strong''s/Morph tags, no release).',
-    [DestLabel, Repo, BranchLabel]);
+    [DestLabel, Repo, BranchLabel, VersificationCaption(ProjectVersificationOrDefault(FProject))]);
 end;
 
 function TGitHubCodeCommitDialog.SelectedScope: TGitHubCodeCommitScope;
@@ -1601,7 +1605,7 @@ begin
     FEditFileName.TextHint := 'e.g. 01 Genesis (or custom name for a new file)';
 
   DefName := FormatCodeCommitFileName(SelectedScope, FBookID, FBookName,
-    FChapter, FVerseNum, FLink.BaseFileName);
+    FChapter, FVerseNum, FLink.BaseFileName, ProjectVersificationOrDefault(FProject));
   FUpdatingFields := True;
   try
     FEditFileName.Text := DefName;
@@ -1650,7 +1654,7 @@ begin
 
   if CleanName = '' then
     CleanName := FormatCodeCommitFileName(SelectedScope, FBookID, FBookName,
-      FChapter, FVerseNum, FLink.BaseFileName);
+      FChapter, FVerseNum, FLink.BaseFileName, ProjectVersificationOrDefault(FProject));
   RepoPath := ResolveCodeCommitRepoPath(FLink.BookCommitFolder, CleanName);
   if SelectedScope = gccCustomRefs then
     FLblPathPreview.Caption := 'Target path in repo: ' + RepoPath + ' (merges only the typed verses/chapters into this file)'
@@ -1705,7 +1709,8 @@ var
 begin
   if SelectedScope = gccCustomRefs then
   begin
-    if not ParseVerseReferenceList(FEditCustomRefs.Text, Ranges, RefErr) then
+    if not ParseVerseReferenceList(FEditCustomRefs.Text, Ranges, RefErr,
+         ProjectVersificationOrDefault(FProject)) then
     begin
       MessageDlg(Caption, RefErr, mtWarning, [mbOK], 0);
       FEditCustomRefs.SetFocus;
