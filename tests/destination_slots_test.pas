@@ -29,6 +29,7 @@ type
     procedure SwitchingTwiceRestoresEverything;
     procedure TurningOffNeedsDestination1Active;
     procedure SwitchRefusedWhenNotEnabled;
+    procedure SwitchSwapsGitHubRepoAndBookCommitSettings;
   end;
 
 implementation
@@ -99,6 +100,8 @@ begin
   Exec('insert into info values (''fonte1.nome'', ''Tahoma'')');
   Exec('insert into info values (''fonte2.nome'', ''Gentium'')');
   Exec('insert into info values (''opcoes.exportar.morfologia'', ''1'')');
+  Exec('insert into info values (''github.repo_url'', ''https://github.com/SalitaNgDiyos/Dest1Repo'')');
+  Exec('insert into info values (''github.book_commit_folder'', ''dest1'')');
   Exec('insert into info values (''association.memory.built_revision'', ''7'')');
 end;
 
@@ -198,6 +201,32 @@ var
 begin
   AssertFalse(SwitchActiveDestinationInFile(FFileName, NewActive, Err));
   AssertEquals('Dest one', Value('select pare_texto_destino from pares'));
+end;
+
+procedure TDestinationSlotsTests.SwitchSwapsGitHubRepoAndBookCommitSettings;
+var
+  Err: string;
+  Active: Integer;
+begin
+  AssertTrue(Err, SetDestination2InFile(FFileName, True, Err));
+  Exec('insert into info values (''github.repo_url.inactive'', ''https://github.com/SalitaNgDiyos/Dest2Repo'')');
+  Exec('insert into info values (''github.book_commit_folder.inactive'', ''dest2'')');
+
+  AssertTrue(Err, SwitchActiveDestinationInFile(FFileName, Active, Err));
+  AssertEquals(2, Active);
+  AssertEquals('https://github.com/SalitaNgDiyos/Dest2Repo',
+    Value('select valor from info where id = ''github.repo_url'''));
+  AssertEquals('dest2',
+    Value('select valor from info where id = ''github.book_commit_folder'''));
+  AssertEquals('https://github.com/SalitaNgDiyos/Dest1Repo',
+    Value('select valor from info where id = ''github.repo_url.inactive'''));
+
+  AssertTrue(Err, SwitchActiveDestinationInFile(FFileName, Active, Err));
+  AssertEquals(1, Active);
+  AssertEquals('https://github.com/SalitaNgDiyos/Dest1Repo',
+    Value('select valor from info where id = ''github.repo_url'''));
+  AssertEquals('dest1',
+    Value('select valor from info where id = ''github.book_commit_folder'''));
 end;
 
 initialization

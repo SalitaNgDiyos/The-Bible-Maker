@@ -37,6 +37,32 @@ const
     'opcoes.exportar.strongs.nao.traduzidos',
     'export.dest.tagged');
 
+  { per-destination GitHub publishing and book code commit settings;
+    the inactive destination keeps its own copy under key + DEST_INACTIVE_SUFFIX }
+  DEST_GITHUB_OPTION_KEYS: array[0..21] of string = (
+    'github.repo_url',
+    'github.text_kind',
+    'github.base_filename',
+    'github.fmt.theword',
+    'github.fmt.usfm_zip',
+    'github.fmt.esword_bbli',
+    'github.sync_readme_about',
+    'github.update_release',
+    'github.release_tag',
+    'github.commit_branch_enabled',
+    'github.branch_name',
+    'github.branch_folder',
+    'github.book_commit_branch',
+    'github.book_commit_folder',
+    'github.last_book_commit_at',
+    'github.timotheos.enabled',
+    'github.timotheos.repo_url',
+    'github.timotheos.branch',
+    'github.timotheos.file_path',
+    'github.timotheos.skip_ci',
+    'github.last_published_at',
+    'github.last_publish_summary');
+
 { The settings that belong to a destination slot: each pair is
   (active slot key, inactive slot key). }
 procedure GetDestinationSlotKeyPairs(Pairs: TStrings);
@@ -87,6 +113,9 @@ begin
   for Index := Low(DEST_EXPORT_OPTION_KEYS) to High(DEST_EXPORT_OPTION_KEYS) do
     Pairs.Add(DEST_EXPORT_OPTION_KEYS[Index] + '=' +
       DEST_EXPORT_OPTION_KEYS[Index] + DEST_INACTIVE_SUFFIX);
+  for Index := Low(DEST_GITHUB_OPTION_KEYS) to High(DEST_GITHUB_OPTION_KEYS) do
+    Pairs.Add(DEST_GITHUB_OPTION_KEYS[Index] + '=' +
+      DEST_GITHUB_OPTION_KEYS[Index] + DEST_INACTIVE_SUFFIX);
 end;
 
 function QuoteSQL(const Value: string): string;

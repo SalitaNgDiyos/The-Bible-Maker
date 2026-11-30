@@ -19,7 +19,7 @@ implementation
 
 uses
   StdCtrls, ExtCtrls, ComCtrls, Dialogs, Graphics, LCLIntf, LazFileUtils, FileUtil,
-  Math,
+  Math, StrUtils,
   ui_style, unitskins, github_publisher, project_change_log;
 
 type
@@ -59,6 +59,9 @@ type
 
     // Publish tab
     FGrpRepo: TGroupBox;
+    FLblDestSlot: TLabel;
+    FComboDestSlot: TComboBox;
+    FCurrentSlotUseInactive: Boolean;
     FLblRepo: TLabel;
     FEditRepoUrl: TEdit;
     FLblTokenBadge: TLabel;
@@ -135,6 +138,9 @@ type
     procedure BuildUI;
     procedure LayoutControls;
     procedure ApplyTheme;
+    function SelectedSlotUseInactive: Boolean;
+    function SelectedDestLabel: string;
+    procedure DestSlotChangeHandler(Sender: TObject);
     procedure LoadFromProject;
     function CollectLinkFromUI: TGitHubProjectLink;
     procedure RefreshPreviews(Sender: TObject);
@@ -248,6 +254,7 @@ begin
   FIni := AIni;
   FPublishing := False;
   FSettingsSaved := False;
+  FCurrentSlotUseInactive := False;
   FTempDir := '';
   FWorker := nil;
   FClosingAfterDone := False;
@@ -330,6 +337,18 @@ begin
   FGrpRepo := TGroupBox.Create(Self);
   FGrpRepo.Parent := FTabPublish;
   FGrpRepo.Caption := 'Linked GitHub Repository';
+
+  FLblDestSlot := TLabel.Create(Self);
+  FLblDestSlot.Parent := FGrpRepo;
+  FLblDestSlot.Caption := 'Destination text:';
+
+  FComboDestSlot := TComboBox.Create(Self);
+  FComboDestSlot.Parent := FGrpRepo;
+  FComboDestSlot.Style := csDropDownList;
+  FComboDestSlot.Items.Add('Destination 1');
+  FComboDestSlot.Items.Add('Destination 2');
+  FComboDestSlot.ItemIndex := 0;
+  FComboDestSlot.OnChange := @DestSlotChangeHandler;
 
   FLblRepo := TLabel.Create(Self);
   FLblRepo.Parent := FGrpRepo;
@@ -613,14 +632,34 @@ begin
   if TH <= 0 then TH := Max(UIScale(Self, 420), ClientHeight - FFooterPanel.Height - M * 2 - UIScale(Self, 32));
   GW := Max(UIScale(Self, 400), TW - M * 2);
 
-  FGrpRepo.SetBounds(M, UIScale(Self, 8), GW, UIScale(Self, 82));
-  IW := FGrpRepo.ClientWidth;
-  if IW <= 0 then IW := GW - UIScale(Self, 12);
-  FLblRepo.SetBounds(M, UIScale(Self, 14), UIScale(Self, 110), UIScale(Self, 20));
-  FEditRepoUrl.SetBounds(UIScale(Self, 128), UIScale(Self, 10),
-    Max(UIScale(Self, 180), IW - UIScale(Self, 128) - M), UIScale(Self, 26));
-  FLblTokenBadge.SetBounds(M, UIScale(Self, 42),
-    Max(UIScale(Self, 180), IW - M * 2), UIScale(Self, 20));
+  if Assigned(FProject) and FProject.Destination2Enabled then
+  begin
+    FGrpRepo.SetBounds(M, UIScale(Self, 8), GW, UIScale(Self, 114));
+    IW := FGrpRepo.ClientWidth;
+    if IW <= 0 then IW := GW - UIScale(Self, 12);
+    FLblDestSlot.Visible := True;
+    FComboDestSlot.Visible := True;
+    FLblDestSlot.SetBounds(M, UIScale(Self, 12), UIScale(Self, 110), UIScale(Self, 20));
+    FComboDestSlot.SetBounds(UIScale(Self, 128), UIScale(Self, 8), UIScale(Self, 260), UIScale(Self, 26));
+    FLblRepo.SetBounds(M, UIScale(Self, 46), UIScale(Self, 110), UIScale(Self, 20));
+    FEditRepoUrl.SetBounds(UIScale(Self, 128), UIScale(Self, 42),
+      Max(UIScale(Self, 180), IW - UIScale(Self, 128) - M), UIScale(Self, 26));
+    FLblTokenBadge.SetBounds(M, UIScale(Self, 74),
+      Max(UIScale(Self, 180), IW - M * 2), UIScale(Self, 20));
+  end
+  else
+  begin
+    FGrpRepo.SetBounds(M, UIScale(Self, 8), GW, UIScale(Self, 82));
+    IW := FGrpRepo.ClientWidth;
+    if IW <= 0 then IW := GW - UIScale(Self, 12);
+    FLblDestSlot.Visible := False;
+    FComboDestSlot.Visible := False;
+    FLblRepo.SetBounds(M, UIScale(Self, 14), UIScale(Self, 110), UIScale(Self, 20));
+    FEditRepoUrl.SetBounds(UIScale(Self, 128), UIScale(Self, 10),
+      Max(UIScale(Self, 180), IW - UIScale(Self, 128) - M), UIScale(Self, 26));
+    FLblTokenBadge.SetBounds(M, UIScale(Self, 42),
+      Max(UIScale(Self, 180), IW - M * 2), UIScale(Self, 20));
+  end;
 
   FGrpContent.SetBounds(M, FGrpRepo.Top + FGrpRepo.Height + Gap, GW, UIScale(Self, 158));
   IW := FGrpContent.ClientWidth;
@@ -756,12 +795,88 @@ begin
   RefreshTokenStatusBadge;
 end;
 
+function TGitHubPublishForm.SelectedSlotUseInactive: Boolean;
+var
+  ChosenDest: Integer;
+begin
+  if (not Assigned(FProject)) or (not FProject.Destination2Enabled) then
+    Exit(False);
+  if Assigned(FComboDestSlot) and (FComboDestSlot.ItemIndex = 1) then
+    ChosenDest := 2
+  else
+    ChosenDest := 1;
+  Result := ChosenDest <> FProject.ActiveDestination;
+end;
+
+function TGitHubPublishForm.SelectedDestLabel: string;
+begin
+  if Assigned(FProject) and FProject.Destination2Enabled then
+  begin
+    if Assigned(FComboDestSlot) and (FComboDestSlot.ItemIndex = 1) then
+      Result := 'Destination 2'
+    else
+      Result := 'Destination 1';
+  end
+  else
+    Result := 'Destination';
+end;
+
+procedure TGitHubPublishForm.DestSlotChangeHandler(Sender: TObject);
+var
+  PrevLink, NewLink: TGitHubProjectLink;
+begin
+  if not Assigned(FProject) then Exit;
+  // Save edits made on the previous destination slot before switching
+  PrevLink := CollectLinkFromUI;
+  SaveGitHubProjectLink(FProject, PrevLink, FCurrentSlotUseInactive);
+  FCurrentSlotUseInactive := SelectedSlotUseInactive;
+
+  NewLink := LoadGitHubProjectLink(FProject, FCurrentSlotUseInactive);
+  FEditRepoUrl.Text := NewLink.RepoUrl;
+  FComboTextKind.ItemIndex := Ord(NewLink.TextKind);
+  FEditBaseName.Text := NewLink.BaseFileName;
+  FCbFmtTheWord.Checked := NewLink.PublishTheWord;
+  FCbFmtUsfmZip.Checked := NewLink.PublishUSFMZip;
+  FCbFmtESwordBbli.Checked := NewLink.PublishESwordBbli;
+  FCbSyncReadmeAbout.Checked := NewLink.SyncAboutFromReadme;
+  FCbUpdateRelease.Checked := NewLink.UpdateRelease;
+  FEditReleaseTag.Text := NewLink.ReleaseTag;
+  FCbCommitBranch.Checked := NewLink.CommitToBranch;
+  FEditBranchName.Text := NewLink.BranchName;
+  FEditBranchFolder.Text := NewLink.BranchFolder;
+  FCbTimotheos.Checked := NewLink.TimotheosEnabled;
+  FEditTimRepo.Text := NewLink.TimotheosRepoUrl;
+  FEditTimBranch.Text := NewLink.TimotheosBranch;
+  FEditTimPath.Text := NewLink.TimotheosFilePath;
+  FCbTimSkipCI.Checked := NewLink.TimotheosSkipCI;
+  FEditBookCommitBranch.Text := NewLink.BookCommitBranch;
+  FEditBookCommitFolder.Text := NewLink.BookCommitFolder;
+
+  if NewLink.LastPublishedAt <> '' then
+    FLblLastPublished.Caption := SelectedDestLabel + ' last published: ' + NewLink.LastPublishedAt
+  else
+    FLblLastPublished.Caption := SelectedDestLabel + ': not published from The Bible Maker yet.';
+
+  RefreshPreviews(nil);
+  RefreshTokenStatusBadge;
+end;
+
 procedure TGitHubPublishForm.LoadFromProject;
 var
   Link: TGitHubProjectLink;
   SavedTok, SourceLbl: string;
 begin
-  Link := LoadGitHubProjectLink(FProject);
+  if Assigned(FProject) and FProject.Destination2Enabled and Assigned(FComboDestSlot) then
+  begin
+    FComboDestSlot.Items[0] := 'Destination 1' + IfThen(FProject.ActiveDestination = 1, ' (Active)', '');
+    FComboDestSlot.Items[1] := 'Destination 2' + IfThen(FProject.ActiveDestination = 2, ' (Active)', '');
+    if FProject.ActiveDestination = 2 then
+      FComboDestSlot.ItemIndex := 1
+    else
+      FComboDestSlot.ItemIndex := 0;
+  end;
+  FCurrentSlotUseInactive := SelectedSlotUseInactive;
+  Link := LoadGitHubProjectLink(FProject, FCurrentSlotUseInactive);
   FEditRepoUrl.Text := Link.RepoUrl;
   FComboTextKind.ItemIndex := Ord(Link.TextKind);
   FEditBaseName.Text := Link.BaseFileName;
@@ -964,9 +1079,9 @@ begin
     FEditRepoUrl.SetFocus;
     Exit;
   end;
-  SaveGitHubProjectLink(FProject, Link);
+  SaveGitHubProjectLink(FProject, Link, FCurrentSlotUseInactive);
   FSettingsSaved := True;
-  AppendLog('Project GitHub publishing settings saved.');
+  AppendLog(SelectedDestLabel + ' GitHub publishing settings saved.');
 end;
 
 procedure TGitHubPublishForm.DetectCLIClick(Sender: TObject);
@@ -1106,7 +1221,7 @@ begin
   if (Trim(FEditToken.Text) <> '') and (LoadSavedGitHubToken(FIni) <> Trim(FEditToken.Text)) then
     SaveGitHubToken(FIni, Trim(FEditToken.Text));
 
-  SaveGitHubProjectLink(FProject, Link);
+  SaveGitHubProjectLink(FProject, Link, FCurrentSlotUseInactive);
   FSettingsSaved := True;
 
   FMemoLog.Clear;
@@ -1127,7 +1242,7 @@ begin
   ExportedFiles := TStringList.Create;
   try
     if not ExportProjectFilesForGitHub(FProject, Tok, Link, FTempDir, FProgressBar,
-         ExportedFiles, TheWordFile, ErrMsg) then
+         ExportedFiles, TheWordFile, ErrMsg, FCurrentSlotUseInactive) then
     begin
       FPublishing := False;
       FProgressBar.Visible := False;
@@ -1178,7 +1293,7 @@ begin
     UpdatedLink := APublishedLink;
     UpdatedLink.LastPublishedAt := Stamp;
     UpdatedLink.LastPublishSummary := Trim(ASummary);
-    SaveGitHubProjectLink(FProject, UpdatedLink);
+    SaveGitHubProjectLink(FProject, UpdatedLink, FCurrentSlotUseInactive);
     FLblLastPublished.Caption := 'Last published: ' + Stamp;
     RecordProjectChange(FProject.FileName, 'GitHub',
       'Published module to GitHub', Trim(ASummary));
