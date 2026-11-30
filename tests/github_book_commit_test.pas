@@ -19,6 +19,7 @@ type
     procedure TestSanitizeCustomCodeFileNameAndRepoPath;
     procedure TestParseVerseReferenceListAndMatching;
     procedure TestMergePlainDestinationTextPreservesUntouchedAndOrdersNew;
+    procedure TestDescribeCustomRefsTargetBookPathsAutoRouting;
   end;
 
 implementation
@@ -143,6 +144,19 @@ begin
     'Gen 1:4 Untouched verse four.' + #10 +
     'Exod 1:2 Inserted Exodus verse.' + #10,
     Merged);
+end;
+
+procedure TGitHubBookCommitTest.TestDescribeCustomRefsTargetBookPathsAutoRouting;
+var
+  Cnt: Integer;
+begin
+  AssertEquals('01 Genesis, 02 Exodus, 40 Matthew, 66 Revelation',
+    DescribeCustomRefsTargetBookPaths(nil, '', 'Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10', Cnt));
+  AssertEquals(4, Cnt);
+
+  AssertEquals('books/01 Genesis, books/02 Exodus',
+    DescribeCustomRefsTargetBookPaths(nil, 'books', 'Exo 1:2, Gen 1:1-5, Gen 2:3', Cnt));
+  AssertEquals(2, Cnt);
 end;
 
 initialization
