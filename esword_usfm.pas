@@ -3147,10 +3147,12 @@ begin
   Base := StripTrailingDigits(AName);
   N := TrailingNumber(AName, 0);
   case Base of
-    'p', 'pc', 'po', 'b': ABound := '<CM>';
+    'p': begin ABound := '<CM>'; API := '<PF>'; end;
+    'pc', 'po', 'b': ABound := '<CM>';
     'm', 'pr', 'cls', 'lh', 'lf', 'qd', 'tr': ABound := '<CL>';
-    'pmo', 'pm', 'pmc', 'pmr', 'mi': begin ABound := '<CM>'; API := Indent(1); end;
-    'pi', 'ph': begin ABound := '<CM>'; API := Indent(N); end;
+    'mi': begin ABound := '<CM>'; API := Indent(1); end;
+    'pmo', 'pm', 'pmc', 'pmr': begin ABound := '<CM>'; API := Indent(1) + '<PF>'; end;
+    'pi', 'ph': begin ABound := '<CM>'; API := Indent(N) + '<PF>'; end;
     'q': begin ABound := '<CL>'; API := Indent(N); end;
     'qr': begin ABound := '<CL>'; API := Indent(3); end;
     'qc': begin ABound := '<CL>'; API := Indent(2); end;
@@ -3997,7 +3999,7 @@ var
   dirPath, extLow, rawLine, trimmedLine, marker, rest, idCode, pendingHeading, curVerseBuf, bName: string;
   pendBound, pendPI, carryPI, paraBound, paraPI: string;
   fIdx, lIdx, spPos, idBookCount, curBook, curChap, curVerse, vNum, extraCount, i, book: integer;
-  headingLevel, lastKind, lastIdx, lastBook, lastChap: integer;
+  headingLevel, lastKind, lastIdx, lastBook, lastChap, activeParaMode: integer;
   curHasText, pendActive, inSidebar, inPeriph: boolean;
   reader: TUSFMInlineReader;
   allVerses: array of string;
@@ -4254,6 +4256,7 @@ begin
     lastIdx := 0;
     lastBook := 0;
     lastChap := 0;
+    activeParaMode := 0;
     inSidebar := False;
     inPeriph := False;
 
@@ -4309,6 +4312,7 @@ begin
           pendActive := False;
           carryPI := '';
           lastKind := 0;
+          activeParaMode := 0;
           reader.Reset;
         end
         else if marker = 'c' then
@@ -4320,6 +4324,7 @@ begin
           curVerse := 0;
           pendingHeading := '';
           curVerseBuf := '';
+          activeParaMode := 0;
         end
         else if USFMHeadingLevel(marker) > 0 then
         begin
@@ -4359,6 +4364,22 @@ begin
         else if USFMParagraphTags(marker, paraBound, paraPI) then
         begin
           // paragraph / poetry / list / table row
+          if (marker = 'p') and (curVerse = 0) and ((lastBook <> curBook) or (lastChap <> curChap)) then
+            paraPI := '';
+          if (marker = 'm') and (curVerse > 0) and curHasText then
+          begin
+            if activeParaMode = 1 then
+            begin
+              paraBound := '<CM>';
+              paraPI := '<PF0>';
+            end
+            else if activeParaMode = 2 then
+            begin
+              paraBound := '<CM>';
+              paraPI := '<PI0><PF>';
+            end;
+          end;
+
           if (curVerse > 0) and curHasText then
           begin
             curVerseBuf := curVerseBuf + reader.CloseTags;
@@ -4372,7 +4393,7 @@ begin
             AppendBoundaryToLastStored(paraBound);
             if curVerse = 0 then
               carryPI := paraPI
-            else
+            else if (paraPI <> '') and (not AnsiEndsStr(paraPI, curVerseBuf)) then
               curVerseBuf := curVerseBuf + paraPI;
             pendActive := False;
           end
@@ -4384,6 +4405,18 @@ begin
             pendPI := paraPI;
             pendActive := True;
           end;
+
+          if Pos('<PI0>', paraPI) > 0 then
+            activeParaMode := 1
+          else if Pos('<PI', paraPI) > 0 then
+            activeParaMode := 2
+          else if Pos('<PF0>', paraPI) > 0 then
+            activeParaMode := 0
+          else if Pos('<PF>', paraPI) > 0 then
+            activeParaMode := 1
+          else if (marker = 'm') or (marker = 'b') or (marker = 'pc') or (marker = 'po') then
+            activeParaMode := 0;
+
           if (curVerse > 0) and (rest <> '') then
             AddInlineText(rest);
         end
@@ -4472,7 +4505,9 @@ var
   sl: TStringList;
   xml: string;
   i, len, tagEnd, closePos, spPos, curBook, curChap, curVerse, vNum, extraCount, book, nonEmptyCount: integer;
+  usfxLastKind, usfxLastIdx, usfxLastBook, usfxLastChap, usfxParaMode, usfxHeadLvl: integer;
   rawTag, tagLower, tagName, idCode, sAttr, mAttr, lAttr, sfmAttr, innerText, fnText, pendingHeading, curVerseBuf, bName, titleStr, abbrevStr: string;
+  usfxParaBound, usfxParaPI, usfxCarryPI, usfxLastTag: string;
   isSelfClosing, inVerse: boolean;
   allVerses: array of string;
   apocPresent: array[67..150] of boolean;
@@ -4526,9 +4561,13 @@ var
         else
           hasNT := True;
         if allVerses[lineIdx] <> '' then
-          allVerses[lineIdx] := allVerses[lineIdx] + ' ' + ontLine
+          allVerses[lineIdx] := JoinVerseTexts(allVerses[lineIdx], ontLine)
         else
           allVerses[lineIdx] := ontLine;
+        usfxLastKind := 1;
+        usfxLastIdx := lineIdx;
+        usfxLastBook := curBook;
+        usfxLastChap := curChap;
       end;
     end
     else if ((curBook <= 66) and (curChap > ESwordChaptersPerBook[curBook])) or ((curBook >= 67) and (curBook <= 150)) then
@@ -4540,7 +4579,13 @@ var
 
       curPareID := Format('%d,%d,%d', [curBook, curChap, curVerse]);
       if (extraCount > 0) and (extraVerses[extraCount - 1].PareID = curPareID) then
-        extraVerses[extraCount - 1].ONTText := extraVerses[extraCount - 1].ONTText + ' ' + ontLine
+      begin
+        extraVerses[extraCount - 1].ONTText := JoinVerseTexts(extraVerses[extraCount - 1].ONTText, ontLine);
+        usfxLastKind := 2;
+        usfxLastIdx := extraCount - 1;
+        usfxLastBook := curBook;
+        usfxLastChap := curChap;
+      end
       else
       begin
         if extraCount >= Length(extraVerses) then
@@ -4550,6 +4595,10 @@ var
         extraVerses[extraCount].Verse := curVerse;
         extraVerses[extraCount].PareID := curPareID;
         extraVerses[extraCount].ONTText := ontLine;
+        usfxLastKind := 2;
+        usfxLastIdx := extraCount;
+        usfxLastBook := curBook;
+        usfxLastChap := curChap;
         Inc(extraCount);
       end;
 
@@ -4573,6 +4622,33 @@ var
     end;
   end;
 
+  procedure AppendUSFXBoundaryToLast(const tag: string);
+  var
+    t: string;
+  begin
+    if (tag = '') or (usfxLastKind = 0) or (usfxLastBook <> curBook) or (usfxLastChap <> curChap) then
+      Exit;
+    if usfxLastKind = 1 then
+      t := allVerses[usfxLastIdx]
+    else
+      t := extraVerses[usfxLastIdx].ONTText;
+    if t = '' then
+      Exit;
+    if AnsiEndsStr('<CM>', t) or AnsiEndsStr('<CI>', t) then
+      Exit;
+    if AnsiEndsStr('<CL>', t) then
+    begin
+      if tag <> '<CM>' then
+        Exit;
+      SetLength(t, Length(t) - 4);
+    end;
+    t := t + tag;
+    if usfxLastKind = 1 then
+      allVerses[usfxLastIdx] := t
+    else
+      extraVerses[usfxLastIdx].ONTText := t;
+  end;
+
 begin
   Result := False;
   hasOT := False;
@@ -4581,6 +4657,12 @@ begin
   SetLength(extraVerses, 0);
   apocryphaBooksInfo := '';
   extraCount := 0;
+  usfxCarryPI := '';
+  usfxLastKind := 0;
+  usfxLastIdx := -1;
+  usfxLastBook := 0;
+  usfxLastChap := 0;
+  usfxParaMode := 0;
   nonEmptyCount := 0;
 
   if not FileExists(filename) then
@@ -4693,6 +4775,8 @@ begin
         curChap := ExtractLeadingInt(idCode, curChap + 1);
         curVerse := 0;
         pendingHeading := '';
+        usfxCarryPI := '';
+        usfxParaMode := 0;
         if not isSelfClosing then
         begin
           closePos := FindTagCloseCI('</c>', tagEnd + 1);
@@ -4718,8 +4802,9 @@ begin
           vNum := 1;
         curVerse := vNum;
         inVerse := True;
-        curVerseBuf := pendingHeading;
+        curVerseBuf := pendingHeading + usfxCarryPI;
         pendingHeading := '';
+        usfxCarryPI := '';
         if not isSelfClosing then
         begin
           closePos := FindTagCloseCI('</v>', tagEnd + 1);
@@ -4747,19 +4832,27 @@ begin
           innerText := StripAllXMLTags(Copy(xml, tagEnd + 1, closePos - tagEnd - 1));
           if innerText <> '' then
           begin
+            usfxHeadLvl := StrToIntDef(Trim(ExtractXMLAttrValue(rawTag, 'level')), 0);
+            if usfxHeadLvl <= 0 then
+            begin
+              if tagName = 's2' then usfxHeadLvl := 2
+              else if tagName = 's3' then usfxHeadLvl := 3
+              else usfxHeadLvl := 1;
+            end;
+            if usfxHeadLvl > 3 then usfxHeadLvl := 3;
             if inVerse then
-              curVerseBuf := '<TS1>' + innerText + '<Ts>' + curVerseBuf
+              curVerseBuf := curVerseBuf + '<TS' + IntToStr(usfxHeadLvl) + '>' + innerText + '<Ts>'
             else
-              pendingHeading := pendingHeading + '<TS1>' + innerText + '<Ts>';
+              pendingHeading := pendingHeading + '<TS' + IntToStr(usfxHeadLvl) + '>' + innerText + '<Ts>';
           end;
           i := closePos + Length(tagName) + 3;
           Continue;
         end;
       end
-      else if (curBook > 0) and (tagName = 'p') and (not isSelfClosing) then
+      else if (curBook > 0) and ((tagName = 'p') or (tagName = 'q')) and (not isSelfClosing) then
       begin
         sfmAttr := LowerCase(ExtractXMLAttrValue(rawTag, 'sfm'));
-        if (sfmAttr = 's') or (sfmAttr = 's1') or (sfmAttr = 's2') or (sfmAttr = 'd') then
+        if (tagName = 'p') and ((sfmAttr = 's') or (sfmAttr = 's1') or (sfmAttr = 's2') or (sfmAttr = 'd')) then
         begin
           closePos := FindTagCloseCI('</p>', tagEnd + 1);
           if closePos > 0 then
@@ -4771,15 +4864,74 @@ begin
             Continue;
           end;
         end
-        else if (sfmAttr = 'mt') or (sfmAttr = 'mt1') or (sfmAttr = 'h') or (sfmAttr = 'toc1') or
+        else if (tagName = 'p') and ((sfmAttr = 'mt') or (sfmAttr = 'mt1') or (sfmAttr = 'h') or (sfmAttr = 'toc1') or
                 (sfmAttr = 'toc2') or (sfmAttr = 'toc3') or (sfmAttr = 'r') or (sfmAttr = 'ip') or
-                (sfmAttr = 'is') or (sfmAttr = 'iot') or (sfmAttr = 'io') then
+                (sfmAttr = 'is') or (sfmAttr = 'iot') or (sfmAttr = 'io')) then
         begin
           closePos := FindTagCloseCI('</p>', tagEnd + 1);
           if closePos > 0 then
           begin
             i := closePos + 4;
             Continue;
+          end;
+        end
+        else
+        begin
+          if sfmAttr = '' then
+          begin
+            if tagName = 'q' then
+            begin
+              usfxLastTag := Trim(ExtractXMLAttrValue(rawTag, 'level'));
+              if usfxLastTag = '' then usfxLastTag := '1';
+              sfmAttr := 'q' + usfxLastTag;
+            end
+            else
+              sfmAttr := 'p';
+          end;
+          if USFMParagraphTags(sfmAttr, usfxParaBound, usfxParaPI) then
+          begin
+            if (sfmAttr = 'p') and (not inVerse) and ((usfxLastBook <> curBook) or (usfxLastChap <> curChap)) then
+              usfxParaPI := '';
+            if (sfmAttr = 'm') and inVerse and (Trim(StripAllXMLTags(curVerseBuf)) <> '') then
+            begin
+              if usfxParaMode = 1 then
+              begin
+                usfxParaBound := '<CM>';
+                usfxParaPI := '<PF0>';
+              end
+              else if usfxParaMode = 2 then
+              begin
+                usfxParaBound := '<CM>';
+                usfxParaPI := '<PI0><PF>';
+              end;
+            end;
+            if inVerse and (Trim(StripAllXMLTags(curVerseBuf)) <> '') then
+            begin
+              while (curVerseBuf <> '') and (curVerseBuf[Length(curVerseBuf)] = ' ') do
+                SetLength(curVerseBuf, Length(curVerseBuf) - 1);
+              curVerseBuf := curVerseBuf + usfxParaBound + usfxParaPI;
+            end
+            else
+            begin
+              AppendUSFXBoundaryToLast(usfxParaBound);
+              if inVerse then
+              begin
+                if (usfxParaPI <> '') and (not AnsiEndsStr(usfxParaPI, curVerseBuf)) then
+                  curVerseBuf := curVerseBuf + usfxParaPI;
+              end
+              else
+                usfxCarryPI := usfxParaPI;
+            end;
+            if Pos('<PI0>', usfxParaPI) > 0 then
+              usfxParaMode := 1
+            else if Pos('<PI', usfxParaPI) > 0 then
+              usfxParaMode := 2
+            else if Pos('<PF0>', usfxParaPI) > 0 then
+              usfxParaMode := 0
+            else if Pos('<PF>', usfxParaPI) > 0 then
+              usfxParaMode := 1
+            else if (sfmAttr = 'm') or (sfmAttr = 'b') or (sfmAttr = 'pc') or (sfmAttr = 'po') then
+              usfxParaMode := 0;
           end;
         end;
       end
@@ -4866,9 +5018,10 @@ begin
 
     if inVerse then
     begin
-      if xml[i] in [#13, #10, #9] then
+      if xml[i] in [#13, #10, #9, ' '] then
       begin
-        if (Length(curVerseBuf) > 0) and not (curVerseBuf[Length(curVerseBuf)] in [' ', '>']) then
+        if (Length(curVerseBuf) > 0) and (curVerseBuf[Length(curVerseBuf)] <> ' ') and
+           USFMNeedsSpaceBetween(curVerseBuf, 'a') then
           curVerseBuf := curVerseBuf + ' ';
       end
       else
@@ -4951,7 +5104,7 @@ begin
 end;
 
 function USFMParaMarkerFor(const Bound: string; Indent: Integer;
-  HasFirstLine: Boolean = False): string;
+  HasFirstLine: Boolean = False; HasExplicitReset: Boolean = False): string;
 begin
   if (Bound = '<CL>') or (Bound = '<CI>') then
   begin
@@ -4973,6 +5126,8 @@ begin
       else
         Result := '\mi';
     end
+    else if HasExplicitReset and (Bound = '<CM>') then
+      Result := '\m'
     else
       Result := '\p';
   end;
@@ -5258,7 +5413,7 @@ var
   I, Len, E, K, J, Indent, PendIndent, Level, Q1, Q2: Integer;
   Heads: TStringList;
   Saved: TStringList;
-  AllBlank, HasExplicitIndent, HasFirstLine, PendFirstLine: Boolean;
+  AllBlank, HasExplicitIndent, HasFirstLine, PendFirstLine, HasExplicitReset, PendReset: Boolean;
   Ch: Char;
 
   function TagAt(Pos0: Integer; out EndPos: Integer): string;
@@ -5364,6 +5519,7 @@ begin
     Indent := 0;
     HasExplicitIndent := False;
     HasFirstLine := False;
+    HasExplicitReset := False;
     while I <= Len do
     begin
       if S[I] = ' ' then
@@ -5396,11 +5552,15 @@ begin
       begin
         Indent := IndentOf(Raw);
         HasExplicitIndent := True;
+        if Indent = 0 then
+          HasExplicitReset := True;
         I := E + 1;
       end
       else if IsFirstLineTag(Raw) then
       begin
         HasFirstLine := FirstLineIndentOf(Raw) > 0;
+        if FirstLineIndentOf(Raw) = 0 then
+          HasExplicitReset := True;
         I := E + 1;
       end
       else
@@ -5419,7 +5579,7 @@ begin
       FOut.Add(Heads[J]);
     if (Heads.Count > 0) or (Bound <> '') or (HasExplicitIndent and (Indent <> ActiveIndent)) then
     begin
-      StartLine(USFMParaMarkerFor(Bound, Indent, HasFirstLine));
+      StartLine(USFMParaMarkerFor(Bound, Indent, HasFirstLine, HasExplicitReset));
       ActiveIndent := Indent;
     end;
     FLine := '\v ' + IntToStr(Verse) + ' ';
@@ -5521,6 +5681,7 @@ begin
         Bnd := '<' + Raw + '>';
         PendIndent := 0;
         PendFirstLine := False;
+        PendReset := False;
         J := E + 1;
         while J <= Len do
         begin
@@ -5540,9 +5701,17 @@ begin
               Bnd := '<' + Tmp + '>';
           end
           else if IsIndentTag(Tmp) then
-            PendIndent := IndentOf(Tmp)
+          begin
+            PendIndent := IndentOf(Tmp);
+            if PendIndent = 0 then
+              PendReset := True;
+          end
           else if IsFirstLineTag(Tmp) then
-            PendFirstLine := FirstLineIndentOf(Tmp) > 0
+          begin
+            PendFirstLine := FirstLineIndentOf(Tmp) > 0;
+            if FirstLineIndentOf(Tmp) = 0 then
+              PendReset := True;
+          end
           else
             Break;
           J := K + 1;
@@ -5560,7 +5729,7 @@ begin
           I := Len + 1;
           Break;
         end;
-        BreakWith(USFMParaMarkerFor(Bnd, PendIndent, PendFirstLine), Saved);
+        BreakWith(USFMParaMarkerFor(Bnd, PendIndent, PendFirstLine, PendReset), Saved);
         ActiveIndent := PendIndent;
         I := J;
         Continue;
@@ -6077,7 +6246,8 @@ begin
 end;
 
 procedure USFXBlockOpenTagFor(const Bound: string; Indent: Integer;
-  HasFirstLine: Boolean; out TagName, OpenXml: string);
+  HasFirstLine: Boolean; out TagName, OpenXml: string;
+  HasExplicitReset: Boolean = False);
 var
   Lvl: Integer;
 begin
@@ -6110,6 +6280,11 @@ begin
       else
         OpenXml := '<p sfm="mi">';
     end
+    else if HasExplicitReset and (Bound = '<CM>') then
+    begin
+      TagName := 'p';
+      OpenXml := '<p sfm="m">';
+    end
     else
     begin
       TagName := 'p';
@@ -6127,7 +6302,7 @@ var
   I, Len, E, K, J, Indent, PendIndent, Level, SegStart: Integer;
   Heads: TStringList;
   HeadLevels: array of Integer;
-  AllBlank, EmittedVerseStart, HasExplicitIndent, HasFirstLine, PendFirstLine: Boolean;
+  AllBlank, EmittedVerseStart, HasExplicitIndent, HasFirstLine, PendFirstLine, HasExplicitReset, PendReset: Boolean;
 
   function TagAt(Pos0: Integer; out EndPos: Integer): string;
   begin
@@ -6184,10 +6359,10 @@ var
     ActiveIndent := 0;
   end;
 
-  procedure OpenBlock(const ABnd: string; AInd: Integer; AFirstLine: Boolean = False);
+  procedure OpenBlock(const ABnd: string; AInd: Integer; AFirstLine: Boolean = False; AReset: Boolean = False);
   begin
     CloseBlock;
-    USFXBlockOpenTagFor(ABnd, AInd, AFirstLine, TagName, OpenXml);
+    USFXBlockOpenTagFor(ABnd, AInd, AFirstLine, TagName, OpenXml, AReset);
     OutLines.Add('    ' + OpenXml);
     OpenTag := TagName;
     ActiveIndent := AInd;
@@ -6233,6 +6408,7 @@ begin
     Indent := 0;
     HasExplicitIndent := False;
     HasFirstLine := False;
+    HasExplicitReset := False;
     while I <= Len do
     begin
       if S[I] = ' ' then
@@ -6269,11 +6445,13 @@ begin
       begin
         Indent := IndentOf(Raw);
         HasExplicitIndent := True;
+        if Indent = 0 then HasExplicitReset := True;
         I := E + 1;
       end
       else if IsFirstLineTag(Raw) then
       begin
         HasFirstLine := FirstLineIndentOf(Raw) > 0;
+        if FirstLineIndentOf(Raw) = 0 then HasExplicitReset := True;
         I := E + 1;
       end
       else
@@ -6296,10 +6474,10 @@ begin
       for J := 0 to Heads.Count - 1 do
         OutLines.Add(Format('    <s level="%d">%s</s>',
           [HeadLevels[J], EscapePlainTextToESwordHTML(Heads[J])]));
-      OpenBlock(Bound, Indent, HasFirstLine);
+      OpenBlock(Bound, Indent, HasFirstLine, HasExplicitReset);
     end
     else if (Bound <> '') or (HasExplicitIndent and (Indent <> ActiveIndent)) or (OpenTag = '') then
-      OpenBlock(Bound, Indent, HasFirstLine);
+      OpenBlock(Bound, Indent, HasFirstLine, HasExplicitReset);
 
     SegStart := I;
     while I <= Len do
@@ -6340,6 +6518,7 @@ begin
         Bnd := '<' + Raw + '>';
         PendIndent := 0;
         PendFirstLine := False;
+        PendReset := False;
         J := E + 1;
         while J <= Len do
         begin
@@ -6359,9 +6538,15 @@ begin
               Bnd := '<' + Tmp + '>';
           end
           else if IsIndentTag(Tmp) then
-            PendIndent := IndentOf(Tmp)
+          begin
+            PendIndent := IndentOf(Tmp);
+            if PendIndent = 0 then PendReset := True;
+          end
           else if IsFirstLineTag(Tmp) then
-            PendFirstLine := FirstLineIndentOf(Tmp) > 0
+          begin
+            PendFirstLine := FirstLineIndentOf(Tmp) > 0;
+            if FirstLineIndentOf(Tmp) = 0 then PendReset := True;
+          end
           else
             Break;
           J := K + 1;
@@ -6383,7 +6568,7 @@ begin
 
         SegText := Copy(S, SegStart, I - SegStart);
         EmitSegment(SegText, False);
-        OpenBlock(Bnd, PendIndent, PendFirstLine);
+        OpenBlock(Bnd, PendIndent, PendFirstLine, PendReset);
         I := J;
         SegStart := I;
         Continue;

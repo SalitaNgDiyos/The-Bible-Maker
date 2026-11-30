@@ -6,6 +6,12 @@
 
 ## Version History
 
+### 0. Version 2.0.0.033 (2026-11-30) - Lossless theWord <-> USFM/USFX Round-Trip Paragraph & First-Line Indent Conversion
+
+* **USFM & USFX import (`esword_usfm.pas`):** Updated `USFMParagraphTags`, `LoadUSFMBibleWithApocrypha`, and `LoadUSFXBibleWithApocrypha` to emit `<PF>` for `\p` (`<CM><PF>`, omitting redundant leading `<PF>` on chapter-start verse 1), `<PI#><PF>` for `\pi1..3` / `\pm*`, `<PI1>` without `<PF>` for `\mi`, proper mid-verse `\m` resets (`<CM><PF0>` from `<PF>`, `<CM><PI0><PF>` from `<PI*>`), and `<s level="1..3">` heading levels in USFX.
+* **Round-trip export symmetry (`esword_usfm.pas`):** Updated `USFMParaMarkerFor` and `USFXBlockOpenTagFor` so `<CM><PF0>` and `<CM><PI0><PF>` export cleanly back to `\m` / `<p sfm="m">`.
+* **Tests (`tests/usfm_usfx_paragraph_export_test.pas`):** Added USFM and USFX round-trip regression tests covering `\p`, `\pi1`, `\mi`, mid-verse `\m`, and heading levels.
+
 ### 0. Version 2.0.0.032 (2026-11-30) - Distinguish First-Line Indented Quotes (\pi1) from Flush-Left Indented Blocks (\mi)
 
 * **USFM & USFX export (`esword_usfm.pas`):** Tracked `<PF>` first-line indent separately from `<PI*>` block indent (including trailing carry across verses) so `<CM><PI1><PF>` quotes export as `\pi1` / `<p sfm="pi1">` (indented paragraph with first-line indent per USFM 3.0), `<CM><PI1>` without `<PF>` exports as `\mi` / `<p sfm="mi">` (indented flush-left without first-line indent), and `<CM><PF>` without `<PI*>` exports as `\p` / `<p sfm="p">`.
