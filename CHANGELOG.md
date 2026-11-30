@@ -6,6 +6,11 @@
 
 ## Version History
 
+### 0. Version 2.0.0.028 (2026-11-30) - Project-Versification-Aware GitHub Code Commits
+
+* **Versification-aware commits & merges (`github_publisher.pas`, `form_github_publish.pas`):** GitHub destination-text commits now follow the current project's active versification (**KJV** or **LXX Rahlfs**) for book numbering/order, book names and abbreviations (`1-4 Kingdoms`, `1-2 Paralipomenon`, `1-2 Esdras`, Deuterocanon books), chapter labels (including Sirach `Prologue`), Rahlfs special verse labels (`1a`, `1b`, etc.), reference parsing, and canonical merge ordering. The commit dialog header also displays the active project versification.
+* **Tests (`tests/github_book_commit_test.pas`):** Aligned Deuterocanon book IDs with `apocrypha_books.pas` and added FPCUnit tests for LXX Rahlfs book ordering, Sirach Prologue parsing, and Rahlfs merge sorting.
+
 ### 0. Version 2.0.0.027 (2026-11-30) - Automatic Multi-Book File Routing for Reference Commits
 
 * **Automatic per-book routing (`github_publisher.pas`, `form_github_publish.pas`):** When using **Specific Verses / Chapters (auto-update/create book files)** with **File name** left blank (the new default), The Bible Maker automatically detects every book in the typed references (e.g., `Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10`), creates any book files that do not yet exist in the repo, merges updates in canonical order into existing book files, skips unchanged books, and pushes all changes in one atomic commit.
