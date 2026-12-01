@@ -6069,7 +6069,23 @@ begin
       end;
 
       if FAssociationMemory.CanReplayPendingCache then
-        FAssociationMemory.ReplayPendingCache
+      begin
+        try
+          FAssociationMemory.ReplayPendingCache;
+        except
+          on E: Exception do
+          begin
+            { The saved association memory drifted from the recorded changes
+              (a change removes a pair the memory no longer has). The verses
+              are already saved, so drop the changes and rebuild the memory
+              from them instead of stopping the save with an error. }
+            if Assigned(FSuggestionManager) then
+              FSuggestionManager.Rollback;
+            FAssociationMemory.DiscardPendingDeltas;
+            RebuildAssociationMemory(nil);
+          end;
+        end;
+      end
       else
         RebuildAssociationMemory(nil);
     end;

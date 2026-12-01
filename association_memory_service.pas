@@ -53,6 +53,10 @@ type
     procedure ApplyRemovePair(const Source, Target: string); overload;
     procedure ApplyRemovePair(const ReferenceID, Source, Target: string); overload;
     procedure InvalidateReplay;
+    { Drops the recorded changes that could not be replayed (the saved memory
+      no longer has a pair a change expects), so a full rebuild from the
+      verses can take over. }
+    procedure DiscardPendingDeltas;
     function CanReplayPendingCache: Boolean;
     function CanCommitCompletedRebuild: Boolean;
     procedure CommitSourceOutdated;
@@ -319,6 +323,14 @@ procedure TAssociationMemoryService.InvalidateReplay;
 begin
   FReplayReady := False;
   FCacheValidated := False;
+end;
+
+procedure TAssociationMemoryService.DiscardPendingDeltas;
+begin
+  FDeltaPairs.Clear;
+  FReplayReady := False;
+  FCacheValidated := False;
+  FCacheMatchesSource := False;
 end;
 
 function TAssociationMemoryService.CanReplayPendingCache: Boolean;

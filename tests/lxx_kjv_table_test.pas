@@ -19,7 +19,7 @@ type
   published
     procedure PsalmsAndMalachi;
     procedure JeremiahExodusNumbers;
-    procedure ProverbsChapters32To36;
+    procedure ProverbsChapters25To29;
     procedure AdditionsAndDeuterocanon;
     procedure TitlesAreParts;
     procedure RahlfsBookOrder;
@@ -57,11 +57,14 @@ begin
   Check(15, 11, '1', '16,1,1');
 end;
 
-procedure TLXXKJVTableTests.ProverbsChapters32To36;
+{ CATSS numbers them 32-36; Rahlfs prints 25-29 }
+procedure TLXXKJVTableTests.ProverbsChapters25To29;
 begin
   Check(20, 24, '23', '20,24,23');
-  Check(20, 32, '1', '20,25,1');
-  Check(20, 36, '1', '20,29,1');
+  Check(20, 25, '1', '20,25,1');
+  Check(20, 29, '1', '20,29,1');
+  AssertEquals('no chapter 32', 0, RahlfsVerseCount(20, 32));
+  AssertEquals(31, RahlfsChapterCount(20));
 end;
 
 procedure TLXXKJVTableTests.AdditionsAndDeuterocanon;

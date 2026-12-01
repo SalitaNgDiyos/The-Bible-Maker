@@ -49,6 +49,7 @@ type
     procedure MatchingLegacyRevisionsWithoutCacheVersionRequireRebuild;
     procedure MatchingV3RevisionsRequireRebuildAndV4IsAccepted;
     procedure IncrementalReplayValidatesOnlyAffectedPairs;
+    procedure DriftedReplayCanBeDiscarded;
     procedure StableTopologyTextReplacementSurvivesCommitAndReopen;
     procedure RevertedStableTopologyEditSurvivesCacheReplayAndReopen;
     procedure WorkspaceIndexShiftKeepsPersistenceAndMemoryInvariant;
@@ -339,6 +340,46 @@ begin
   finally
     Expected.Free;
   end;
+end;
+
+{ A recorded removal of a pair the saved memory does not have cannot be
+  replayed; discarding the recorded changes leaves the service ready for a
+  full rebuild (Project.Commit then rebuilds instead of failing). }
+procedure TAssociationMemoryServiceTest.DriftedReplayCanBeDiscarded;
+var
+  Raised: Boolean;
+begin
+  FService.MarkSourceDirty;
+  FPersistence.CommitInfo;
+  FPersistence.CommitPairs;
+  FService.MarkSourceRevisionPersisted;
+  FService.BeginRebuild;
+  FService.AddVerse('1,1,1', 'Gen 1:1', 'source<WG1>', 'target',
+    '<par a="0" b="0">');
+  FService.FinishRebuild;
+  FManager.Commit;
+  AssertTrue(FService.StageBuiltRevision);
+  FPersistence.CommitInfo;
+  FService.CommitCompleted;
+
+  FService.ApplyRemovePair('G999', 'missing');
+  AssertTrue(FService.CanReplayPendingCache);
+  FManager.Rollback;
+  FPersistence.CommitInfo;
+  FPersistence.CommitPairs;
+  FService.MarkSourceRevisionPersisted;
+  FService.MarkCacheOutdated;
+  Raised := False;
+  try
+    FService.ReplayPendingCache;
+  except
+    Raised := True;
+  end;
+  AssertTrue('removing a pair the memory lacks must not replay', Raised);
+  FService.DiscardPendingDeltas;
+  AssertFalse(FService.CanReplayPendingCache);
+  AssertFalse(FService.CacheValidated);
+  AssertTrue(FService.NeedsRebuild);
 end;
 
 procedure TAssociationMemoryServiceTest.
