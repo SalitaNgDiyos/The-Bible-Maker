@@ -12,3 +12,4 @@ How include/lxx_rahlfs_defs.inc's Rahlfs -> KJV table was made (2.0.0.035)
                   Rahlfs book order into include/lxx_rahlfs_defs.inc.
 
 Steps 2-3 need the Brenton project, so they are run by hand, not in CI.
+5. rename_proverbs.py renames CATSS Proverbs 32-36 to Rahlfs 25-29.

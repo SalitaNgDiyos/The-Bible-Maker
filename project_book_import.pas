@@ -73,7 +73,8 @@ function DeleteProjectRows(const ProjectFile: string; Book, Chapter,
 implementation
 
 uses
-  sqlite3conn, sqldb, db, bible_versification, apocrypha_books;
+  sqlite3conn, sqldb, db, bible_versification, apocrypha_books,
+  lxx_rahlfs_versification;
 
 { TBookImportRequest }
 
@@ -242,6 +243,137 @@ begin
   end;
 end;
 
+{ Puts an LXX (Rahlfs) project's rows in Rahlfs order (the order of the
+  Bible tree), followed by any other rows in their current order. Earlier
+  versions moved Tobit, Judith, the Maccabees ... after Malachi on every
+  open, so Next / Previous verse no longer followed the LXX. Also renames
+  CATSS Proverbs 32-36 to Rahlfs Proverbs 25-29 (2.0.0.036). }
+function ArrangeLXXRows(Connection: TSQLite3Connection; Qry: TSQLQuery): Boolean;
+var
+  Current, Wanted, Present: TStringList;
+  Enum: TBibleReferenceEnumerator;
+  Index, Ch, VerseIndex: Integer;
+  CreateSql, Pid, Tail: string;
+  HasMemory: Boolean;
+begin
+  Result := False;
+  { Proverbs 32-36 -> 25-29: only rows that still use the old numbers }
+  Qry.SQL.Text := 'SELECT 1 FROM pares WHERE pare_id LIKE ''20,32,%'' LIMIT 1';
+  Qry.Open;
+  if not Qry.EOF then
+  begin
+    Qry.Close;
+    Qry.SQL.Text := 'SELECT 1 FROM sqlite_master WHERE type = ''table'' AND ' +
+      'name = ''association_memory_occurrences''';
+    Qry.Open;
+    HasMemory := not Qry.EOF;
+    Qry.Close;
+    for Ch := 32 to 36 do
+    begin
+      Connection.ExecuteDirect(Format('UPDATE pares SET pare_id = ''20,%d,'' || ' +
+        'substr(pare_id, 7) WHERE pare_id LIKE ''20,%d,%%''', [Ch - 7, Ch]));
+      if HasMemory then
+        Connection.ExecuteDirect(Format('UPDATE association_memory_occurrences ' +
+          'SET amo_reference = ''20,%d,'' || substr(amo_reference, 7) ' +
+          'WHERE amo_reference LIKE ''20,%d,%%''', [Ch - 7, Ch]));
+      Connection.ExecuteDirect(Format('UPDATE info SET valor = ''20,%d,'' || ' +
+        'substr(valor, 7) WHERE id = ''marcador'' AND valor LIKE ''20,%d,%%''',
+        [Ch - 7, Ch]));
+    end;
+    { these verses had no KJV reference before; give the empty ones theirs }
+    Qry.SQL.Text := 'SELECT pare_id FROM pares WHERE pare_id LIKE ''20,2_,%'' ' +
+      'AND COALESCE(pare_ref, '''') = ''''';
+    Qry.Open;
+    Present := TStringList.Create;
+    try
+      while not Qry.EOF do
+      begin
+        Present.Add(Qry.Fields[0].AsString);
+        Qry.Next;
+      end;
+      Qry.Close;
+      for Index := 0 to Present.Count - 1 do
+      begin
+        Pid := Present[Index];
+        Tail := Copy(Pid, 4, MaxInt);
+        Ch := StrToIntDef(Copy(Tail, 1, Pos(',', Tail) - 1), 0);
+        VerseIndex := StrToIntDef(Copy(Tail, Pos(',', Tail) + 1, MaxInt), 0);
+        Qry.SQL.Text := 'UPDATE pares SET pare_ref = :ref WHERE pare_id = :id';
+        Qry.Params.ParamByName('ref').AsString :=
+          RahlfsToKJVReference(20, Ch, VerseIndex);
+        Qry.Params.ParamByName('id').AsString := Pid;
+        Qry.ExecSQL;
+      end;
+    finally
+      Present.Free;
+    end;
+    Result := True;
+  end
+  else
+    Qry.Close;
+
+  Current := TStringList.Create;
+  Wanted := TStringList.Create;
+  Present := TStringList.Create;
+  try
+    Qry.SQL.Text := 'SELECT pare_id FROM pares ORDER BY rowid';
+    Qry.Open;
+    while not Qry.EOF do
+    begin
+      Current.Add(Qry.Fields[0].AsString);
+      Qry.Next;
+    end;
+    Qry.Close;
+    Present.Sorted := True;
+    Present.Duplicates := dupIgnore;
+    Present.AddStrings(Current);
+    Enum := TBibleReferenceEnumerator.Create(etOT, bvLXXRahlfs);
+    try
+      while Enum.MoveNext do
+        if Present.IndexOf(Enum.ReferenceID) >= 0 then
+          Wanted.Add(Enum.ReferenceID);
+    finally
+      Enum.Free;
+    end;
+    { anything else (New Testament, other books) keeps its order after }
+    Present.Clear;
+    Present.AddStrings(Wanted);
+    for Index := 0 to Current.Count - 1 do
+      if Present.IndexOf(Current[Index]) < 0 then
+        Wanted.Add(Current[Index]);
+    if Wanted.Equals(Current) then
+      Exit;
+
+    Connection.ExecuteDirect('CREATE TEMP TABLE row_order (pare_id TEXT PRIMARY KEY, seq INTEGER)');
+    Qry.SQL.Text := 'INSERT INTO row_order (pare_id, seq) VALUES (:id, :seq)';
+    Qry.Prepare;
+    for Index := 0 to Wanted.Count - 1 do
+    begin
+      Qry.Params.ParamByName('id').AsString := Wanted[Index];
+      Qry.Params.ParamByName('seq').AsInteger := Index;
+      Qry.ExecSQL;
+    end;
+    Qry.UnPrepare;
+    Qry.SQL.Text := 'SELECT sql FROM sqlite_master WHERE type = ''table'' ' +
+      'AND name = ''pares''';
+    Qry.Open;
+    CreateSql := Qry.Fields[0].AsString;
+    Qry.Close;
+    CreateSql := StringReplace(CreateSql, 'pares', 'pares_ordered', [rfIgnoreCase]);
+    Connection.ExecuteDirect(CreateSql);
+    Connection.ExecuteDirect('INSERT INTO pares_ordered SELECT p.* FROM pares p ' +
+      'JOIN row_order o ON o.pare_id = p.pare_id ORDER BY o.seq');
+    Connection.ExecuteDirect('DROP TABLE pares');
+    Connection.ExecuteDirect('ALTER TABLE pares_ordered RENAME TO pares');
+    Connection.ExecuteDirect('DROP TABLE row_order');
+    Result := True;
+  finally
+    Current.Free;
+    Wanted.Free;
+    Present.Free;
+  end;
+end;
+
 function ArrangeProjectRows(const ProjectFile: string;
   out ErrorMessage: string): Boolean;
 var
@@ -262,6 +394,17 @@ begin
       Qry.DataBase := Connection;
       Qry.Transaction := Transaction;
       Transaction.StartTransaction;
+      Qry.SQL.Text := 'SELECT valor FROM info WHERE id = ''project.versification''';
+      Qry.Open;
+      if (not Qry.EOF) and SameText(Trim(Qry.Fields[0].AsString),
+        PROJECT_VERSIFICATION_LXX_RAHLFS) then
+      begin
+        Qry.Close;
+        Result := ArrangeLXXRows(Connection, Qry);
+        Transaction.Commit;
+        Exit;
+      end;
+      Qry.Close;
       { only projects with apocrypha rows need it }
       Qry.SQL.Text := 'SELECT 1 FROM pares WHERE CAST(pare_id AS INTEGER) >= ' +
         IntToStr(FIRST_APOCRYPHA_BOOK) + ' LIMIT 1';

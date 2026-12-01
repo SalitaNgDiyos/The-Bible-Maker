@@ -117,6 +117,11 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.036 (64-bit Edition) - 2026-12-01' + LineEnding +
+  '- Fixed: saving no longer stops with an Association Memory error when the saved memory has drifted from the recorded changes (a change removes a pair the memory no longer has). The changes are dropped and the memory is rebuilt from the saved verses.' + LineEnding +
+  '- Fixed: opening an LXX (Rahlfs) project no longer moves Tobit, Judith, the Maccabees and the other deuterocanonical books after Malachi. Projects already affected are put back in Rahlfs order when they open, so Next and Previous verse follow the LXX again.' + LineEnding +
+  '- Changed: Proverbs chapters 32-36 of LXX projects are now numbered 25-29, as Rahlfs prints them. Existing LXX projects are renamed when they open (verses, association memory and bookmark), and those verses get their KJV references.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.035 (64-bit Edition) - 2026-12-01' + LineEnding +
   '- Fixed: the LXX (Rahlfs) to KJV verse table. Jeremiah 25-51, Exodus 35-40, 3 Kingdoms, Malachi 3:22-24, Numbers 10:34-36 and other books whose LXX order differs from the KJV now point to the right KJV verses; Proverbs 32-36 (KJV 25-29) now have KJV references; lettered verses, the Greek additions (Rest of Esther, Prayer of Azariah, Psalm 151) and the Deuterocanon now carry KJV or KJV Apocrypha references.' + LineEnding +
   '- Fixed: Convert to LXX (Rahlfs) no longer copies one verse into two LXX verses or drops verses silently. A verse the LXX numbering has no place for is added to the end of the verse before it, and its original row is kept in the table pares_kjv_unplaced; the result message says how many.' + LineEnding +

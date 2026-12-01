@@ -6,7 +6,14 @@
 
 ## Version History
 
-### 0. Version 2.0.0.035 (2026-12-01) - LXX (Rahlfs) Verse Table, Converter, Import and Export Fixes
+### 0. Version 2.0.0.036 (2026-12-01) - Association Memory Self-Heal, LXX Row Order and Rahlfs Proverbs 25-29
+
+* **Association Memory self-heal (`Project.pas`, `association_memory_service.pas`):** Fixed: saving no longer stops with an Association Memory error when the saved memory has drifted from the recorded changes (a change removes a pair the memory no longer has). The changes are dropped and the memory is rebuilt from the saved verses.
+* **LXX row order (`project_book_import.pas`):** Fixed: opening an LXX (Rahlfs) project no longer moves Tobit, Judith, the Maccabees and the other deuterocanonical books after Malachi. Projects already affected are put back in Rahlfs order when they open, so Next and Previous verse follow the LXX again.
+* **Rahlfs Proverbs 25-29 (`include/lxx_rahlfs_defs.inc`, `project_book_import.pas`, `scripts/lxx/rename_proverbs.py`):** Changed: Proverbs chapters 32-36 of LXX projects are now numbered 25-29, as Rahlfs prints them. Existing LXX projects are renamed when they open (verses, association memory and bookmark), and those verses get their KJV references.
+* **Tests (`tests/associationmemoryservicetest.pas`, `tests/lxx_kjv_table_test.pas`):** A drifted replay can be discarded; Proverbs 25-29.
+
+### 0a. Version 2.0.0.035 (2026-12-01) - LXX (Rahlfs) Verse Table, Converter, Import and Export Fixes
 
 * **LXX to KJV table (`include/lxx_rahlfs_defs.inc`, `lxx_rahlfs_versification.pas`):** Fixed: the LXX (Rahlfs) to KJV verse table. Jeremiah 25-51, Exodus 35-40, 3 Kingdoms, Malachi 3:22-24, Numbers 10:34-36 and other books whose LXX order differs from the KJV now point to the right KJV verses; Proverbs 32-36 (KJV 25-29) now have KJV references; lettered verses, the Greek additions (Rest of Esther, Prayer of Azariah, Psalm 151) and the Deuterocanon now carry KJV or KJV Apocrypha references.
 * **Convert to LXX (`project_lxx_converter.pas`, `scripts/convert_project_to_rahlfs.py`):** Fixed: Convert to LXX (Rahlfs) no longer copies one verse into two LXX verses or drops verses silently. A verse the LXX numbering has no place for is added to the end of the verse before it, and its original row is kept in the table pares_kjv_unplaced; the result message says how many.
