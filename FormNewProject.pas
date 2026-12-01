@@ -771,11 +771,11 @@ end;
 
 function TFrmNewProject.VersificationFromUI: TBibleVersification;
 begin
+  Result := bvKJV;
   if (ScopeFromUI <> etNT) and Assigned(FVersificationRadio) and
-     (FVersificationRadio.ItemIndex = 1) then
-    Result := bvLXXRahlfs
-  else
-    Result := bvKJV;
+     (FVersificationRadio.ItemIndex > 0) and
+     (FVersificationRadio.ItemIndex <= Ord(High(TBibleVersification))) then
+    Result := TBibleVersification(FVersificationRadio.ItemIndex);
 end;
 
 function TFrmNewProject.TextModuleRequired(TextType: TTipoTextoBiblico): Boolean;
@@ -1221,6 +1221,7 @@ end;
 procedure TFrmNewProject.Translate;
 var
   SelectedVersion: Integer;
+  V: TBibleVersification;
   SelectedScope: Integer;
   SelectedScenario: TProjectScenario;
   TextType: TTipoTextoBiblico;
@@ -1259,8 +1260,8 @@ begin
   begin
     SelectedVersion := FVersificationRadio.ItemIndex;
     FVersificationRadio.Items.Clear;
-    FVersificationRadio.Items.Add(VersificationCaption(bvKJV));
-    FVersificationRadio.Items.Add(VersificationCaption(bvLXXRahlfs));
+    for V := Low(TBibleVersification) to High(TBibleVersification) do
+      FVersificationRadio.Items.Add(VersificationCaption(V));
     if SelectedVersion >= 0 then
       FVersificationRadio.ItemIndex := SelectedVersion
     else

@@ -1340,7 +1340,7 @@ begin
   OpenProject(nomedb);
 
   SetInfo('descricao', descricao);
-  if FVersification = bvLXXRahlfs then
+  if IsProfileVersification(FVersification) then
     SetInfo(PROJECT_VERSIFICATION_CONFIG_KEY, VersificationToConfig(FVersification));
   ChangeTokenizerVersion(tokenizerVersion, nil, False);
   FExibirDefComCtrl := false;  //FTblInfo.ExecuteDirect('COMMIT;');
@@ -1423,12 +1423,12 @@ function TProject.GetFormattedReference: string;
 var
   KjvRef, KjvLabel: string;
 begin
-  if (FVersification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+  if IsProfileOTBook(FVersification, BookID) then
   begin
     Result := Format('%s %s:%s', [
-      RahlfsBookName(BookID),
-      RahlfsChapterLabel(BookID, Chapter),
-      RahlfsVerseLabel(BookID, Chapter, Verse)
+      ProfileBookName(FVersification, BookID),
+      ProfileChapterLabel(FVersification, BookID, Chapter),
+      ProfileVerseLabel(FVersification, BookID, Chapter, Verse)
     ]);
     if Assigned(FPersistence) then
     begin
@@ -1447,7 +1447,7 @@ end;
 
 function TProject.CurrentSyncReferenceID: string;
 begin
-  if (FVersification = bvLXXRahlfs) and Assigned(FPersistence) then
+  if (IsProfileVersification(FVersification)) and Assigned(FPersistence) then
     Result := Trim(FPersistence.CurrentFieldAsString('pare_ref'))
   else
     Result := ID;
@@ -5634,7 +5634,7 @@ procedure TProject.OpenProject(Nome: string);
       begin
         B := 0; C := 0; V := 0;
         SScanf(Qry.Fields[0].AsString, '%d,%d,%d', [@B, @C, @V]);
-        if (FVersification <> bvLXXRahlfs) or not IsRahlfsOTBook(B) then
+        if not IsProfileOTBook(FVersification, B) then
           AddApocryphaVerse(B, C, V);
         Qry.Next;
       end;
@@ -7657,7 +7657,7 @@ begin
 
       AvailableCount := CountAvailableProjectVerses;
       AImportResult.AvailableVerseCount := AvailableCount;
-      if (FVersification <> bvLXXRahlfs) and
+      if (not IsProfileVersification(FVersification)) and
          (AvailableCount < AImportResult.ExpectedVerseCount) then
       begin
         SetFailure(Format(SModuleImportCapacityError,
@@ -7667,7 +7667,7 @@ begin
       LastProgressPulse := 0;
       PulseImportProgress(0, '', True);
 
-      if FVersification = bvLXXRahlfs then
+      if IsProfileVersification(FVersification) then
       begin
         SetLength(Snapshots, AvailableCount);
         KjvLineMap := TFPHashList.Create;
@@ -7700,7 +7700,7 @@ begin
               LXXB := StrToIntDef(LXXParts[0], 0);
               LXXC := StrToIntDef(LXXParts[1], 0);
               LXXV := StrToIntDef(LXXParts[2], 0);
-              LXXPart := RahlfsKJVReferenceIsPart(LXXB, LXXC, LXXV);
+              LXXPart := ProfileKJVReferenceIsPart(FVersification, LXXB, LXXC, LXXV);
             end;
             if (KjvRef <> '') and (KjvLineMap.Find(KjvRef) <> nil) and
                not LXXPart and (LXXMainRow.Find(KjvRef) = nil) then

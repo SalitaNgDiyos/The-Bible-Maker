@@ -243,12 +243,13 @@ begin
   end;
 end;
 
-{ Puts an LXX (Rahlfs) project's rows in Rahlfs order (the order of the
-  Bible tree), followed by any other rows in their current order. Earlier
+{ Puts a profile project's rows (LXX Rahlfs ...) in the profile's order (the
+  order of the Bible tree), followed by any other rows in their current order. Earlier
   versions moved Tobit, Judith, the Maccabees ... after Malachi on every
   open, so Next / Previous verse no longer followed the LXX. Also renames
   CATSS Proverbs 32-36 to Rahlfs Proverbs 25-29 (2.0.0.036). }
-function ArrangeLXXRows(Connection: TSQLite3Connection; Qry: TSQLQuery): Boolean;
+function ArrangeLXXRows(Connection: TSQLite3Connection; Qry: TSQLQuery;
+  Versification: TBibleVersification): Boolean;
 var
   Current, Wanted, Present: TStringList;
   Enum: TBibleReferenceEnumerator;
@@ -257,10 +258,10 @@ var
   HasMemory: Boolean;
 begin
   Result := False;
-  { Proverbs 32-36 -> 25-29: only rows that still use the old numbers }
+  { Proverbs 32-36 -> 25-29: only Rahlfs rows that still use the old numbers }
   Qry.SQL.Text := 'SELECT 1 FROM pares WHERE pare_id LIKE ''20,32,%'' LIMIT 1';
   Qry.Open;
-  if not Qry.EOF then
+  if (Versification = bvLXXRahlfs) and not Qry.EOF then
   begin
     Qry.Close;
     Qry.SQL.Text := 'SELECT 1 FROM sqlite_master WHERE type = ''table'' AND ' +
@@ -327,7 +328,7 @@ begin
     Present.Sorted := True;
     Present.Duplicates := dupIgnore;
     Present.AddStrings(Current);
-    Enum := TBibleReferenceEnumerator.Create(etOT, bvLXXRahlfs);
+    Enum := TBibleReferenceEnumerator.Create(etOT, Versification);
     try
       while Enum.MoveNext do
         if Present.IndexOf(Enum.ReferenceID) >= 0 then
@@ -377,6 +378,7 @@ end;
 function ArrangeProjectRows(const ProjectFile: string;
   out ErrorMessage: string): Boolean;
 var
+  Versification: TBibleVersification;
   Connection: TSQLite3Connection;
   Transaction: TSQLTransaction;
   Qry: TSQLQuery;
@@ -396,11 +398,12 @@ begin
       Transaction.StartTransaction;
       Qry.SQL.Text := 'SELECT valor FROM info WHERE id = ''project.versification''';
       Qry.Open;
-      if (not Qry.EOF) and SameText(Trim(Qry.Fields[0].AsString),
-        PROJECT_VERSIFICATION_LXX_RAHLFS) then
+      if (not Qry.EOF) and IsProfileVersification(
+        VersificationFromConfig(Qry.Fields[0].AsString)) then
       begin
+        Versification := VersificationFromConfig(Qry.Fields[0].AsString);
         Qry.Close;
-        Result := ArrangeLXXRows(Connection, Qry);
+        Result := ArrangeLXXRows(Connection, Qry, Versification);
         Transaction.Commit;
         Exit;
       end;

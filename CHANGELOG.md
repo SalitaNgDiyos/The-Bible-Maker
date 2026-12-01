@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.037 (2026-12-01) - Association Memory Replay Fix
+### 0. Version 2.0.0.038 (2026-12-01) - Versification Profiles
+
+* Changed: the LXX (Rahlfs) verse layout is now one of a set of versification profiles. Each profile is a data table of the books in that edition's order, its chapters and verses, verse labels such as 1a, and the KJV verse each verse matches. This prepares TBM for the Swete, Brenton, Orthodox and Catholic layouts. Projects and behaviour are unchanged.
+* Tests: added ProfileLayerMatchesRahlfs.
+
+### 0a. Version 2.0.0.037 (2026-12-01) - Association Memory Replay Fix
 
 * **Association Memory (`association_memory_service.pas`):** Fixed the cause of the Association Memory error (a change removes a pair the memory no longer has): changes recorded before the memory was marked as needing a fresh replay were kept and later replayed a second time. They are now dropped at that point. This takes the fix from the 2.0.0.034 patch; the safety net from 2.0.0.036 stays in place.
 * **Tests (`tests/associationmemoryservicetest.pas`):** Added `InvalidatedChangesAreNotReplayedAgain`, which reproduces the error without the fix.

@@ -1444,14 +1444,14 @@ begin
     FScopeValues[FScopeCount] := gccBook;
     Inc(FScopeCount);
   end;
-  if (FBookID > 0) and ((FChapter > 0) or ((ProjectVersificationOrDefault(FProject) = bvLXXRahlfs) and (FBookID = 77) and (FChapter = 0))) then
+  if (FBookID > 0) and ((FChapter > 0) or (IsProfileVersification(ProjectVersificationOrDefault(FProject)) and (FBookID = 77) and (FChapter = 0))) then
   begin
     FCmbScope.Items.Add(Format('Current Chapter (%s %s)',
       [BookLabel, FormatProjectChapterLabel(FBookID, FChapter, ProjectVersificationOrDefault(FProject))]));
     FScopeValues[FScopeCount] := gccChapter;
     Inc(FScopeCount);
   end;
-  if (FBookID > 0) and ((FChapter > 0) or ((ProjectVersificationOrDefault(FProject) = bvLXXRahlfs) and (FBookID = 77) and (FChapter = 0))) and (FVerseNum > 0) then
+  if (FBookID > 0) and ((FChapter > 0) or (IsProfileVersification(ProjectVersificationOrDefault(FProject)) and (FBookID = 77) and (FChapter = 0))) and (FVerseNum > 0) then
   begin
     FCmbScope.Items.Add(Format('Current Verse (%s %s:%s)',
       [BookLabel,

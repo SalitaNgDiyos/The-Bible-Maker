@@ -25,6 +25,7 @@ tests/results.xml
 tests/fpcunitibiblia.lps
 tests/fpcunitibiblia.exe
 tests/fpcunitibiblia_console.exe
+tests/fpcunitibiblia_console
 tests/debug_*.pas
 
 # PCRE library build artifacts
