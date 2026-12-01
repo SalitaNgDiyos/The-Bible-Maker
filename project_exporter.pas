@@ -112,6 +112,12 @@ type
       Errors: TStringList; const FileName: string); static;
 
     class function IsApocryphaReference(const ReferenceID: string): Boolean; static;
+  private
+    FLXXLastLine: Integer;         // the KJV line the last LXX row went to
+    FLXXLastBook: Integer;
+    FLXXPending: string;           // Rahlfs-only text waiting for its book's first line
+    FLXXPendingBook: Integer;
+    procedure FlushLXXPending(Lines: TStringList);
     function BuildKJVLineIndexMap(Lines: TStringList): TFPHashList;
     procedure AppendLineForExport(Lines, ApocLines, ApocRefs: TStringList;
       KjvMap: TFPHashList; const RefID, KjvRefID, RenderedLine: string);
@@ -204,6 +210,10 @@ begin
   if FVersification <> bvLXXRahlfs then
     Exit;
   Result := TFPHashList.Create;
+  FLXXLastLine := -1;
+  FLXXLastBook := 0;
+  FLXXPending := '';
+  FLXXPendingBook := 0;
   Enum := TBibleReferenceEnumerator.Create(FScope, bvKJV);
   try
     Idx := 0;
@@ -218,14 +228,37 @@ begin
   end;
 end;
 
+{ Text of Rahlfs-only verses that came before the first KJV verse of their
+  book (Esther's Addition A before 1:1) and had nowhere to go yet. }
+procedure TProjectExporter.FlushLXXPending(Lines: TStringList);
+begin
+  if (FLXXPending <> '') and (FLXXLastLine >= 0) and
+     (FLXXLastLine < Lines.Count) then
+    Lines[FLXXLastLine] := TrimRight(Lines[FLXXLastLine]) + ' ' + FLXXPending;
+  FLXXPending := '';
+end;
+
+{ An LXX project is exported in KJV verse order through each verse's KJV
+  reference. A verse the KJV does not have (a lettered verse, a Greek
+  addition such as the Prayer of Azariah or Psalm 151, the parts of Esther)
+  is not left out: its text joins the KJV verse of its book before it, or
+  the first one after it at the start of a book. Deuterocanonical books go
+  to the apocrypha under their KJV Apocrypha references. }
 procedure TProjectExporter.AppendLineForExport(Lines, ApocLines, ApocRefs: TStringList;
   KjvMap: TFPHashList; const RefID, KjvRefID, RenderedLine: string);
 var
   RawPtr: Pointer;
   LineIdx: PtrUInt;
+  Book: Integer;
+  Text, ApocRef: string;
+  Parts: TStringArray;
 begin
   if Assigned(KjvMap) then
   begin
+    Book := 0;
+    Parts := RefID.Split(',');
+    if Length(Parts) = 3 then
+      Book := StrToIntDef(Parts[0], 0);
     if Trim(KjvRefID) <> '' then
     begin
       RawPtr := KjvMap.Find(Trim(KjvRefID));
@@ -234,18 +267,61 @@ begin
         LineIdx := PtrUInt(RawPtr) - 1;
         if LineIdx < PtrUInt(Lines.Count) then
         begin
+          Text := RenderedLine;
+          if FLXXPending <> '' then
+          begin
+            if FLXXPendingBook = Book then
+            begin
+              if Trim(Text) = '' then
+                Text := FLXXPending
+              else
+                Text := FLXXPending + ' ' + Text;
+              FLXXPending := '';
+            end
+            else
+              FlushLXXPending(Lines);
+          end;
           if Lines[LineIdx] = '' then
-            Lines[LineIdx] := RenderedLine
-          else if Trim(RenderedLine) <> '' then
-            Lines[LineIdx] := Lines[LineIdx] + ' ' + RenderedLine;
+            Lines[LineIdx] := Text
+          else if Trim(Text) <> '' then
+            Lines[LineIdx] := Lines[LineIdx] + ' ' + Text;
+          FLXXLastLine := LineIdx;
+          FLXXLastBook := Book;
           Exit;
         end;
       end;
     end;
-    if IsApocryphaReference(RefID) and (Trim(RenderedLine) <> '') then
+    if (Book >= 1) and (Book <= 39) then
     begin
-      ApocLines.Add(RenderedLine);
-      ApocRefs.Add(RefID);
+      { a Rahlfs Old Testament verse with no KJV verse of its own }
+      if Trim(RenderedLine) = '' then
+        Exit;
+      if (FLXXLastBook = Book) and (FLXXLastLine >= 0) then
+        Lines[FLXXLastLine] := TrimRight(Lines[FLXXLastLine]) + ' ' + RenderedLine
+      else
+      begin
+        if (FLXXPending <> '') and (FLXXPendingBook <> Book) then
+          FlushLXXPending(Lines);
+        if FLXXPending = '' then
+          FLXXPending := RenderedLine
+        else
+          FLXXPending := FLXXPending + ' ' + RenderedLine;
+        FLXXPendingBook := Book;
+      end;
+      Exit;
+    end;
+    if Trim(RenderedLine) <> '' then
+    begin
+      ApocRef := Trim(KjvRefID);
+      if ApocRef = '' then
+        ApocRef := RefID;
+      if (ApocRefs.Count > 0) and (ApocRefs[ApocRefs.Count - 1] = ApocRef) then
+        ApocLines[ApocLines.Count - 1] := ApocLines[ApocLines.Count - 1] + ' ' + RenderedLine
+      else
+      begin
+        ApocLines.Add(RenderedLine);
+        ApocRefs.Add(ApocRef);
+      end;
     end;
     Exit;
   end;
@@ -690,6 +766,8 @@ begin
         FinishSession;
     end;
 
+    if Assigned(KjvMap) then
+      FlushLXXPending(Lines);
     Result.ProcessedVerseCount := Lines.Count;
     Staging := TExportFileStaging.Create(FileName);
       if IsESwordOrUSFMExport(FileName) then
@@ -827,6 +905,8 @@ begin
         FinishSession;
     end;
 
+    if Assigned(KjvMap) then
+      FlushLXXPending(Lines);
     Result.ProcessedVerseCount := Lines.Count;
     Staging := TExportFileStaging.Create(FileName);
       if IsESwordOrUSFMExport(FileName) then
@@ -914,7 +994,9 @@ begin
           FinishSession;
       end;
 
-      Result.ProcessedVerseCount := Lines.Count;
+      if Assigned(KjvMap) then
+      FlushLXXPending(Lines);
+    Result.ProcessedVerseCount := Lines.Count;
       Staging := TExportFileStaging.Create(FileName);
       if IsESwordOrUSFMExport(FileName) then
         WriteESwordOrUSFMBible(Lines, Staging.StagingFileName, Staging.FinalFileName,

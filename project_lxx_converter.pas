@@ -12,7 +12,7 @@ uses
 
 function ConvertProjectToLXXRahlfs(
   const SourceFileName, DestinationFileName: string;
-  out TotalRahlfsVerses, MatchedVerses, PreservedNTVerses: Integer;
+  out TotalRahlfsVerses, MatchedVerses, PreservedNTVerses, JoinedVerses: Integer;
   out ErrorMessage: string): Boolean;
 
 implementation
@@ -29,7 +29,7 @@ resourcestring
 
 function ConvertProjectToLXXRahlfs(
   const SourceFileName, DestinationFileName: string;
-  out TotalRahlfsVerses, MatchedVerses, PreservedNTVerses: Integer;
+  out TotalRahlfsVerses, MatchedVerses, PreservedNTVerses, JoinedVerses: Integer;
   out ErrorMessage: string): Boolean;
 type
   TRowCells = array of string;
@@ -51,6 +51,13 @@ var
   RawPtr: Pointer;
   SourceIdx: PtrUInt;
   MatchedRow: TRowCells;
+  NewRows: array of TRowCells;
+  NewIds, NewKjv: array of string;
+  NewPart: array of Boolean;
+  OldTarget: array of Integer;     // old row -> new row that holds it, -1
+  MainOf: TFPHashList;             // KJV reference -> 1 + new row of its main verse
+  N, J, B, C, V, LastTarget: Integer;
+  IsText: array of Boolean;
 
   procedure ClearTableIfExists(const TableName: string);
   var
@@ -124,6 +131,8 @@ begin
   OldRowsById := nil;
   Enum := nil;
 
+  JoinedVerses := 0;
+  MainOf := nil;
   DeleteSQLiteFiles(StagingFile);
   try
     try
@@ -224,37 +233,125 @@ begin
         ParamListSql := ParamListSql + ':p' + IntToStr(I);
       end;
 
+      { Which columns hold text a reader would miss if it were dropped }
+      SetLength(IsText, ColCount);
+      for I := 0 to ColCount - 1 do
+        IsText[I] := (Pos('pare_texto', LowerCase(ColNames[I])) = 1) or
+          SameText(ColNames[I], 'pare_comentarios');
+
+      { The Rahlfs verses, in order, with their KJV references. A KJV verse
+        goes to one Rahlfs verse only: its main verse (not a title, an added
+        or a repeated text). Nothing is copied into two verses. }
+      Enum := TBibleReferenceEnumerator.Create(etOT, bvLXXRahlfs);
+      MainOf := TFPHashList.Create;
+      N := 0;
+      while Enum.MoveNext do
+      begin
+        SetLength(NewIds, N + 1);
+        SetLength(NewKjv, N + 1);
+        SetLength(NewPart, N + 1);
+        NewIds[N] := Enum.ReferenceID;
+        NewKjv[N] := Enum.KJVReferenceID;
+        B := 0; C := 0; V := 0;
+        Parts := NewIds[N].Split(',');
+        if Length(Parts) = 3 then
+        begin
+          B := StrToIntDef(Parts[0], 0);
+          C := StrToIntDef(Parts[1], 0);
+          V := StrToIntDef(Parts[2], 0);
+        end;
+        NewPart[N] := RahlfsKJVReferenceIsPart(B, C, V);
+        Inc(N);
+      end;
+      { main verse of each KJV reference: the first that is not a part, else
+        the first }
+      for J := 0 to N - 1 do
+        if (NewKjv[J] <> '') and not NewPart[J] and
+           (MainOf.Find(NewKjv[J]) = nil) then
+          MainOf.Add(NewKjv[J], Pointer(PtrUInt(J + 1)));
+      for J := 0 to N - 1 do
+        if (NewKjv[J] <> '') and (MainOf.Find(NewKjv[J]) = nil) then
+          MainOf.Add(NewKjv[J], Pointer(PtrUInt(J + 1)));
+
+      SetLength(NewRows, N);
+      SetLength(OldTarget, RowCount);
+      for I := 0 to RowCount - 1 do
+        OldTarget[I] := -1;
+      for J := 0 to N - 1 do
+      begin
+        SetLength(NewRows[J], ColCount);
+        for I := 0 to ColCount - 1 do
+          if ColIsInt[I] then
+            NewRows[J][I] := '0'
+          else
+            NewRows[J][I] := '';
+        RawPtr := nil;
+        if (NewKjv[J] <> '') and (PtrUInt(MainOf.Find(NewKjv[J])) = PtrUInt(J + 1)) then
+          RawPtr := OldRowsById.Find(NewKjv[J]);
+        if RawPtr <> nil then
+        begin
+          SourceIdx := PtrUInt(RawPtr) - 1;
+          if OldTarget[SourceIdx] < 0 then
+          begin
+            NewRows[J] := Copy(OldRows[SourceIdx]);
+            OldTarget[SourceIdx] := J;
+            Inc(MatchedVerses);
+          end;
+        end;
+        NewRows[J][IdxId] := NewIds[J];
+        NewRows[J][IdxRef] := NewKjv[J];
+      end;
+
+      { An Old Testament or Deuterocanon verse of the old project that the LXX
+        numbering has no place for is not dropped: its text joins the end of
+        the verse that took the verse before it (that verse's links stay
+        valid), and the whole old row is kept in pares_kjv_unplaced. }
+      Conn.ExecuteDirect('DROP TABLE IF EXISTS pares_kjv_unplaced');
+      Conn.ExecuteDirect('CREATE TABLE pares_kjv_unplaced AS SELECT * FROM pares WHERE 0');
+      LastTarget := -1;
+      for I := 0 to RowCount - 1 do
+      begin
+        Pid := OldRows[I][IdxId];
+        if OldRowsById.Find(Pid) = nil then
+          Continue;                          // New Testament and other books
+        if OldTarget[I] >= 0 then
+        begin
+          LastTarget := OldTarget[I];
+          Continue;
+        end;
+        MatchedRow := OldRows[I];
+        B := 0;
+        for J := 0 to ColCount - 1 do
+          if IsText[J] and (Trim(MatchedRow[J]) <> '') then
+            B := 1;
+        if B = 0 then
+          Continue;                          // an empty verse: nothing to keep
+        InsertQry.SQL.Text := 'INSERT INTO pares_kjv_unplaced (' + ColListSql +
+          ') VALUES (' + ParamListSql + ')';
+        BindRowAndExec(MatchedRow);
+        if LastTarget >= 0 then
+        begin
+          for J := 0 to ColCount - 1 do
+            if IsText[J] and (Trim(MatchedRow[J]) <> '') then
+            begin
+              if Trim(NewRows[LastTarget][J]) = '' then
+                NewRows[LastTarget][J] := MatchedRow[J]
+              else
+                NewRows[LastTarget][J] := TrimRight(NewRows[LastTarget][J]) +
+                  ' ' + Trim(MatchedRow[J]);
+            end;
+          Inc(JoinedVerses);
+        end;
+      end;
+
       Conn.ExecuteDirect('DELETE FROM pares');
 
       InsertQry.SQL.Text := 'INSERT INTO pares (' + ColListSql +
         ') VALUES (' + ParamListSql + ')';
       InsertQry.Prepare;
-
-      Enum := TBibleReferenceEnumerator.Create(etOT, bvLXXRahlfs);
-      while Enum.MoveNext do
-      begin
-        RahlfsID := Enum.ReferenceID;
-        KjvID := Enum.KJVReferenceID;
-        RawPtr := nil;
-        if KjvID <> '' then
-          RawPtr := OldRowsById.Find(KjvID);
-        if (RawPtr = nil) and (KjvID = '') then
-          RawPtr := OldRowsById.Find(RahlfsID);
-
-        if RawPtr <> nil then
-        begin
-          Inc(MatchedVerses);
-          SourceIdx := PtrUInt(RawPtr) - 1;
-          MatchedRow := Copy(OldRows[SourceIdx]);
-          MatchedRow[IdxId] := RahlfsID;
-          MatchedRow[IdxRef] := KjvID;
-          BindRowAndExec(MatchedRow);
-        end
-        else
-          BindEmptyRahlfsAndExec(RahlfsID, KjvID);
-
-        Inc(TotalRahlfsVerses);
-      end;
+      for J := 0 to N - 1 do
+        BindRowAndExec(NewRows[J]);
+      TotalRahlfsVerses := N;
 
       for I := 0 to High(ExtraRowIndexes) do
         BindRowAndExec(OldRows[ExtraRowIndexes[I]]);
@@ -343,6 +440,7 @@ begin
     end;
   finally
     Enum.Free;
+    MainOf.Free;
     OldRowsById.Free;
     InsertQry.Free;
     Qry.Free;

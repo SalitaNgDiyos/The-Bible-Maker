@@ -117,6 +117,13 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.035 (64-bit Edition) - 2026-12-01' + LineEnding +
+  '- Fixed: the LXX (Rahlfs) to KJV verse table. Jeremiah 25-51, Exodus 35-40, 3 Kingdoms, Malachi 3:22-24, Numbers 10:34-36 and other books whose LXX order differs from the KJV now point to the right KJV verses; Proverbs 32-36 (KJV 25-29) now have KJV references; lettered verses, the Greek additions (Rest of Esther, Prayer of Azariah, Psalm 151) and the Deuterocanon now carry KJV or KJV Apocrypha references.' + LineEnding +
+  '- Fixed: Convert to LXX (Rahlfs) no longer copies one verse into two LXX verses or drops verses silently. A verse the LXX numbering has no place for is added to the end of the verse before it, and its original row is kept in the table pares_kjv_unplaced; the result message says how many.' + LineEnding +
+  '- Fixed: importing a KJV-ordered Bible into an LXX project puts each KJV verse in one LXX verse only, and KJV verses the LXX lacks join the verse before them instead of being dropped.' + LineEnding +
+  '- Fixed: exports of LXX projects keep verses the KJV does not have (lettered verses, Greek additions, Psalm 151): their text joins the neighbouring KJV verse of the same book. Deuterocanonical books export under their KJV Apocrypha references.' + LineEnding +
+  '- Changed: LXX book order follows Rahlfs: Hosea, Amos, Micah, Joel, Obadiah, Jonah; Susanna, Daniel, Bel and the Dragon.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.033 (64-bit Edition) - 2026-11-30' + LineEnding +
   '- Fixed USFM and USFX importers to preserve first-line indentation (<PF>) for \p (<CM><PF>) and \pi1..3 (<CM><PI#><PF>), keep \mi as <CM><PI1> without <PF>, handle mid-verse \m resets (<CM><PF0> / <CM><PI0><PF>), preserve <s level="1..3"> headings in USFX, and maintain full back-and-forth round-trip symmetry with the exporters.' + LineEnding +
   '' + LineEnding +

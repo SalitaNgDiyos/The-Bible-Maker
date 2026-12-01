@@ -6,7 +6,16 @@
 
 ## Version History
 
-### 0. Version 2.0.0.033 (2026-11-30) - Lossless theWord <-> USFM/USFX Round-Trip Paragraph & First-Line Indent Conversion
+### 0. Version 2.0.0.035 (2026-12-01) - LXX (Rahlfs) Verse Table, Converter, Import and Export Fixes
+
+* **LXX to KJV table (`include/lxx_rahlfs_defs.inc`, `lxx_rahlfs_versification.pas`):** Fixed: the LXX (Rahlfs) to KJV verse table. Jeremiah 25-51, Exodus 35-40, 3 Kingdoms, Malachi 3:22-24, Numbers 10:34-36 and other books whose LXX order differs from the KJV now point to the right KJV verses; Proverbs 32-36 (KJV 25-29) now have KJV references; lettered verses, the Greek additions (Rest of Esther, Prayer of Azariah, Psalm 151) and the Deuterocanon now carry KJV or KJV Apocrypha references.
+* **Convert to LXX (`project_lxx_converter.pas`, `scripts/convert_project_to_rahlfs.py`):** Fixed: Convert to LXX (Rahlfs) no longer copies one verse into two LXX verses or drops verses silently. A verse the LXX numbering has no place for is added to the end of the verse before it, and its original row is kept in the table pares_kjv_unplaced; the result message says how many.
+* **Import into LXX projects (`Project.pas`):** Fixed: importing a KJV-ordered Bible into an LXX project puts each KJV verse in one LXX verse only, and KJV verses the LXX lacks join the verse before them instead of being dropped.
+* **LXX exports (`project_exporter.pas`):** Fixed: exports of LXX projects keep verses the KJV does not have (lettered verses, Greek additions, Psalm 151): their text joins the neighbouring KJV verse of the same book. Deuterocanonical books export under their KJV Apocrypha references.
+* **Rahlfs book order (`include/lxx_rahlfs_defs.inc`):** Changed: LXX book order follows Rahlfs: Hosea, Amos, Micah, Joel, Obadiah, Jonah; Susanna, Daniel, Bel and the Dragon.
+* **Tests (`tests/lxx_kjv_table_test.pas`):** New tests for the table and the book order.
+
+### 0a. Version 2.0.0.033 (2026-11-30) - Lossless theWord <-> USFM/USFX Round-Trip Paragraph & First-Line Indent Conversion
 
 * **USFM & USFX import (`esword_usfm.pas`):** Updated `USFMParagraphTags`, `LoadUSFMBibleWithApocrypha`, and `LoadUSFXBibleWithApocrypha` to emit `<PF>` for `\p` (`<CM><PF>`, omitting redundant leading `<PF>` on chapter-start verse 1), `<PI#><PF>` for `\pi1..3` / `\pm*`, `<PI1>` without `<PF>` for `\mi`, proper mid-verse `\m` resets (`<CM><PF0>` from `<PF>`, `<CM><PI0><PF>` from `<PI*>`), and `<s level="1..3">` heading levels in USFX.
 * **Round-trip export symmetry (`esword_usfm.pas`):** Updated `USFMParaMarkerFor` and `USFXBlockOpenTagFor` so `<CM><PF0>` and `<CM><PI0><PF>` export cleanly back to `\m` / `<p sfm="m">`.

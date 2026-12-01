@@ -34,6 +34,11 @@ function TryParseRahlfsVerseLabel(BookID, Chapter: Integer;
   const LabelText: string; out VerseIndex: Integer): Boolean;
 function RahlfsToKJVReference(BookID, Chapter, VerseIndex: Integer): string;
 function FormatKJVShortReference(const KJVReferenceID: string): string;
+{ True when the Rahlfs verse is not the main verse for its KJV reference:
+  a psalm title, a lettered or repeated text, or part of the KJV verse.
+  Such a verse shares its KJV reference with a main verse and gets no text
+  of its own when a KJV-ordered Bible or project is placed. }
+function RahlfsKJVReferenceIsPart(BookID, Chapter, VerseIndex: Integer): Boolean;
 
 implementation
 
@@ -236,13 +241,48 @@ begin
     Result := RahlfsVerseLabel(BookID, Chapter, VerseIndex) = IntToStr(VerseIndex);
 end;
 
+function FindKjvOverride(BookID, Chapter, VerseIndex: Integer): Integer;
+var
+  Lo, Hi, Mid, Cmp: Integer;
+begin
+  Result := -1;
+  Lo := 0;
+  Hi := RAHLFS_KJV_OVERRIDE_COUNT - 1;
+  while Lo <= Hi do
+  begin
+    Mid := (Lo + Hi) div 2;
+    Cmp := CompareTriple(
+      RahlfsKjvOverrides[Mid].BookID,
+      RahlfsKjvOverrides[Mid].Chapter,
+      RahlfsKjvOverrides[Mid].VerseIndex,
+      BookID, Chapter, VerseIndex);
+    if Cmp = 0 then
+      Exit(Mid)
+    else if Cmp < 0 then
+      Lo := Mid + 1
+    else
+      Hi := Mid - 1;
+  end;
+end;
+
+function RahlfsKJVReferenceIsPart(BookID, Chapter, VerseIndex: Integer): Boolean;
+var
+  Index: Integer;
+begin
+  Index := FindKjvOverride(BookID, Chapter, VerseIndex);
+  Result := (Index >= 0) and (RahlfsKjvOverrides[Index].KjvPart <> 0);
+end;
+
+{ The KJV verse of a Rahlfs verse. The Deuterocanon and the Greek additions
+  (Rest of Esther, Prayer of Azariah, Psalm 151 ...) get the KJV Apocrypha
+  reference. }
 function RahlfsToKJVReference(BookID, Chapter, VerseIndex: Integer): string;
 var
   Lo, Hi, Mid, Cmp: Integer;
 begin
   if (BookID >= 40) and (BookID <= 66) then
     Exit(Format('%d,%d,%d', [BookID, Chapter, VerseIndex]));
-  if (BookID <= 0) or (BookID > 39) then
+  if (BookID <= 0) or not ((BookID <= 39) or IsRahlfsOTBook(BookID)) then
     Exit('');
 
   Lo := 0;

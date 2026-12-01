@@ -7302,6 +7302,12 @@ var
   UsesActiveProgressForm: Boolean;
   WaitFormTemporarilyHidden: Boolean;
   KjvLineMap: TFPHashList;
+  KjvRefOrder, LXXRowText: TStringList;
+  LXXMainRow: TFPHashList;
+  LXXRowHasText: array of Boolean;
+  LXXRowNo, LXXLast, LXXJ, LXXB, LXXC, LXXV: Integer;
+  LXXPart: Boolean;
+  LXXParts: TStringArray;
   KjvEnum: TBibleReferenceEnumerator;
   RawPtr: Pointer;
   KjvRef, MappedLine: string;
@@ -7649,6 +7655,9 @@ begin
       begin
         SetLength(Snapshots, AvailableCount);
         KjvLineMap := TFPHashList.Create;
+        KjvRefOrder := TStringList.Create;
+        LXXRowText := TStringList.Create;
+        LXXMainRow := TFPHashList.Create;
         KjvEnum := TBibleReferenceEnumerator.Create(Layout.ModuleScope, bvKJV);
         try
           ModIdx := 0;
@@ -7656,22 +7665,78 @@ begin
           begin
             Inc(ModIdx);
             KjvLineMap.Add(KjvEnum.ReferenceID, Pointer(ModIdx));
+            KjvRefOrder.Add(KjvEnum.ReferenceID);
           end;
+
+          { Each KJV verse of the module goes to one Rahlfs verse only: the
+            main verse for its KJV reference (not a title, an added or a
+            repeated text), so nothing is copied into two verses. A KJV verse
+            the LXX numbering has no place for joins the verse before it, so
+            no text of the module is lost. }
           FPersistence.First;
           while not FPersistence.EOF do
           begin
             KjvRef := Trim(FPersistence.CurrentFieldAsString('pare_ref'));
-            if KjvRef <> '' then
+            LXXParts := FPersistence.CurrentPairId.Split(',');
+            LXXPart := False;
+            if Length(LXXParts) = 3 then
             begin
-              RawPtr := KjvLineMap.Find(KjvRef);
+              LXXB := StrToIntDef(LXXParts[0], 0);
+              LXXC := StrToIntDef(LXXParts[1], 0);
+              LXXV := StrToIntDef(LXXParts[2], 0);
+              LXXPart := RahlfsKJVReferenceIsPart(LXXB, LXXC, LXXV);
+            end;
+            if (KjvRef <> '') and (KjvLineMap.Find(KjvRef) <> nil) and
+               not LXXPart and (LXXMainRow.Find(KjvRef) = nil) then
+              LXXMainRow.Add(KjvRef, Pointer(PtrUInt(LXXRowText.Count + 1)));
+            LXXRowText.AddObject(KjvRef, nil);
+            FPersistence.Next;
+          end;
+          for LXXJ := 0 to LXXRowText.Count - 1 do
+            if (LXXRowText[LXXJ] <> '') and (KjvLineMap.Find(LXXRowText[LXXJ]) <> nil) and
+               (LXXMainRow.Find(LXXRowText[LXXJ]) = nil) then
+              LXXMainRow.Add(LXXRowText[LXXJ], Pointer(PtrUInt(LXXJ + 1)));
+          SetLength(LXXRowHasText, LXXRowText.Count);
+          for LXXJ := 0 to LXXRowText.Count - 1 do
+          begin
+            LXXRowText[LXXJ] := '';
+            LXXRowHasText[LXXJ] := False;
+          end;
+          LXXLast := -1;
+          for I := 0 to KjvRefOrder.Count - 1 do
+          begin
+            MappedLine := Modulo[I];
+            if Assigned(RxVerseRulesFrom) then
+              for M := 0 to RxVerseRulesFrom.Count - 1 do
+                MappedLine := RxVerseRulesFrom[M].Replace(MappedLine,
+                  RxVerseRulesTo[M]);
+            RawPtr := LXXMainRow.Find(KjvRefOrder[I]);
+            if RawPtr <> nil then
+              LXXJ := Integer(PtrUInt(RawPtr) - 1)
+            else if (LXXLast >= 0) and (Trim(MappedLine) <> '') then
+              LXXJ := LXXLast
+            else
+              Continue;
+            if not LXXRowHasText[LXXJ] or (Trim(LXXRowText[LXXJ]) = '') then
+              LXXRowText[LXXJ] := MappedLine
+            else if Trim(MappedLine) <> '' then
+              LXXRowText[LXXJ] := TrimRight(LXXRowText[LXXJ]) + ' ' + Trim(MappedLine);
+            LXXRowHasText[LXXJ] := True;
+            LXXLast := LXXJ;
+          end;
+
+          FPersistence.First;
+          LXXRowNo := -1;
+          while not FPersistence.EOF do
+          begin
+            Inc(LXXRowNo);
+            KjvRef := Trim(FPersistence.CurrentFieldAsString('pare_ref'));
+            if (LXXRowNo < Length(LXXRowHasText)) and LXXRowHasText[LXXRowNo] then
+            begin
+              RawPtr := Pointer(1);
               if RawPtr <> nil then
               begin
-                I := Integer(PtrUInt(RawPtr) - 1);
-                MappedLine := Modulo[I];
-                if Assigned(RxVerseRulesFrom) then
-                  for M := 0 to RxVerseRulesFrom.Count - 1 do
-                    MappedLine := RxVerseRulesFrom[M].Replace(MappedLine,
-                      RxVerseRulesTo[M]);
+                MappedLine := LXXRowText[LXXRowNo];
 
                 if SnapshotCount >= Length(Snapshots) then
                   SetLength(Snapshots, SnapshotCount + 256);
@@ -7720,6 +7785,9 @@ begin
         finally
           KjvEnum.Free;
           KjvLineMap.Free;
+          KjvRefOrder.Free;
+          LXXRowText.Free;
+          LXXMainRow.Free;
         end;
       end
       else

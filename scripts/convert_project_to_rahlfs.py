@@ -38,18 +38,21 @@ def parse_lxx_rahlfs_inc(inc_path: str):
     kjv_overrides = {}
     for m in re.finditer(
         r"\(BookID:\s*(\d+);\s*Chapter:\s*(\d+);\s*VerseIndex:\s*(\d+);\s*"
-        r"KjvBook:\s*(\d+);\s*KjvChapter:\s*(\d+);\s*KjvVerse:\s*(\d+)\)",
+        r"KjvBook:\s*(\d+);\s*KjvChapter:\s*(\d+);\s*KjvVerse:\s*(\d+)"
+        r"(?:;\s*KjvPart:\s*(\d+))?\)",
         text,
     ):
         key = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
-        val = (int(m.group(4)), int(m.group(5)), int(m.group(6)))
+        val = (int(m.group(4)), int(m.group(5)), int(m.group(6)), int(m.group(7) or 0))
         kjv_overrides[key] = val
 
     return book_order, chapters, kjv_overrides
 
 
 def build_rahlfs_rows(book_order, chapters, kjv_overrides):
-    """Returns list of (rahlfs_ref_id, kjv_ref_id) for all 29,204 OT+DC verses."""
+    """Returns list of (rahlfs_ref_id, kjv_ref_id, part) for all 29,204 OT+DC
+    verses, as lxx_rahlfs_versification.pas does (Deuterocanon and additions
+    carry KJV Apocrypha references)."""
     by_book = defaultdict(list)
     for bid, ch, vc in chapters:
         by_book[bid].append((ch, vc))
@@ -59,12 +62,9 @@ def build_rahlfs_rows(book_order, chapters, kjv_overrides):
         for ch, vc in by_book[bid]:
             for v in range(1, vc + 1):
                 r_id = f"{bid},{ch},{v}"
-                if bid <= 39:
-                    ktup = kjv_overrides.get((bid, ch, v), (bid, ch, v))
-                    k_id = f"{ktup[0]},{ktup[1]},{ktup[2]}" if ktup[0] > 0 else ""
-                else:
-                    k_id = ""
-                rows.append((r_id, k_id))
+                ktup = kjv_overrides.get((bid, ch, v), (bid, ch, v, 0))
+                k_id = f"{ktup[0]},{ktup[1]},{ktup[2]}" if ktup[0] > 0 else ""
+                rows.append((r_id, k_id, bool(ktup[3])))
     return rows
 
 
@@ -99,28 +99,60 @@ def convert_project(src_path: str, dst_path: str, inc_path: str):
         else:
             by_id[pid] = row
 
-    # Group old KJV rows by target Rahlfs id (handling splits if multiple Rahlfs map to 1 KJV)
+    # Each KJV verse goes to one Rahlfs verse only (its main verse: not a
+    # title, added or repeated text); nothing is copied twice. A KJV verse the
+    # LXX numbering has no place for joins the end of the verse that took the
+    # verse before it, and its old row is kept in pares_kjv_unplaced.
+    main = {}
+    for i, (r_id, k_id, part) in enumerate(rahlfs_rows):
+        if k_id and not part and k_id not in main:
+            main[k_id] = i
+    for i, (r_id, k_id, part) in enumerate(rahlfs_rows):
+        if k_id and k_id not in main:
+            main[k_id] = i
+    text_cols = [i for i, n in enumerate(col_names)
+                 if n.lower().startswith("pare_texto") or n == "pare_comentarios"]
     new_table_rows = []
     migrated = 0
-    for r_id, k_id in rahlfs_rows:
-        old = by_id.get(k_id) if k_id else None
-        if old is None and not k_id:
-            # Deuterocanon (67..86) or unmapped verse with same book/ch/v
-            old = by_id.get(r_id)
-        if old is not None:
+    taken = {}
+    for i, (r_id, k_id, part) in enumerate(rahlfs_rows):
+        old = by_id.get(k_id) if (k_id and main.get(k_id) == i) else None
+        if old is not None and k_id not in taken:
             migrated += 1
+            taken[k_id] = i
             row_list = list(old)
-            row_list[idx_map["pare_id"]] = r_id
-            row_list[idx_map["pare_ref"]] = k_id
-            new_table_rows.append(tuple(row_list))
         else:
-            empty = [""] * len(col_names)
-            for i, cname in enumerate(col_names):
+            row_list = [""] * len(col_names)
+            for j, cname in enumerate(col_names):
                 if "situacao" in cname:
-                    empty[i] = 0
-            empty[idx_map["pare_id"]] = r_id
-            empty[idx_map["pare_ref"]] = k_id
-            new_table_rows.append(tuple(empty))
+                    row_list[j] = 0
+        row_list[idx_map["pare_id"]] = r_id
+        row_list[idx_map["pare_ref"]] = k_id
+        new_table_rows.append(row_list)
+
+    cur.execute("DROP TABLE IF EXISTS pares_kjv_unplaced")
+    cur.execute("CREATE TABLE pares_kjv_unplaced AS SELECT * FROM pares WHERE 0")
+    joined = 0
+    last = None
+    for row in old_rows:
+        pid = row[idx_map["pare_id"]]
+        if pid not in by_id:
+            continue
+        if pid in taken:
+            last = taken[pid]
+            continue
+        if not any((row[j] or "").strip() for j in text_cols):
+            continue
+        cur.execute("INSERT INTO pares_kjv_unplaced VALUES (%s)" % ",".join("?" * len(col_names)), row)
+        if last is not None:
+            tgt = new_table_rows[last]
+            for j in text_cols:
+                add = (row[j] or "").strip()
+                if add:
+                    tgt[j] = ((tgt[j] or "").rstrip() + " " + add).strip()
+            joined += 1
+    print(f"{joined} verses with no LXX place joined to the verse before them")
+    new_table_rows = [tuple(x) for x in new_table_rows]
 
     for row in extra_rows + nt_rows:
         new_table_rows.append(row)
