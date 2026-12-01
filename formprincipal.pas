@@ -832,7 +832,8 @@ resourcestring
   SConvertToLXXSaveFilter = 'The Bible Maker project (*.tbm)|*.tbm|iBiblia project (*.bib)|*.bib';
   SConvertToLXXSameFile = 'Please choose a different file name so your original project stays untouched.';
   SConvertToLXXSaveFirst = 'Save pending changes before converting a copy to LXX (Rahlfs)?';
-  SConvertToLXXSuccess = 'Saved LXX (Rahlfs) copy (%d OT/Deuterocanon verses, %d matched from source, %d NT verses).' + LineEnding + LineEnding + 'Open the converted project now?';
+  SConvertToLXXSuccess = 'Saved LXX (Rahlfs) copy (%d OT/Deuterocanon verses, %d matched from source, %d NT verses).' + LineEnding + LineEnding +
+    '%d verses have no place in the LXX numbering (for example verses the LXX does not have). Their text was added to the end of the verse before them, and the original rows are kept in the table pares_kjv_unplaced. Nothing was deleted or copied twice.' + LineEnding + LineEnding + 'Open the converted project now?';
   SConvertToLXXFailed = 'Could not convert the project to LXX (Rahlfs): %s';
   SLinkedMemoryMenu = '&Linked association memory...';
   SLinkedMemoryMenuCountFmt = '&Linked association memory (%d)...';
@@ -2356,7 +2357,7 @@ procedure TMainForm.ConvertToLXXClick(Sender: TObject);
 var
   SaveDlg: TSaveDialog;
   TargetFile, ErrMsg: string;
-  TotalRahlfs, Matched, PreservedNT: Integer;
+  TotalRahlfs, Matched, PreservedNT, Joined: Integer;
   Reply: TModalResult;
 begin
   if (CurrentProject = nil) or (CurrentProject.Versification <> bvKJV) or
@@ -2399,7 +2400,7 @@ begin
   Application.ProcessMessages;
   try
     if not ConvertProjectToLXXRahlfs(CurrentProject.Caminho, TargetFile,
-        TotalRahlfs, Matched, PreservedNT, ErrMsg) then
+        TotalRahlfs, Matched, PreservedNT, Joined, ErrMsg) then
     begin
       MessageDlg(SConvertToLXXTitle, Format(SConvertToLXXFailed, [ErrMsg]),
         mtError, [mbOK], 0);
@@ -2412,11 +2413,11 @@ begin
   RecordProjectChange(TargetFile, 'Convert to LXX (Rahlfs)',
     Format('Converted copy of %s to LXX (Rahlfs)',
       [ExtractFileName(CurrentProject.Caminho)]),
-    Format('%d Rahlfs OT/Deuterocanon verses (%d matched from source), %d NT verses',
-      [TotalRahlfs, Matched, PreservedNT]));
+    Format('%d Rahlfs OT/Deuterocanon verses (%d matched from source), %d NT verses, %d verses with no LXX place joined to the verse before',
+      [TotalRahlfs, Matched, PreservedNT, Joined]));
 
   if MessageDlg(SConvertToLXXTitle,
-      Format(SConvertToLXXSuccess, [TotalRahlfs, Matched, PreservedNT]),
+      Format(SConvertToLXXSuccess, [TotalRahlfs, Matched, PreservedNT, Joined]),
       mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
     ActionCloseProjectExecute(nil);
