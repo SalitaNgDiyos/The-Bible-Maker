@@ -898,8 +898,8 @@ begin
   else
     b := Blocks;
 
-  if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(FProject.BookID) then
-    with b.AddHyperlink(RahlfsVerseLabel(FProject.BookID, FProject.Chapter, number) + ' ',
+  if IsProfileOTBook(FProject.Versification, FProject.BookID) then
+    with b.AddHyperlink(ProfileVerseLabel(FProject.Versification, FProject.BookID, FProject.Chapter, number) + ' ',
       Format('%d,%d,%d', [FProject.BookID, FProject.Chapter, number])) do
     begin
       OnClick := @HandleReferenceClick;
@@ -2379,8 +2379,8 @@ end;
 function ChapterCountOf(BookID: Integer;
   Versification: TBibleVersification = bvKJV): Integer;
 begin
-  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
-    Result := RahlfsChapterCount(BookID)
+  if IsProfileOTBook(Versification, BookID) then
+    Result := ProfileChapterCount(Versification, BookID)
   else if BookID >= FIRST_APOCRYPHA_BOOK then
     Result := ApocryphaChapterCount(BookID)
   else if (BookID >= 1) and (BookID <= 66) then
@@ -2529,10 +2529,10 @@ var
   HeaderText, ChLabel: string;
 begin
   { current chapter }
-  if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(FProject.BookID) then
+  if IsProfileOTBook(FProject.Versification, FProject.BookID) then
     HeaderText := SysUtils.Format('%s %s', [
-      RahlfsBookName(FProject.BookID),
-      RahlfsChapterLabel(FProject.BookID, FProject.Chapter)
+      ProfileBookName(FProject.Versification, FProject.BookID),
+      ProfileChapterLabel(FProject.Versification, FProject.BookID, FProject.Chapter)
     ])
   else
     HeaderText := SysUtils.Format('%s %d', [FProject.Book, FProject.Chapter]);
@@ -2550,14 +2550,14 @@ begin
     Blocks.AddParagraph(); //.ParaStyle.HAlign := halLeft;
 
     { chapter list }
-    if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(FProject.BookID) then
+    if IsProfileOTBook(FProject.Versification, FProject.BookID) then
     begin
-      for chIdx := 0 to RahlfsChapterCount(FProject.BookID) - 1 do
+      for chIdx := 0 to ProfileChapterCount(FProject.Versification, FProject.BookID) - 1 do
       begin
         if chIdx > 0 then
           Blocks.AddTextBlock(' ');
-        chNum := RahlfsChapterNumberAt(FProject.BookID, chIdx);
-        ChLabel := RahlfsChapterLabel(FProject.BookID, chNum);
+        chNum := ProfileChapterNumberAt(FProject.Versification, FProject.BookID, chIdx);
+        ChLabel := ProfileChapterLabel(FProject.Versification, FProject.BookID, chNum);
         if chNum = FProject.Chapter then
           with Blocks.AddTextBlock(ChLabel).TextStyle.Font do
           begin
@@ -2613,8 +2613,8 @@ end;
 procedure TChapterView.RenderChapterFooter;
   function DisplayBookChapter(ABook, AChapter: Integer): string;
   begin
-    if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(ABook) then
-      Result := Format('%s %s', [RahlfsBookName(ABook), RahlfsChapterLabel(ABook, AChapter)])
+    if IsProfileOTBook(FProject.Versification, ABook) then
+      Result := Format('%s %s', [ProfileBookName(FProject.Versification, ABook), ProfileChapterLabel(FProject.Versification, ABook, AChapter)])
     else
       Result := Format('%s %d', [LocalizedBookNameByID(ABook), AChapter]);
   end;
@@ -2631,11 +2631,11 @@ procedure TChapterView.RenderChapterFooter;
   var
     OrdIdx, ChIdx, CurChIdx: Integer;
   begin
-    if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(FProject.BookID) then
+    if IsProfileOTBook(FProject.Versification, FProject.BookID) then
     begin
       CurChIdx := -1;
-      for ChIdx := 0 to RahlfsChapterCount(FProject.BookID) - 1 do
-        if RahlfsChapterNumberAt(FProject.BookID, ChIdx) = FProject.Chapter then
+      for ChIdx := 0 to ProfileChapterCount(FProject.Versification, FProject.BookID) - 1 do
+        if ProfileChapterNumberAt(FProject.Versification, FProject.BookID, ChIdx) = FProject.Chapter then
         begin
           CurChIdx := ChIdx;
           Break;
@@ -2643,15 +2643,15 @@ procedure TChapterView.RenderChapterFooter;
       if CurChIdx > 0 then
       begin
         book := FProject.BookID;
-        chapter := RahlfsChapterNumberAt(book, CurChIdx - 1);
+        chapter := ProfileChapterNumberAt(FProject.Versification, book, CurChIdx - 1);
       end
       else
       begin
-        OrdIdx := RahlfsBookOrderIndex(FProject.BookID);
+        OrdIdx := ProfileBookOrderIndex(FProject.Versification, FProject.BookID);
         if OrdIdx > 0 then
         begin
-          book := RahlfsOTBookOrder[OrdIdx - 1];
-          chapter := RahlfsChapterNumberAt(book, RahlfsChapterCount(book) - 1);
+          book := ProfileBookAt(FProject.Versification, OrdIdx - 1);
+          chapter := ProfileChapterNumberAt(FProject.Versification, book, ProfileChapterCount(FProject.Versification, book) - 1);
         end;
       end;
       Exit;
@@ -2665,11 +2665,11 @@ procedure TChapterView.RenderChapterFooter;
 
     if FProject.Chapter = 1 then
     begin
-      if (FProject.Versification = bvLXXRahlfs) and (FProject.BookID = 40) and
+      if (IsProfileVersification(FProject.Versification)) and (FProject.BookID = 40) and
          (FProject.Escopo = etONT) then
       begin
-        book := RahlfsOTBookOrder[RAHLFS_OT_BOOK_COUNT - 1];
-        chapter := RahlfsChapterNumberAt(book, RahlfsChapterCount(book) - 1);
+        book := ProfileBookAt(FProject.Versification, ProfileBookCount(FProject.Versification) - 1);
+        chapter := ProfileChapterNumberAt(FProject.Versification, book, ProfileChapterCount(FProject.Versification, book) - 1);
       end
       else
       begin
@@ -2695,12 +2695,12 @@ procedure TChapterView.RenderChapterFooter;
   var
     OrdIdx, ChIdx, CurChIdx, TotalCh: Integer;
   begin
-    if (FProject.Versification = bvLXXRahlfs) and IsRahlfsOTBook(FProject.BookID) then
+    if IsProfileOTBook(FProject.Versification, FProject.BookID) then
     begin
-      TotalCh := RahlfsChapterCount(FProject.BookID);
+      TotalCh := ProfileChapterCount(FProject.Versification, FProject.BookID);
       CurChIdx := -1;
       for ChIdx := 0 to TotalCh - 1 do
-        if RahlfsChapterNumberAt(FProject.BookID, ChIdx) = FProject.Chapter then
+        if ProfileChapterNumberAt(FProject.Versification, FProject.BookID, ChIdx) = FProject.Chapter then
         begin
           CurChIdx := ChIdx;
           Break;
@@ -2708,15 +2708,15 @@ procedure TChapterView.RenderChapterFooter;
       if (CurChIdx >= 0) and (CurChIdx + 1 < TotalCh) then
       begin
         book := FProject.BookID;
-        chapter := RahlfsChapterNumberAt(book, CurChIdx + 1);
+        chapter := ProfileChapterNumberAt(FProject.Versification, book, CurChIdx + 1);
       end
       else
       begin
-        OrdIdx := RahlfsBookOrderIndex(FProject.BookID);
-        if (OrdIdx >= 0) and (OrdIdx + 1 < RAHLFS_OT_BOOK_COUNT) then
+        OrdIdx := ProfileBookOrderIndex(FProject.Versification, FProject.BookID);
+        if (OrdIdx >= 0) and (OrdIdx + 1 < ProfileBookCount(FProject.Versification)) then
         begin
-          book := RahlfsOTBookOrder[OrdIdx + 1];
-          chapter := RahlfsChapterNumberAt(book, 0);
+          book := ProfileBookAt(FProject.Versification, OrdIdx + 1);
+          chapter := ProfileChapterNumberAt(FProject.Versification, book, 0);
         end
         else if FProject.Escopo = etONT then
         begin

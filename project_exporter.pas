@@ -179,7 +179,7 @@ const
 implementation
 
 uses
-  bible_versification;
+  bible_versification, lxx_rahlfs_versification;
 
 resourcestring
   SExportWarningReportFailed = 'Could not save the export warnings report: %s';
@@ -207,7 +207,7 @@ var
   Idx: PtrUInt;
 begin
   Result := nil;
-  if FVersification <> bvLXXRahlfs then
+  if not IsProfileVersification(FVersification) then
     Exit;
   Result := TFPHashList.Create;
   FLXXLastLine := -1;

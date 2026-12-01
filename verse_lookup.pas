@@ -275,8 +275,8 @@ end;
 function BookAvailable(Scope: TEscopoTexto; BookID: Integer;
   Versification: TBibleVersification): Boolean;
 begin
-  if Versification = bvLXXRahlfs then
-    Result := RahlfsBookInScope(Scope, BookID) or IsApocryphaBook(BookID)
+  if IsProfileVersification(Versification) then
+    Result := ProfileBookInScope(Versification, Scope, BookID) or IsApocryphaBook(BookID)
   else
     Result := BibleBookInScope(Scope, BookID, bvKJV) or IsApocryphaBook(BookID);
 end;
@@ -284,8 +284,8 @@ end;
 function LookupChapterCount(BookID: Integer;
   Versification: TBibleVersification): Integer;
 begin
-  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
-    Result := RahlfsChapterCount(BookID)
+  if IsProfileOTBook(Versification, BookID) then
+    Result := ProfileChapterCount(Versification, BookID)
   else if IsApocryphaBook(BookID) then
     Result := ApocryphaChapterCount(BookID)
   else
@@ -295,8 +295,8 @@ end;
 function LookupVerseCount(BookID, Chapter: Integer;
   Versification: TBibleVersification): Integer;
 begin
-  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
-    Result := RahlfsVerseCount(BookID, Chapter)
+  if IsProfileOTBook(Versification, BookID) then
+    Result := ProfileVerseCount(Versification, BookID, Chapter)
   else if IsApocryphaBook(BookID) then
     Result := ApocryphaVerseCount(BookID, Chapter)
   else
@@ -364,19 +364,19 @@ begin
       begin
         if NameMatches(EnglishBookNames[Book], Key, Exact) or
            NameMatches(LocalizedBookNameByID(Book), Key, Exact) or
-           ((Versification = bvLXXRahlfs) and IsRahlfsOTBook(Book) and
-            NameMatches(RahlfsBookName(Book), Key, Exact)) then
+           (IsProfileOTBook(Versification, Book) and
+            NameMatches(ProfileBookName(Versification, Book), Key, Exact)) then
           ConsiderBook(Book, Scope, Versification, Best, Fallback);
       end
       else if NameMatches(TagalogBookNames[Book], Key, Exact) then
         ConsiderBook(Book, Scope, Versification, Best, Fallback);
     if EnglishPass then
     begin
-      if Versification = bvLXXRahlfs then
-        for I := 0 to RAHLFS_OT_BOOK_COUNT - 1 do
-          if RahlfsOTBookOrder[I] >= FIRST_APOCRYPHA_BOOK then
-            if NameMatches(RahlfsBookName(RahlfsOTBookOrder[I]), Key, Exact) then
-              ConsiderBook(RahlfsOTBookOrder[I], Scope, Versification, Best, Fallback);
+      if IsProfileVersification(Versification) then
+        for I := 0 to ProfileBookCount(Versification) - 1 do
+          if ProfileBookAt(Versification, I) >= FIRST_APOCRYPHA_BOOK then
+            if NameMatches(ProfileBookName(Versification, ProfileBookAt(Versification, I)), Key, Exact) then
+              ConsiderBook(ProfileBookAt(Versification, I), Scope, Versification, Best, Fallback);
       for I := 0 to ApocryphaBookCount - 1 do
         if NameMatches(ApocryphaBookAt(I).Name, Key, Exact) then
           ConsiderBook(ApocryphaBookAt(I).BookID, Scope, Versification, Best, Fallback);
@@ -419,8 +419,8 @@ end;
 function VerseLookupBookName(BookID: Integer;
   Versification: TBibleVersification): string;
 begin
-  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
-    Result := RahlfsBookName(BookID)
+  if IsProfileOTBook(Versification, BookID) then
+    Result := ProfileBookName(Versification, BookID)
   else
   begin
     Result := LocalizedBookNameByID(BookID);
@@ -534,7 +534,7 @@ begin
     case NumberCount of
       0:
         begin
-          if (Versification = bvLXXRahlfs) and (BookID = 77) then
+          if (IsProfileVersification(Versification)) and (BookID = 77) then
             Chapter := 0
           else
             Chapter := 1;
@@ -592,7 +592,7 @@ begin
   if not BookAvailable(Scope, BookID, Versification) then
     Exit(vlsBookNotInProject);
   MaxCh := LookupChapterCount(BookID, Versification);
-  if (Versification = bvLXXRahlfs) and (BookID = 77) then
+  if (IsProfileVersification(Versification)) and (BookID = 77) then
   begin
     if (Chapter < 0) or (Chapter > MaxCh - 1) then
       Exit(vlsNoSuchChapter);
@@ -600,13 +600,13 @@ begin
   else if (Chapter < 1) or (Chapter > MaxCh) then
     Exit(vlsNoSuchChapter);
 
-  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+  if IsProfileOTBook(Versification, BookID) then
   begin
     if (NumberCount >= 2) or VerseOnly then
       VerseLabel := IntToStr(Verse) + VerseSuffix
     else
       VerseLabel := '1';
-    if not TryParseRahlfsVerseLabel(BookID, Chapter, VerseLabel, ResolvedVerse) then
+    if not TryParseProfileVerseLabel(Versification, BookID, Chapter, VerseLabel, ResolvedVerse) then
       Exit(vlsNoSuchVerse);
     Verse := ResolvedVerse;
   end

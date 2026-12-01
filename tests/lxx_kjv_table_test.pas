@@ -10,7 +10,8 @@ unit lxx_kjv_table_test;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, lxx_rahlfs_versification;
+  Classes, SysUtils, fpcunit, testregistry, BibleScope, bible_versification,
+  lxx_rahlfs_versification;
 
 type
   TLXXKJVTableTests = class(TTestCase)
@@ -23,6 +24,7 @@ type
     procedure AdditionsAndDeuterocanon;
     procedure TitlesAreParts;
     procedure RahlfsBookOrder;
+    procedure ProfileLayerMatchesRahlfs;
   end;
 
 implementation
@@ -92,6 +94,30 @@ begin
   AssertEquals('Micah after Amos', RahlfsBookOrderIndex(30) + 1, RahlfsBookOrderIndex(33));
   AssertEquals('Susanna before Daniel', RahlfsBookOrderIndex(81) + 1, RahlfsBookOrderIndex(27));
   AssertEquals('Bel after Daniel', RahlfsBookOrderIndex(27) + 1, RahlfsBookOrderIndex(82));
+end;
+
+{ The versification profile layer (2.0.0.038) gives the same answers as the
+  Rahlfs calls, KJV is not a profile, and every versification round-trips
+  through its project setting. }
+procedure TLXXKJVTableTests.ProfileLayerMatchesRahlfs;
+var
+  V: TBibleVersification;
+begin
+  AssertTrue(IsProfileVersification(bvLXXRahlfs));
+  AssertFalse(IsProfileVersification(bvKJV));
+  AssertFalse(IsProfileOTBook(bvKJV, 1));
+  AssertEquals(0, ProfileBookCount(bvKJV));
+  AssertEquals(53, ProfileBookCount(bvLXXRahlfs));
+  AssertEquals(29204, ProfileOTVerseCount(bvLXXRahlfs));
+  AssertEquals(29204, CalculateBibleVerseCount(etOT, bvLXXRahlfs));
+  AssertEquals(RahlfsVerseCount(19, 151), ProfileVerseCount(bvLXXRahlfs, 19, 151));
+  AssertEquals('1a', ProfileVerseLabel(bvLXXRahlfs, 17, 1, 1));
+  AssertEquals(RahlfsToKJVReference(19, 9, 22),
+    ProfileToKJVReference(bvLXXRahlfs, 19, 9, 22));
+  AssertEquals('19,9,22', ProfileToKJVReference(bvKJV, 19, 9, 22));
+  for V := Low(TBibleVersification) to High(TBibleVersification) do
+    AssertTrue(VersificationToConfig(V),
+      VersificationFromConfig(VersificationToConfig(V)) = V);
 end;
 
 initialization

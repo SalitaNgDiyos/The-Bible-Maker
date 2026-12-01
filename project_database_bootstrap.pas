@@ -31,7 +31,7 @@ type
 implementation
 
 uses
-  bible_versification;
+  bible_versification, lxx_rahlfs_versification;
 
 const
   ProjectSchemaStatements: array[0..10] of string = (
@@ -170,7 +170,7 @@ begin
     while Enumerator.MoveNext and
       ((PairLimit = 0) or (InsertedCount < PairLimit)) do
     begin
-      if Versification = bvLXXRahlfs then
+      if IsProfileVersification(Versification) then
         InsertEmptyPair(InsertQuery, Enumerator.ReferenceID,
           Enumerator.KJVReferenceID)
       else
@@ -207,9 +207,10 @@ begin
     try
       CreateSchema(Connection);
       PopulatePairs(Connection, Transaction, Scope, Versification);
-      if Versification = bvLXXRahlfs then
+      if IsProfileVersification(Versification) then
         Connection.ExecuteDirect(
-          'INSERT INTO info (id, valor) VALUES (''project.versification'', ''lxx_rahlfs'')');
+          'INSERT INTO info (id, valor) VALUES (''project.versification'', ' +
+          QuotedStr(VersificationToConfig(Versification)) + ')');
       Transaction.Commit;
     except
       on E: Exception do

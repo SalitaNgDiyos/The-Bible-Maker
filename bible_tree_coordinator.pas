@@ -207,8 +207,8 @@ begin
   case Node.Level of
     0:
       begin
-        if (FVersification = bvLXXRahlfs) and IsRahlfsOTBook(Integer(NodeValue)) then
-          Result := RahlfsBookName(Integer(NodeValue))
+        if IsProfileOTBook(FVersification, Integer(NodeValue)) then
+          Result := ProfileBookName(FVersification, Integer(NodeValue))
         else
         begin
           BookIndex := Integer(NodeValue) - OffsetLivros[Scope] - 1;
@@ -221,8 +221,8 @@ begin
     1:
       if NodeValue > 0 then
       begin
-        if (FVersification = bvLXXRahlfs) and IsRahlfsOTBook(TreeKeyBook(NodeValue)) then
-          Result := RahlfsChapterLabel(TreeKeyBook(NodeValue), TreeKeyChapter(NodeValue))
+        if IsProfileOTBook(FVersification, TreeKeyBook(NodeValue)) then
+          Result := ProfileChapterLabel(FVersification, TreeKeyBook(NodeValue), TreeKeyChapter(NodeValue))
         else
           Result := IntToStr(TreeKeyChapter(NodeValue));
       end
@@ -231,8 +231,8 @@ begin
     2:
       if NodeValue > 0 then
       begin
-        if (FVersification = bvLXXRahlfs) and IsRahlfsOTBook(TreeKeyBook(NodeValue)) then
-          Result := RahlfsVerseLabel(TreeKeyBook(NodeValue),
+        if IsProfileOTBook(FVersification, TreeKeyBook(NodeValue)) then
+          Result := ProfileVerseLabel(FVersification, TreeKeyBook(NodeValue),
             TreeKeyChapter(NodeValue), TreeKeyVerse(NodeValue))
         else
           Result := IntToStr(TreeKeyVerse(NodeValue));
@@ -412,25 +412,25 @@ var
     I, ChIdx, VIdx, BookID, ChapterNum, VerseCount: Integer;
     BNode, CNode, VNode: TTreeNode;
   begin
-    for I := 0 to RAHLFS_OT_BOOK_COUNT - 1 do
+    for I := 0 to ProfileBookCount(FVersification) - 1 do
     begin
-      BookID := RahlfsOTBookOrder[I];
-      BNode := FTree.Items.Add(nil, RahlfsBookName(BookID));
+      BookID := ProfileBookAt(FVersification, I);
+      BNode := FTree.Items.Add(nil, ProfileBookName(FVersification, BookID));
       BNode.Data := Pointer(PtrUInt(BookID));
       SetNodeStatus(BNode, InitialStatus);
-      for ChIdx := 0 to RahlfsChapterCount(BookID) - 1 do
+      for ChIdx := 0 to ProfileChapterCount(FVersification, BookID) - 1 do
       begin
-        ChapterNum := RahlfsChapterNumberAt(BookID, ChIdx);
-        CNode := FTree.Items.AddChild(BNode, RahlfsChapterLabel(BookID, ChapterNum));
+        ChapterNum := ProfileChapterNumberAt(FVersification, BookID, ChIdx);
+        CNode := FTree.Items.AddChild(BNode, ProfileChapterLabel(FVersification, BookID, ChapterNum));
         CNode.Data := Pointer(TreeChapterKey(BookID, ChapterNum));
         SetNodeStatus(CNode, InitialStatus);
-        VerseCount := RahlfsVerseCount(BookID, ChapterNum);
+        VerseCount := ProfileVerseCount(FVersification, BookID, ChapterNum);
         for VIdx := 1 to VerseCount do
         begin
           if not HasRow(BookID, ChapterNum, VIdx) then
             Continue;
           VNode := FTree.Items.AddChild(CNode,
-            RahlfsVerseLabel(BookID, ChapterNum, VIdx));
+            ProfileVerseLabel(FVersification, BookID, ChapterNum, VIdx));
           VNode.Data := Pointer(TreeVerseKey(BookID, ChapterNum, VIdx));
           SetNodeStatus(VNode, InitialStatus);
         end;
@@ -463,7 +463,7 @@ begin
   begin
     FTree.BeginUpdate;
     try
-      if FVersification = bvLXXRahlfs then
+      if IsProfileVersification(FVersification) then
       begin
         if Scope in [etOT, etONT] then
           PopulateRahlfsOT;

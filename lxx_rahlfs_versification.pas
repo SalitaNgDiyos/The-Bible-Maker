@@ -3,6 +3,12 @@
 
 unit lxx_rahlfs_versification;
 
+{ Versification profiles. KJV is TBM's own book/chapter/verse layout; every
+  other profile (LXX Rahlfs, and the editions added later) is a data table:
+  the books in that edition's order, each chapter's verse count, verse labels
+  such as "1a", and the KJV (or KJV Apocrypha) verse each verse matches.
+  The Rahlfs* functions are the same calls for the Rahlfs profile. }
+
 {$mode objfpc}{$H+}
 
 interface
@@ -15,11 +21,67 @@ const
   PROJECT_VERSIFICATION_KJV = 'kjv';
   PROJECT_VERSIFICATION_LXX_RAHLFS = 'lxx_rahlfs';
 
+{$INCLUDE include/versification_types.inc}
 {$INCLUDE include/lxx_rahlfs_defs.inc}
+
+type
+  PRahlfsChapterDef = ^TRahlfsChapterDef;
+  PRahlfsVerseLabelDef = ^TRahlfsVerseLabelDef;
+  PRahlfsKjvOverrideDef = ^TRahlfsKjvOverrideDef;
+
+  TVersificationProfile = record
+    BookOrder: PSmallInt;
+    BookCount: Integer;
+    Chapters: PRahlfsChapterDef;
+    ChapterCount: Integer;
+    Labels: PRahlfsVerseLabelDef;
+    LabelCount: Integer;
+    Overrides: PRahlfsKjvOverrideDef;
+    OverrideCount: Integer;
+    VerseCount: Integer;
+  end;
 
 function VersificationToConfig(Versification: TBibleVersification): string;
 function VersificationFromConfig(const Value: string): TBibleVersification;
 function VersificationCaption(Versification: TBibleVersification): string;
+
+{ True for every versification that is a profile table (all but KJV). }
+function IsProfileVersification(Versification: TBibleVersification): Boolean;
+function TryGetVersificationProfile(Versification: TBibleVersification;
+  out Profile: TVersificationProfile): Boolean;
+
+{ OT and Deuterocanon books are laid out by the profile; the NT keeps KJV.
+  All of these return False/0/'' for bvKJV. }
+function IsProfileOTBook(Versification: TBibleVersification;
+  BookID: Integer): Boolean;
+function ProfileBookOrderIndex(Versification: TBibleVersification;
+  BookID: Integer): Integer;
+function ProfileBookCount(Versification: TBibleVersification): Integer;
+{ Verses in the profile's OT and Deuterocanon books. }
+function ProfileOTVerseCount(Versification: TBibleVersification): Integer;
+function ProfileBookAt(Versification: TBibleVersification;
+  ZeroBasedIndex: Integer): Integer;
+function ProfileBookInScope(Versification: TBibleVersification;
+  Scope: TEscopoTexto; BookID: Integer): Boolean;
+function ProfileBookName(Versification: TBibleVersification;
+  BookID: Integer): string;
+function ProfileChapterCount(Versification: TBibleVersification;
+  BookID: Integer): Integer;
+function ProfileChapterNumberAt(Versification: TBibleVersification;
+  BookID, ZeroBasedIndex: Integer): Integer;
+function ProfileVerseCount(Versification: TBibleVersification;
+  BookID, Chapter: Integer): Integer;
+function ProfileChapterLabel(Versification: TBibleVersification;
+  BookID, Chapter: Integer): string;
+function ProfileVerseLabel(Versification: TBibleVersification;
+  BookID, Chapter, VerseIndex: Integer): string;
+function TryParseProfileVerseLabel(Versification: TBibleVersification;
+  BookID, Chapter: Integer; const LabelText: string;
+  out VerseIndex: Integer): Boolean;
+function ProfileToKJVReference(Versification: TBibleVersification;
+  BookID, Chapter, VerseIndex: Integer): string;
+function ProfileKJVReferenceIsPart(Versification: TBibleVersification;
+  BookID, Chapter, VerseIndex: Integer): Boolean;
 
 function IsRahlfsOTBook(BookID: Integer): Boolean;
 function RahlfsBookOrderIndex(BookID: Integer): Integer;
@@ -68,11 +130,13 @@ begin
 end;
 
 function VersificationFromConfig(const Value: string): TBibleVersification;
+var
+  V: TBibleVersification;
 begin
-  if SameText(Trim(Value), PROJECT_VERSIFICATION_LXX_RAHLFS) then
-    Result := bvLXXRahlfs
-  else
-    Result := bvKJV;
+  for V := Low(TBibleVersification) to High(TBibleVersification) do
+    if SameText(Trim(Value), VersificationToConfig(V)) then
+      Exit(V);
+  Result := bvKJV;
 end;
 
 function VersificationCaption(Versification: TBibleVersification): string;
@@ -84,93 +148,174 @@ begin
   end;
 end;
 
-function RahlfsBookOrderIndex(BookID: Integer): Integer;
+function IsProfileVersification(Versification: TBibleVersification): Boolean;
+begin
+  Result := Versification <> bvKJV;
+end;
+
+function TryGetVersificationProfile(Versification: TBibleVersification;
+  out Profile: TVersificationProfile): Boolean;
+begin
+  Result := True;
+  case Versification of
+    bvLXXRahlfs:
+      begin
+        Profile.BookOrder := @RahlfsOTBookOrder[0];
+        Profile.BookCount := RAHLFS_OT_BOOK_COUNT;
+        Profile.Chapters := @RahlfsChapters[0];
+        Profile.ChapterCount := RAHLFS_OT_CHAPTER_COUNT;
+        Profile.Labels := @RahlfsSpecialLabels[0];
+        Profile.LabelCount := RAHLFS_SPECIAL_LABEL_COUNT;
+        Profile.Overrides := @RahlfsKjvOverrides[0];
+        Profile.OverrideCount := RAHLFS_KJV_OVERRIDE_COUNT;
+        Profile.VerseCount := RAHLFS_OT_VERSE_COUNT;
+      end;
+  else
+    FillChar(Profile, SizeOf(Profile), 0);
+    Result := False;
+  end;
+end;
+
+function ProfileBookOrderIndex(Versification: TBibleVersification;
+  BookID: Integer): Integer;
 var
+  P: TVersificationProfile;
   I: Integer;
 begin
-  for I := 0 to RAHLFS_OT_BOOK_COUNT - 1 do
-    if RahlfsOTBookOrder[I] = BookID then
-      Exit(I);
   Result := -1;
+  if not TryGetVersificationProfile(Versification, P) then
+    Exit;
+  for I := 0 to P.BookCount - 1 do
+    if P.BookOrder[I] = BookID then
+      Exit(I);
 end;
 
-function IsRahlfsOTBook(BookID: Integer): Boolean;
+function IsProfileOTBook(Versification: TBibleVersification;
+  BookID: Integer): Boolean;
 begin
-  Result := RahlfsBookOrderIndex(BookID) >= 0;
+  Result := ProfileBookOrderIndex(Versification, BookID) >= 0;
 end;
 
-function RahlfsBookInScope(Scope: TEscopoTexto; BookID: Integer): Boolean;
+function ProfileBookCount(Versification: TBibleVersification): Integer;
+var
+  P: TVersificationProfile;
+begin
+  if TryGetVersificationProfile(Versification, P) then
+    Result := P.BookCount
+  else
+    Result := 0;
+end;
+
+function ProfileOTVerseCount(Versification: TBibleVersification): Integer;
+var
+  P: TVersificationProfile;
+begin
+  if TryGetVersificationProfile(Versification, P) then
+    Result := P.VerseCount
+  else
+    Result := 0;
+end;
+
+function ProfileBookAt(Versification: TBibleVersification;
+  ZeroBasedIndex: Integer): Integer;
+var
+  P: TVersificationProfile;
+begin
+  Result := 0;
+  if TryGetVersificationProfile(Versification, P) and
+     (ZeroBasedIndex >= 0) and (ZeroBasedIndex < P.BookCount) then
+    Result := P.BookOrder[ZeroBasedIndex];
+end;
+
+function ProfileBookInScope(Versification: TBibleVersification;
+  Scope: TEscopoTexto; BookID: Integer): Boolean;
 begin
   case Scope of
     etOT:
-      Result := IsRahlfsOTBook(BookID);
+      Result := IsProfileOTBook(Versification, BookID);
     etNT:
       Result := (BookID >= 40) and (BookID <= 66);
     etONT:
-      Result := IsRahlfsOTBook(BookID) or ((BookID >= 40) and (BookID <= 66));
+      Result := IsProfileOTBook(Versification, BookID) or
+        ((BookID >= 40) and (BookID <= 66));
   else
     Result := False;
   end;
 end;
 
-function RahlfsBookName(BookID: Integer): string;
+function ProfileBookName(Versification: TBibleVersification;
+  BookID: Integer): string;
 begin
-  case BookID of
-    9: Result := S1Kingdoms;
-    10: Result := S2Kingdoms;
-    11: Result := S3Kingdoms;
-    12: Result := S4Kingdoms;
-    13: Result := S1Paralipomenon;
-    14: Result := S2Paralipomenon;
-    15: Result := S2Esdras;
-    67: Result := S1Esdras;
+  Result := '';
+  if Versification = bvLXXRahlfs then
+    case BookID of
+      9: Result := S1Kingdoms;
+      10: Result := S2Kingdoms;
+      11: Result := S3Kingdoms;
+      12: Result := S4Kingdoms;
+      13: Result := S1Paralipomenon;
+      14: Result := S2Paralipomenon;
+      15: Result := S2Esdras;
+      67: Result := S1Esdras;
+    end;
+  if Result <> '' then
+    Exit;
+  if BookID >= FIRST_APOCRYPHA_BOOK then
+    Result := DefaultApocryphaBookName(BookID)
   else
-    if BookID >= FIRST_APOCRYPHA_BOOK then
-      Result := DefaultApocryphaBookName(BookID)
-    else
-      Result := LocalizedBookNameByID(BookID);
-  end;
+    Result := LocalizedBookNameByID(BookID);
 end;
 
-function RahlfsChapterCount(BookID: Integer): Integer;
+function ProfileChapterCount(Versification: TBibleVersification;
+  BookID: Integer): Integer;
 var
+  P: TVersificationProfile;
   I: Integer;
 begin
   Result := 0;
-  for I := 0 to RAHLFS_OT_CHAPTER_COUNT - 1 do
-    if RahlfsChapters[I].BookID = BookID then
+  if not TryGetVersificationProfile(Versification, P) then
+    Exit;
+  for I := 0 to P.ChapterCount - 1 do
+    if P.Chapters[I].BookID = BookID then
       Inc(Result);
 end;
 
-function RahlfsChapterNumberAt(BookID, ZeroBasedIndex: Integer): Integer;
+function ProfileChapterNumberAt(Versification: TBibleVersification;
+  BookID, ZeroBasedIndex: Integer): Integer;
 var
+  P: TVersificationProfile;
   I, Seen: Integer;
 begin
   Result := 0;
-  if ZeroBasedIndex < 0 then
+  if (ZeroBasedIndex < 0) or
+     not TryGetVersificationProfile(Versification, P) then
     Exit;
   Seen := 0;
-  for I := 0 to RAHLFS_OT_CHAPTER_COUNT - 1 do
-    if RahlfsChapters[I].BookID = BookID then
+  for I := 0 to P.ChapterCount - 1 do
+    if P.Chapters[I].BookID = BookID then
     begin
       if Seen = ZeroBasedIndex then
-        Exit(RahlfsChapters[I].Chapter);
+        Exit(P.Chapters[I].Chapter);
       Inc(Seen);
     end;
 end;
 
-function RahlfsVerseCount(BookID, Chapter: Integer): Integer;
+function ProfileVerseCount(Versification: TBibleVersification;
+  BookID, Chapter: Integer): Integer;
 var
+  P: TVersificationProfile;
   I: Integer;
 begin
   Result := 0;
-  for I := 0 to RAHLFS_OT_CHAPTER_COUNT - 1 do
-    if (RahlfsChapters[I].BookID = BookID) and
-       (RahlfsChapters[I].Chapter = Chapter) then
-      Exit(RahlfsChapters[I].VerseCount);
+  if not TryGetVersificationProfile(Versification, P) then
+    Exit;
+  for I := 0 to P.ChapterCount - 1 do
+    if (P.Chapters[I].BookID = BookID) and (P.Chapters[I].Chapter = Chapter) then
+      Exit(P.Chapters[I].VerseCount);
 end;
 
-function RahlfsChapterLabel(BookID, Chapter: Integer): string;
+function ProfileChapterLabel(Versification: TBibleVersification;
+  BookID, Chapter: Integer): string;
 begin
   if (BookID = 77) and (Chapter = 0) then
     Result := SPrologue
@@ -187,75 +332,19 @@ begin
   Result := C - Z;
 end;
 
-function RahlfsVerseLabel(BookID, Chapter, VerseIndex: Integer): string;
-var
-  Lo, Hi, Mid, Cmp: Integer;
-begin
-  Lo := 0;
-  Hi := RAHLFS_SPECIAL_LABEL_COUNT - 1;
-  while Lo <= Hi do
-  begin
-    Mid := (Lo + Hi) div 2;
-    Cmp := CompareTriple(
-      RahlfsSpecialLabels[Mid].BookID,
-      RahlfsSpecialLabels[Mid].Chapter,
-      RahlfsSpecialLabels[Mid].VerseIndex,
-      BookID, Chapter, VerseIndex);
-    if Cmp = 0 then
-      Exit(RahlfsSpecialLabels[Mid].LabelText)
-    else if Cmp < 0 then
-      Lo := Mid + 1
-    else
-      Hi := Mid - 1;
-  end;
-  Result := IntToStr(VerseIndex);
-end;
-
-function TryParseRahlfsVerseLabel(BookID, Chapter: Integer;
-  const LabelText: string; out VerseIndex: Integer): Boolean;
-var
-  Clean: string;
-  I, MaxVerses: Integer;
-begin
-  Result := False;
-  VerseIndex := 0;
-  Clean := LowerCase(Trim(LabelText));
-  if Clean = '' then
-    Exit;
-
-  MaxVerses := RahlfsVerseCount(BookID, Chapter);
-  if MaxVerses <= 0 then
-    Exit;
-
-  for I := 0 to RAHLFS_SPECIAL_LABEL_COUNT - 1 do
-    if (RahlfsSpecialLabels[I].BookID = BookID) and
-       (RahlfsSpecialLabels[I].Chapter = Chapter) and
-       SameText(RahlfsSpecialLabels[I].LabelText, Clean) then
-    begin
-      VerseIndex := RahlfsSpecialLabels[I].VerseIndex;
-      Exit(True);
-    end;
-
-  if TryStrToInt(Clean, VerseIndex) and (VerseIndex >= 1) and
-     (VerseIndex <= MaxVerses) then
-    Result := RahlfsVerseLabel(BookID, Chapter, VerseIndex) = IntToStr(VerseIndex);
-end;
-
-function FindKjvOverride(BookID, Chapter, VerseIndex: Integer): Integer;
+function FindProfileLabel(const P: TVersificationProfile;
+  BookID, Chapter, VerseIndex: Integer): Integer;
 var
   Lo, Hi, Mid, Cmp: Integer;
 begin
   Result := -1;
   Lo := 0;
-  Hi := RAHLFS_KJV_OVERRIDE_COUNT - 1;
+  Hi := P.LabelCount - 1;
   while Lo <= Hi do
   begin
     Mid := (Lo + Hi) div 2;
-    Cmp := CompareTriple(
-      RahlfsKjvOverrides[Mid].BookID,
-      RahlfsKjvOverrides[Mid].Chapter,
-      RahlfsKjvOverrides[Mid].VerseIndex,
-      BookID, Chapter, VerseIndex);
+    Cmp := CompareTriple(P.Labels[Mid].BookID, P.Labels[Mid].Chapter,
+      P.Labels[Mid].VerseIndex, BookID, Chapter, VerseIndex);
     if Cmp = 0 then
       Exit(Mid)
     else if Cmp < 0 then
@@ -265,52 +354,173 @@ begin
   end;
 end;
 
-function RahlfsKJVReferenceIsPart(BookID, Chapter, VerseIndex: Integer): Boolean;
+function ProfileVerseLabel(Versification: TBibleVersification;
+  BookID, Chapter, VerseIndex: Integer): string;
 var
+  P: TVersificationProfile;
   Index: Integer;
 begin
-  Index := FindKjvOverride(BookID, Chapter, VerseIndex);
-  Result := (Index >= 0) and (RahlfsKjvOverrides[Index].KjvPart <> 0);
+  Result := IntToStr(VerseIndex);
+  if not TryGetVersificationProfile(Versification, P) then
+    Exit;
+  Index := FindProfileLabel(P, BookID, Chapter, VerseIndex);
+  if Index >= 0 then
+    Result := P.Labels[Index].LabelText;
 end;
 
-{ The KJV verse of a Rahlfs verse. The Deuterocanon and the Greek additions
-  (Rest of Esther, Prayer of Azariah, Psalm 151 ...) get the KJV Apocrypha
-  reference. }
-function RahlfsToKJVReference(BookID, Chapter, VerseIndex: Integer): string;
+function TryParseProfileVerseLabel(Versification: TBibleVersification;
+  BookID, Chapter: Integer; const LabelText: string;
+  out VerseIndex: Integer): Boolean;
+var
+  P: TVersificationProfile;
+  Clean: string;
+  I, MaxVerses: Integer;
+begin
+  Result := False;
+  VerseIndex := 0;
+  Clean := LowerCase(Trim(LabelText));
+  if (Clean = '') or not TryGetVersificationProfile(Versification, P) then
+    Exit;
+
+  MaxVerses := ProfileVerseCount(Versification, BookID, Chapter);
+  if MaxVerses <= 0 then
+    Exit;
+
+  for I := 0 to P.LabelCount - 1 do
+    if (P.Labels[I].BookID = BookID) and (P.Labels[I].Chapter = Chapter) and
+       SameText(P.Labels[I].LabelText, Clean) then
+    begin
+      VerseIndex := P.Labels[I].VerseIndex;
+      Exit(True);
+    end;
+
+  if TryStrToInt(Clean, VerseIndex) and (VerseIndex >= 1) and
+     (VerseIndex <= MaxVerses) then
+    Result := ProfileVerseLabel(Versification, BookID, Chapter, VerseIndex) =
+      IntToStr(VerseIndex);
+end;
+
+function FindProfileOverride(const P: TVersificationProfile;
+  BookID, Chapter, VerseIndex: Integer): Integer;
 var
   Lo, Hi, Mid, Cmp: Integer;
 begin
-  if (BookID >= 40) and (BookID <= 66) then
-    Exit(Format('%d,%d,%d', [BookID, Chapter, VerseIndex]));
-  if (BookID <= 0) or not ((BookID <= 39) or IsRahlfsOTBook(BookID)) then
-    Exit('');
-
+  Result := -1;
   Lo := 0;
-  Hi := RAHLFS_KJV_OVERRIDE_COUNT - 1;
+  Hi := P.OverrideCount - 1;
   while Lo <= Hi do
   begin
     Mid := (Lo + Hi) div 2;
-    Cmp := CompareTriple(
-      RahlfsKjvOverrides[Mid].BookID,
-      RahlfsKjvOverrides[Mid].Chapter,
-      RahlfsKjvOverrides[Mid].VerseIndex,
-      BookID, Chapter, VerseIndex);
+    Cmp := CompareTriple(P.Overrides[Mid].BookID, P.Overrides[Mid].Chapter,
+      P.Overrides[Mid].VerseIndex, BookID, Chapter, VerseIndex);
     if Cmp = 0 then
-    begin
-      if RahlfsKjvOverrides[Mid].KjvBook <= 0 then
-        Exit('')
-      else
-        Exit(Format('%d,%d,%d', [
-          RahlfsKjvOverrides[Mid].KjvBook,
-          RahlfsKjvOverrides[Mid].KjvChapter,
-          RahlfsKjvOverrides[Mid].KjvVerse]));
-    end
+      Exit(Mid)
     else if Cmp < 0 then
       Lo := Mid + 1
     else
       Hi := Mid - 1;
   end;
-  Result := Format('%d,%d,%d', [BookID, Chapter, VerseIndex]);
+end;
+
+function ProfileKJVReferenceIsPart(Versification: TBibleVersification;
+  BookID, Chapter, VerseIndex: Integer): Boolean;
+var
+  P: TVersificationProfile;
+  Index: Integer;
+begin
+  Result := False;
+  if not TryGetVersificationProfile(Versification, P) then
+    Exit;
+  Index := FindProfileOverride(P, BookID, Chapter, VerseIndex);
+  Result := (Index >= 0) and (P.Overrides[Index].KjvPart <> 0);
+end;
+
+{ The KJV verse of a profile verse. The Deuterocanon and the Greek additions
+  (Rest of Esther, Prayer of Azariah, Psalm 151 ...) get the KJV Apocrypha
+  reference. A verse with no entry keeps its own reference. }
+function ProfileToKJVReference(Versification: TBibleVersification;
+  BookID, Chapter, VerseIndex: Integer): string;
+var
+  P: TVersificationProfile;
+  Index: Integer;
+begin
+  if (BookID >= 40) and (BookID <= 66) then
+    Exit(Format('%d,%d,%d', [BookID, Chapter, VerseIndex]));
+  if not TryGetVersificationProfile(Versification, P) then
+    Exit(Format('%d,%d,%d', [BookID, Chapter, VerseIndex]));
+  if (BookID <= 0) or not ((BookID <= 39) or
+     IsProfileOTBook(Versification, BookID)) then
+    Exit('');
+  Index := FindProfileOverride(P, BookID, Chapter, VerseIndex);
+  if Index < 0 then
+    Exit(Format('%d,%d,%d', [BookID, Chapter, VerseIndex]));
+  if P.Overrides[Index].KjvBook <= 0 then
+    Result := ''
+  else
+    Result := Format('%d,%d,%d', [P.Overrides[Index].KjvBook,
+      P.Overrides[Index].KjvChapter, P.Overrides[Index].KjvVerse]);
+end;
+
+function IsRahlfsOTBook(BookID: Integer): Boolean;
+begin
+  Result := IsProfileOTBook(bvLXXRahlfs, BookID);
+end;
+
+function RahlfsBookOrderIndex(BookID: Integer): Integer;
+begin
+  Result := ProfileBookOrderIndex(bvLXXRahlfs, BookID);
+end;
+
+function RahlfsBookInScope(Scope: TEscopoTexto; BookID: Integer): Boolean;
+begin
+  Result := ProfileBookInScope(bvLXXRahlfs, Scope, BookID);
+end;
+
+function RahlfsBookName(BookID: Integer): string;
+begin
+  Result := ProfileBookName(bvLXXRahlfs, BookID);
+end;
+
+function RahlfsChapterCount(BookID: Integer): Integer;
+begin
+  Result := ProfileChapterCount(bvLXXRahlfs, BookID);
+end;
+
+function RahlfsChapterNumberAt(BookID, ZeroBasedIndex: Integer): Integer;
+begin
+  Result := ProfileChapterNumberAt(bvLXXRahlfs, BookID, ZeroBasedIndex);
+end;
+
+function RahlfsVerseCount(BookID, Chapter: Integer): Integer;
+begin
+  Result := ProfileVerseCount(bvLXXRahlfs, BookID, Chapter);
+end;
+
+function RahlfsChapterLabel(BookID, Chapter: Integer): string;
+begin
+  Result := ProfileChapterLabel(bvLXXRahlfs, BookID, Chapter);
+end;
+
+function RahlfsVerseLabel(BookID, Chapter, VerseIndex: Integer): string;
+begin
+  Result := ProfileVerseLabel(bvLXXRahlfs, BookID, Chapter, VerseIndex);
+end;
+
+function TryParseRahlfsVerseLabel(BookID, Chapter: Integer;
+  const LabelText: string; out VerseIndex: Integer): Boolean;
+begin
+  Result := TryParseProfileVerseLabel(bvLXXRahlfs, BookID, Chapter, LabelText,
+    VerseIndex);
+end;
+
+function RahlfsToKJVReference(BookID, Chapter, VerseIndex: Integer): string;
+begin
+  Result := ProfileToKJVReference(bvLXXRahlfs, BookID, Chapter, VerseIndex);
+end;
+
+function RahlfsKJVReferenceIsPart(BookID, Chapter, VerseIndex: Integer): Boolean;
+begin
+  Result := ProfileKJVReferenceIsPart(bvLXXRahlfs, BookID, Chapter, VerseIndex);
 end;
 
 function FormatKJVShortReference(const KJVReferenceID: string): string;

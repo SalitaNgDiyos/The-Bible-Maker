@@ -40,7 +40,8 @@ function TryBibleReferenceAt(Scope: TEscopoTexto; ZeroBasedIndex: Integer;
   out ReferenceID: string;
   Versification: TBibleVersification = bvKJV): Boolean;
 { Protestant canon helpers by absolute book number (1 = Genesis .. 66 =
-  Revelation), or Rahlfs OT/DC when Versification = bvLXXRahlfs. }
+  Revelation), or the profile's OT/DC books for a profile versification
+  (LXX Rahlfs ...). }
 function BibleChapterCount(BookID: Integer;
   Versification: TBibleVersification = bvKJV): Integer;
 function BibleVerseCount(BookID, Chapter: Integer;
@@ -80,13 +81,13 @@ function TBibleReferenceEnumerator.GetBookID: Integer;
 begin
   if not FStarted or FFinished then
     Exit(0);
-  if FVersification = bvLXXRahlfs then
+  if IsProfileVersification(FVersification) then
   begin
     if FScope = etNT then
       Exit(40 + FBookIndex);
-    if FBookIndex < RAHLFS_OT_BOOK_COUNT then
-      Exit(RahlfsOTBookOrder[FBookIndex]);
-    Exit(40 + (FBookIndex - RAHLFS_OT_BOOK_COUNT));
+    if FBookIndex < ProfileBookCount(FVersification) then
+      Exit(ProfileBookAt(FVersification, FBookIndex));
+    Exit(40 + (FBookIndex - ProfileBookCount(FVersification)));
   end;
   Result := FBookIndex + OffsetLivros[FScope] + 1;
 end;
@@ -102,8 +103,8 @@ function TBibleReferenceEnumerator.GetKJVReferenceID: string;
 begin
   if not FStarted or FFinished then
     Exit('');
-  if FVersification = bvLXXRahlfs then
-    Result := RahlfsToKJVReference(BookID, FChapterNumber, FVerseNumber)
+  if IsProfileVersification(FVersification) then
+    Result := ProfileToKJVReference(FVersification, BookID, FChapterNumber, FVerseNumber)
   else
     Result := GetReferenceID;
 end;
@@ -115,12 +116,12 @@ begin
   if FFinished then
     Exit(False);
 
-  if FVersification = bvLXXRahlfs then
+  if IsProfileVersification(FVersification) then
   begin
     case FScope of
-      etOT: TotalBooks := RAHLFS_OT_BOOK_COUNT;
+      etOT: TotalBooks := ProfileBookCount(FVersification);
       etNT: TotalBooks := 27;
-      etONT: TotalBooks := RAHLFS_OT_BOOK_COUNT + 27;
+      etONT: TotalBooks := ProfileBookCount(FVersification) + 27;
     else
       TotalBooks := 0;
     end;
@@ -134,8 +135,8 @@ begin
         Exit(False);
       end;
       CurBookID := GetBookID;
-      if (FScope <> etNT) and (FBookIndex < RAHLFS_OT_BOOK_COUNT) then
-        FChapterNumber := RahlfsChapterNumberAt(CurBookID, 0)
+      if (FScope <> etNT) and (FBookIndex < ProfileBookCount(FVersification)) then
+        FChapterNumber := ProfileChapterNumberAt(FVersification, CurBookID, 0)
       else
         FChapterNumber := 1;
       FVerseNumber := 1;
@@ -143,10 +144,10 @@ begin
     end;
 
     CurBookID := GetBookID;
-    if (FScope <> etNT) and (FBookIndex < RAHLFS_OT_BOOK_COUNT) then
+    if (FScope <> etNT) and (FBookIndex < ProfileBookCount(FVersification)) then
     begin
-      VerseCount := RahlfsVerseCount(CurBookID, FChapterNumber);
-      ChCount := RahlfsChapterCount(CurBookID);
+      VerseCount := ProfileVerseCount(FVersification, CurBookID, FChapterNumber);
+      ChCount := ProfileChapterCount(FVersification, CurBookID);
     end
     else
     begin
@@ -169,15 +170,15 @@ begin
           Exit(False);
         end;
         CurBookID := GetBookID;
-        if (FScope <> etNT) and (FBookIndex < RAHLFS_OT_BOOK_COUNT) then
-          FChapterNumber := RahlfsChapterNumberAt(CurBookID, 0)
+        if (FScope <> etNT) and (FBookIndex < ProfileBookCount(FVersification)) then
+          FChapterNumber := ProfileChapterNumberAt(FVersification, CurBookID, 0)
         else
           FChapterNumber := 1;
       end
       else
       begin
-        if (FScope <> etNT) and (FBookIndex < RAHLFS_OT_BOOK_COUNT) then
-          FChapterNumber := RahlfsChapterNumberAt(CurBookID, FChapterIndex)
+        if (FScope <> etNT) and (FBookIndex < ProfileBookCount(FVersification)) then
+          FChapterNumber := ProfileChapterNumberAt(FVersification, CurBookID, FChapterIndex)
         else
           FChapterNumber := FChapterIndex + 1;
       end;
@@ -216,12 +217,12 @@ function DeclaredBibleVerseCount(Scope: TEscopoTexto;
   Versification: TBibleVersification): Integer;
 begin
   RequireValidScope(Scope);
-  if Versification = bvLXXRahlfs then
+  if IsProfileVersification(Versification) then
   begin
     case Scope of
-      etOT: Result := RAHLFS_OT_VERSE_COUNT;
+      etOT: Result := ProfileOTVerseCount(Versification);
       etNT: Result := QLinhas[etNT];
-      etONT: Result := RAHLFS_OT_VERSE_COUNT + QLinhas[etNT];
+      etONT: Result := ProfileOTVerseCount(Versification) + QLinhas[etNT];
     else
       Result := 0;
     end;
@@ -276,10 +277,10 @@ end;
 function BibleChapterCount(BookID: Integer;
   Versification: TBibleVersification): Integer;
 begin
-  if Versification = bvLXXRahlfs then
+  if IsProfileVersification(Versification) then
   begin
-    if IsRahlfsOTBook(BookID) then
-      Exit(RahlfsChapterCount(BookID));
+    if IsProfileOTBook(Versification, BookID) then
+      Exit(ProfileChapterCount(Versification, BookID));
     if (BookID >= 40) and (BookID <= 66) then
       Exit(QCapitulosONT[BookID]);
     Exit(0);
@@ -294,10 +295,10 @@ function BibleVerseCount(BookID, Chapter: Integer;
   Versification: TBibleVersification): Integer;
 begin
   Result := 0;
-  if Versification = bvLXXRahlfs then
+  if IsProfileVersification(Versification) then
   begin
-    if IsRahlfsOTBook(BookID) then
-      Exit(RahlfsVerseCount(BookID, Chapter));
+    if IsProfileOTBook(Versification, BookID) then
+      Exit(ProfileVerseCount(Versification, BookID, Chapter));
     if (BookID >= 40) and (BookID <= 66) and
        (Chapter >= 1) and (Chapter <= QCapitulosONT[BookID]) then
       Exit(QVersiculosONT[QCapLivrosONT[BookID] + Chapter - 1]);
@@ -315,8 +316,8 @@ function BibleBookInScope(Scope: TEscopoTexto; BookID: Integer;
 begin
   if Scope = etNone then
     Exit(False);
-  if Versification = bvLXXRahlfs then
-    Exit(RahlfsBookInScope(Scope, BookID));
+  if IsProfileVersification(Versification) then
+    Exit(ProfileBookInScope(Versification, Scope, BookID));
   Result := (BookID > OffsetLivros[Scope]) and
     (BookID <= OffsetLivros[Scope] + QLivros[Scope]);
 end;

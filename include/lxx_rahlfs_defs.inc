@@ -13,30 +13,6 @@ const
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 67, 15, 17, 70, 69, 71, 72, 73, 74, 19, 86, 20, 21, 22, 18, 76, 77, 85, 28, 30, 33, 29, 31, 32, 34, 35, 36, 37, 38, 39, 23, 24, 78, 25, 79, 26, 81, 27, 82
   );
 
-type
-  TRahlfsChapterDef = record
-    BookID: SmallInt;
-    Chapter: SmallInt;
-    VerseCount: SmallInt;
-  end;
-
-  TRahlfsVerseLabelDef = record
-    BookID: SmallInt;
-    Chapter: SmallInt;
-    VerseIndex: SmallInt;
-    LabelText: string[8];
-  end;
-
-  TRahlfsKjvOverrideDef = record
-    BookID: SmallInt;
-    Chapter: SmallInt;
-    VerseIndex: SmallInt;
-    KjvBook: SmallInt;
-    KjvChapter: SmallInt;
-    KjvVerse: SmallInt;
-    KjvPart: SmallInt;   // 1: a title, an added or repeated text, or part of the KJV verse
-  end;
-
 const
   RahlfsChapters: array[0..1136] of TRahlfsChapterDef = (
     (BookID: 1; Chapter: 1; VerseCount: 31),

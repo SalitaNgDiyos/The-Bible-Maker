@@ -1636,9 +1636,9 @@ function BookSortRankForVersification(BookID: Integer;
 var
   Idx: Integer;
 begin
-  if Versification = bvLXXRahlfs then
+  if IsProfileVersification(Versification) then
   begin
-    Idx := RahlfsBookOrderIndex(BookID);
+    Idx := ProfileBookOrderIndex(Versification, BookID);
     if Idx >= 0 then
       Exit(Idx + 1);
     if (BookID >= 40) and (BookID <= 66) then
@@ -1651,8 +1651,8 @@ end;
 function FormatProjectChapterLabel(BookID, Chapter: Integer;
   Versification: TBibleVersification): string;
 begin
-  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
-    Result := RahlfsChapterLabel(BookID, Chapter)
+  if IsProfileOTBook(Versification, BookID) then
+    Result := ProfileChapterLabel(Versification, BookID, Chapter)
   else
     Result := IntToStr(Chapter);
 end;
@@ -1660,8 +1660,8 @@ end;
 function FormatProjectVerseLabel(BookID, Chapter, VerseIndex: Integer;
   Versification: TBibleVersification): string;
 begin
-  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
-    Result := RahlfsVerseLabel(BookID, Chapter, VerseIndex)
+  if IsProfileOTBook(Versification, BookID) then
+    Result := ProfileVerseLabel(Versification, BookID, Chapter, VerseIndex)
   else
     Result := IntToStr(VerseIndex);
 end;
@@ -1681,7 +1681,7 @@ const
     '3John', 'Jude', 'Rev'
   );
 begin
-  if Versification = bvLXXRahlfs then
+  if IsProfileVersification(Versification) then
   begin
     case BookID of
       9: Exit('1Kgdms');
@@ -1727,8 +1727,8 @@ end;
 function DefaultBookNameByID(BookID: Integer;
   Versification: TBibleVersification): string;
 begin
-  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
-    Exit(RahlfsBookName(BookID));
+  if IsProfileOTBook(Versification, BookID) then
+    Exit(ProfileBookName(Versification, BookID));
   if BookID >= FIRST_APOCRYPHA_BOOK then
     Exit(DefaultApocryphaBookName(BookID));
   case BookID of
@@ -1860,7 +1860,7 @@ begin
   if K = '' then
     Exit;
 
-  if Versification = bvLXXRahlfs then
+  if IsProfileVersification(Versification) then
   begin
     if (K = '1kgdms') or (K = '1kingdoms') or (K = '1kdm') then begin BookID := 9; Exit(True); end
     else if (K = '2kgdms') or (K = '2kingdoms') or (K = '2kdm') then begin BookID := 10; Exit(True); end
@@ -2045,14 +2045,14 @@ begin
   S := Trim(ChapStr);
   if S = '' then
     Exit;
-  if (Versification = bvLXXRahlfs) and (BookID = 77) and SameText(S, 'prologue') then
+  if (IsProfileVersification(Versification)) and (BookID = 77) and SameText(S, 'prologue') then
   begin
     Chap := 0;
     Exit(True);
   end;
   if TryStrToInt(S, Chap) then
   begin
-    if (Versification = bvLXXRahlfs) and (BookID = 77) and (Chap = 0) then
+    if (IsProfileVersification(Versification)) and (BookID = 77) and (Chap = 0) then
       Exit(True);
     Result := Chap > 0;
   end;
@@ -2068,9 +2068,9 @@ begin
   S := Trim(VerseStr);
   if S = '' then
     Exit;
-  if (Versification = bvLXXRahlfs) and IsRahlfsOTBook(BookID) then
+  if IsProfileOTBook(Versification, BookID) then
   begin
-    if TryParseRahlfsVerseLabel(BookID, Chap, S, VerseNum) then
+    if TryParseProfileVerseLabel(Versification, BookID, Chap, S, VerseNum) then
       Exit(True);
   end;
   Result := TryStrToInt(S, VerseNum) and (VerseNum > 0);
@@ -2566,9 +2566,9 @@ begin
     CleanName := BookAbbreviationByID(BookID, '', Versification);
 
   OrderNum := BookID;
-  if Versification = bvLXXRahlfs then
+  if IsProfileVersification(Versification) then
   begin
-    RahlfsIdx := RahlfsBookOrderIndex(BookID);
+    RahlfsIdx := ProfileBookOrderIndex(Versification, BookID);
     if RahlfsIdx >= 0 then
       OrderNum := RahlfsIdx + 1;
   end;
