@@ -827,14 +827,18 @@ resourcestring
   SPanelLabelDestination1Idle = 'Destination 1 (F6 to work on it)';
   SPanelLabelDestination2Idle = 'Destination 2 (F6 to work on it)';
   SDest2EnableCaption = 'Use Reference 1 as &Destination 2';
-  SConvertToLXXMenu = 'Convert to &LXX (Rahlfs)...';
-  SConvertToLXXTitle = 'Convert to LXX (Rahlfs)';
+  SConvertToLXXMenu = 'Convert to &LXX...';
+  SConvertToLXXTitle = 'Convert to LXX';
+  SConvertToLXXChoose = 'Which LXX verse layout should the converted copy follow?' + LineEnding + LineEnding +
+    'Rahlfs: Rahlfs-Hanhart (CATSS) numbering.' + LineEnding +
+    'Swete: Swete''s Cambridge edition.' + LineEnding +
+    'Brenton: Brenton''s Greek and English edition.';
   SConvertToLXXSaveFilter = 'The Bible Maker project (*.tbm)|*.tbm|iBiblia project (*.bib)|*.bib';
   SConvertToLXXSameFile = 'Please choose a different file name so your original project stays untouched.';
-  SConvertToLXXSaveFirst = 'Save pending changes before converting a copy to LXX (Rahlfs)?';
-  SConvertToLXXSuccess = 'Saved LXX (Rahlfs) copy (%d OT/Deuterocanon verses, %d matched from source, %d NT verses).' + LineEnding + LineEnding +
-    '%d verses have no place in the LXX numbering (for example verses the LXX does not have). Their text was added to the end of the verse before them, and the original rows are kept in the table pares_kjv_unplaced. Nothing was deleted or copied twice.' + LineEnding + LineEnding + 'Open the converted project now?';
-  SConvertToLXXFailed = 'Could not convert the project to LXX (Rahlfs): %s';
+  SConvertToLXXSaveFirst = 'Save pending changes before converting a copy to the LXX?';
+  SConvertToLXXSuccess = 'Saved %s copy (%d OT/Deuterocanon verses, %d matched from source, %d NT verses).' + LineEnding + LineEnding +
+    '%d verses have no place in this LXX numbering (for example verses the LXX does not have). Their text was added to the end of the verse before them, and the original rows are kept in the table pares_kjv_unplaced. Nothing was deleted or copied twice.' + LineEnding + LineEnding + 'Open the converted project now?';
+  SConvertToLXXFailed = 'Could not convert the project to %s: %s';
   SLinkedMemoryMenu = '&Linked association memory...';
   SLinkedMemoryMenuCountFmt = '&Linked association memory (%d)...';
   SLinkedMemoryTitle = 'Linked Association Memory';
@@ -877,7 +881,8 @@ uses FormNewProject, FormProjectProperties, FormProjectExport, FormMergeProjects
   project_backup, project_backup_ui, sqlite_database_copy,
   project_change_log, project_change_log_ui, crash_tracker, crash_tracker_ui,
   github_publisher, form_github_publish, bible_book_names, destination_slots,
-  project_lxx_converter, form_linked_memory, project_link_importer,
+  project_lxx_converter, lxx_rahlfs_versification, form_linked_memory,
+  project_link_importer,
   form_import_links;
 
 {$R *.lfm}
@@ -2356,13 +2361,30 @@ end;
 procedure TMainForm.ConvertToLXXClick(Sender: TObject);
 var
   SaveDlg: TSaveDialog;
-  TargetFile, ErrMsg: string;
+  TargetFile, ErrMsg, LayoutName, FileTag: string;
   TotalRahlfs, Matched, PreservedNT, Joined: Integer;
   Reply: TModalResult;
+  Target: TBibleVersification;
 begin
   if (CurrentProject = nil) or (CurrentProject.Versification <> bvKJV) or
      not (CurrentProject.Escopo in [etOT, etONT]) then
     Exit;
+
+  case QuestionDlg(SConvertToLXXTitle, SConvertToLXXChoose, mtConfirmation,
+    [mrYes, 'Rahlfs', mrNo, 'Swete', mrAll, 'Brenton', mrCancel], 0) of
+    mrYes: Target := bvLXXRahlfs;
+    mrNo: Target := bvLXXSwete;
+    mrAll: Target := bvLXXBrenton;
+  else
+    Exit;
+  end;
+  LayoutName := VersificationCaption(Target);
+  case Target of
+    bvLXXSwete: FileTag := '_LXX-Swete';
+    bvLXXBrenton: FileTag := '_LXX-Brenton';
+  else
+    FileTag := '_LXX-Rahlfs';
+  end;
 
   if CurrentProject.Modificado then
   begin
@@ -2376,13 +2398,13 @@ begin
 
   SaveDlg := TSaveDialog.Create(Self);
   try
-    SaveDlg.Title := SConvertToLXXTitle;
+    SaveDlg.Title := SConvertToLXXTitle + ' - ' + LayoutName;
     SaveDlg.Filter := SConvertToLXXSaveFilter;
     SaveDlg.DefaultExt := 'tbm';
     SaveDlg.Options := SaveDlg.Options + [ofOverwritePrompt];
     SaveDlg.InitialDir := ExtractFilePath(CurrentProject.Caminho);
     SaveDlg.FileName := ChangeFileExt(ExtractFileName(CurrentProject.Caminho), '') +
-      '_LXX-Rahlfs.tbm';
+      FileTag + '.tbm';
     if not SaveDlg.Execute then
       Exit;
     TargetFile := SaveDlg.FileName;
@@ -2399,10 +2421,10 @@ begin
   Screen.Cursor := crHourGlass;
   Application.ProcessMessages;
   try
-    if not ConvertProjectToLXXRahlfs(CurrentProject.Caminho, TargetFile,
+    if not ConvertProjectToLXX(CurrentProject.Caminho, TargetFile, Target,
         TotalRahlfs, Matched, PreservedNT, Joined, ErrMsg) then
     begin
-      MessageDlg(SConvertToLXXTitle, Format(SConvertToLXXFailed, [ErrMsg]),
+      MessageDlg(SConvertToLXXTitle, Format(SConvertToLXXFailed, [LayoutName, ErrMsg]),
         mtError, [mbOK], 0);
       Exit;
     end;
@@ -2410,14 +2432,14 @@ begin
     Screen.Cursor := crDefault;
   end;
 
-  RecordProjectChange(TargetFile, 'Convert to LXX (Rahlfs)',
-    Format('Converted copy of %s to LXX (Rahlfs)',
-      [ExtractFileName(CurrentProject.Caminho)]),
-    Format('%d Rahlfs OT/Deuterocanon verses (%d matched from source), %d NT verses, %d verses with no LXX place joined to the verse before',
+  RecordProjectChange(TargetFile, 'Convert to ' + LayoutName,
+    Format('Converted copy of %s to %s',
+      [ExtractFileName(CurrentProject.Caminho), LayoutName]),
+    Format('%d OT/Deuterocanon verses (%d matched from source), %d NT verses, %d verses with no LXX place joined to the verse before',
       [TotalRahlfs, Matched, PreservedNT, Joined]));
 
   if MessageDlg(SConvertToLXXTitle,
-      Format(SConvertToLXXSuccess, [TotalRahlfs, Matched, PreservedNT, Joined]),
+      Format(SConvertToLXXSuccess, [LayoutName, TotalRahlfs, Matched, PreservedNT, Joined]),
       mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
     ActionCloseProjectExecute(nil);

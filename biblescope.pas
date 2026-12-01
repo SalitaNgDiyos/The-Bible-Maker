@@ -6,7 +6,7 @@ interface
 
 type
   TEscopoTexto = (etOT, etNT, etONT, etNone);
-  TBibleVersification = (bvKJV, bvLXXRahlfs);
+  TBibleVersification = (bvKJV, bvLXXRahlfs, bvLXXSwete, bvLXXBrenton);
 
 implementation
 
