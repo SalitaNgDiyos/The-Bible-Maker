@@ -70,3 +70,4 @@ pcre-6.7-lazarus/dftables
 /tests/iBiblia.models.json
 /tests/tls_runtime_probe.exe
 /tests/tls_runtime_probe.res
+/scripts/lxx/profiles/__pycache__/

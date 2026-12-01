@@ -23,12 +23,14 @@ const
   PROJECT_VERSIFICATION_LXX_SWETE = 'lxx_swete';
   PROJECT_VERSIFICATION_LXX_BRENTON = 'lxx_brenton';
   PROJECT_VERSIFICATION_CATHOLIC_DOUAY = 'catholic_douay';
+  PROJECT_VERSIFICATION_ORTHODOX = 'orthodox';
 
 {$INCLUDE include/versification_types.inc}
 {$INCLUDE include/lxx_rahlfs_defs.inc}
 {$INCLUDE include/lxx_swete_defs.inc}
 {$INCLUDE include/lxx_brenton_defs.inc}
 {$INCLUDE include/lxx_catholic_defs.inc}
+{$INCLUDE include/lxx_orthodox_defs.inc}
 
 type
   PRahlfsChapterDef = ^TRahlfsChapterDef;
@@ -124,6 +126,8 @@ resourcestring
   SVersificationLXXSwete = 'LXX (Swete)';
   SVersificationLXXBrenton = 'LXX (Brenton)';
   SVersificationCatholicDouay = 'Catholic (Douay-Rheims)';
+  SVersificationOrthodox = 'Orthodox (Apostoliki Diakonia)';
+  SOrthodox2Esdras = '2 Esdras (Ezra)';
   SBrenton1Kings = '1 Kings (1 Samuel)';
   SBrenton2Kings = '2 Kings (2 Samuel)';
   SBrenton3Kings = '3 Kings (1 Kings)';
@@ -167,6 +171,7 @@ begin
     bvLXXSwete: Result := PROJECT_VERSIFICATION_LXX_SWETE;
     bvLXXBrenton: Result := PROJECT_VERSIFICATION_LXX_BRENTON;
     bvCatholicDouay: Result := PROJECT_VERSIFICATION_CATHOLIC_DOUAY;
+    bvOrthodox: Result := PROJECT_VERSIFICATION_ORTHODOX;
   else
     Result := PROJECT_VERSIFICATION_KJV;
   end;
@@ -189,6 +194,7 @@ begin
     bvLXXSwete: Result := SVersificationLXXSwete;
     bvLXXBrenton: Result := SVersificationLXXBrenton;
     bvCatholicDouay: Result := SVersificationCatholicDouay;
+    bvOrthodox: Result := SVersificationOrthodox;
   else
     Result := SVersificationKJV;
   end;
@@ -251,6 +257,18 @@ begin
         Profile.Overrides := @CatholicKjvOverrides[0];
         Profile.OverrideCount := CATHOLIC_KJV_OVERRIDE_COUNT;
         Profile.VerseCount := CATHOLIC_OT_VERSE_COUNT;
+      end;
+    bvOrthodox:
+      begin
+        Profile.BookOrder := @OrthodoxOTBookOrder[0];
+        Profile.BookCount := ORTHODOX_OT_BOOK_COUNT;
+        Profile.Chapters := @OrthodoxChapters[0];
+        Profile.ChapterCount := ORTHODOX_OT_CHAPTER_COUNT;
+        Profile.Labels := @OrthodoxSpecialLabels[0];
+        Profile.LabelCount := ORTHODOX_SPECIAL_LABEL_COUNT;
+        Profile.Overrides := @OrthodoxKjvOverrides[0];
+        Profile.OverrideCount := ORTHODOX_KJV_OVERRIDE_COUNT;
+        Profile.VerseCount := ORTHODOX_OT_VERSE_COUNT;
       end;
   else
     FillChar(Profile, SizeOf(Profile), 0);
@@ -361,7 +379,7 @@ begin
       72: Result := SDouay2Maccabees;
       77: Result := SDouaySirach;
     end
-  else if Versification in [bvLXXRahlfs, bvLXXSwete] then
+  else if Versification in [bvLXXRahlfs, bvLXXSwete, bvOrthodox] then
     case BookID of
       9: Result := S1Kingdoms;
       10: Result := S2Kingdoms;
@@ -369,7 +387,8 @@ begin
       12: Result := S4Kingdoms;
       13: Result := S1Paralipomenon;
       14: Result := S2Paralipomenon;
-      15: Result := S2Esdras;
+      15: if Versification = bvOrthodox then Result := SOrthodox2Esdras
+          else Result := S2Esdras;
       67: Result := S1Esdras;
     end;
   if Result <> '' then

@@ -28,6 +28,7 @@ type
     procedure SweteProfile;
     procedure BrentonProfile;
     procedure CatholicProfile;
+    procedure OrthodoxProfile;
   private
     procedure CheckProfile(V: TBibleVersification; Book, Chapter: Integer;
       const VerseLabel, KJV: string);
@@ -199,6 +200,38 @@ begin
     ProfileBookOrderIndex(bvCatholicDouay, 69));
   AssertEquals('Ecclesiasticus', ProfileBookName(bvCatholicDouay, 77));
   AssertEquals('1 Esdras (Ezra)', ProfileBookName(bvCatholicDouay, 15));
+end;
+
+{ Orthodox (2.0.0.041): the Septuagint of the Apostoliki Diakonia (1904);
+  verses checked by hand against its Greek. }
+procedure TLXXKJVTableTests.OrthodoxProfile;
+begin
+  AssertEquals(53, ProfileBookCount(bvOrthodox));
+  AssertEquals(28627, CalculateBibleVerseCount(etOT, bvOrthodox));
+  CheckProfile(bvOrthodox, 19, 50, '3', '19,51,1');      // Miserere
+  AssertTrue('Psalm 50:1 is its title',
+    ProfileKJVReferenceIsPart(bvOrthodox, 19, 50, 1));
+  CheckProfile(bvOrthodox, 19, 9, '22', '19,10,1');
+  CheckProfile(bvOrthodox, 19, 151, '2', '84,1,2');      // Psalm 151 has its own chapter
+  CheckProfile(bvOrthodox, 2, 37, '1', '2,36,8');        // the ten curtains
+  CheckProfile(bvOrthodox, 9, 17, '12', '9,17,12');      // text the Rahlfs Greek lacks
+  CheckProfile(bvOrthodox, 24, 29, '1', '24,47,1');      // Greek Jeremiah 29 = Hebrew 47
+  CheckProfile(bvOrthodox, 27, 3, '33', '27,4,3');
+  CheckProfile(bvOrthodox, 80, 1, '1', '80,1,2');        // Prayer of Azariah, numbered 1-67
+  CheckProfile(bvOrthodox, 81, 1, '1', '81,1,1');        // Susanna
+  CheckProfile(bvOrthodox, 82, 1, '42', '82,1,42');      // Bel and the Dragon
+  CheckProfile(bvOrthodox, 16, 13, '1', '16,13,1');      // Nehemiah 13
+  CheckProfile(bvOrthodox, 17, 1, '1a', '83,11,2');      // Esther's additions
+  CheckProfile(bvOrthodox, 17, 1, '1', '17,1,1');
+  CheckProfile(bvOrthodox, 79, 1, '1', '78,6,1');
+  AssertEquals('Nehemiah after Ezra', ProfileBookOrderIndex(bvOrthodox, 15) + 1,
+    ProfileBookOrderIndex(bvOrthodox, 16));
+  AssertEquals('Susanna before Daniel', ProfileBookOrderIndex(bvOrthodox, 81) + 1,
+    ProfileBookOrderIndex(bvOrthodox, 27));
+  AssertEquals('4 Maccabees last', ProfileBookCount(bvOrthodox) - 1,
+    ProfileBookOrderIndex(bvOrthodox, 74));
+  AssertEquals('3 Kingdoms', ProfileBookName(bvOrthodox, 11));
+  AssertEquals('2 Esdras (Ezra)', ProfileBookName(bvOrthodox, 15));
 end;
 
 initialization

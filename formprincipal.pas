@@ -827,13 +827,14 @@ resourcestring
   SPanelLabelDestination1Idle = 'Destination 1 (F6 to work on it)';
   SPanelLabelDestination2Idle = 'Destination 2 (F6 to work on it)';
   SDest2EnableCaption = 'Use Reference 1 as &Destination 2';
-  SConvertToLXXMenu = 'Convert to &LXX or Catholic verses...';
+  SConvertToLXXMenu = 'Convert to &LXX, Catholic or Orthodox verses...';
   SConvertToLXXTitle = 'Convert verse layout';
   SConvertToLXXChoose = 'Which Old Testament verse layout should the converted copy follow?' + LineEnding + LineEnding +
     'Rahlfs: Rahlfs-Hanhart (CATSS) numbering.' + LineEnding +
     'Swete: Swete''s Cambridge edition.' + LineEnding +
     'Brenton: Brenton''s Greek and English edition.' + LineEnding +
-    'Catholic: the Douay-Rheims (Vulgate numbering).';
+    'Catholic: the Douay-Rheims (Vulgate numbering).' + LineEnding +
+    'Orthodox: the Septuagint of the Apostoliki Diakonia (Church of Greece).';
   SConvertToLXXSaveFilter = 'The Bible Maker project (*.tbm)|*.tbm|iBiblia project (*.bib)|*.bib';
   SConvertToLXXSameFile = 'Please choose a different file name so your original project stays untouched.';
   SConvertToLXXSaveFirst = 'Save pending changes before converting a copy?';
@@ -2373,11 +2374,12 @@ begin
 
   case QuestionDlg(SConvertToLXXTitle, SConvertToLXXChoose, mtConfirmation,
     [mrYes, 'Rahlfs', mrNo, 'Swete', mrAll, 'Brenton', mrYesToAll, 'Catholic',
-     mrCancel], 0) of
+     mrNoToAll, 'Orthodox', mrCancel], 0) of
     mrYes: Target := bvLXXRahlfs;
     mrNo: Target := bvLXXSwete;
     mrAll: Target := bvLXXBrenton;
     mrYesToAll: Target := bvCatholicDouay;
+    mrNoToAll: Target := bvOrthodox;
   else
     Exit;
   end;
@@ -2386,6 +2388,7 @@ begin
     bvLXXSwete: FileTag := '_LXX-Swete';
     bvLXXBrenton: FileTag := '_LXX-Brenton';
     bvCatholicDouay: FileTag := '_Catholic-Douay';
+    bvOrthodox: FileTag := '_Orthodox';
   else
     FileTag := '_LXX-Rahlfs';
   end;
