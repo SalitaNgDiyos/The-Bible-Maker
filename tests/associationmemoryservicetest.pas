@@ -50,6 +50,7 @@ type
     procedure MatchingV3RevisionsRequireRebuildAndV4IsAccepted;
     procedure IncrementalReplayValidatesOnlyAffectedPairs;
     procedure DriftedReplayCanBeDiscarded;
+    procedure InvalidatedChangesAreNotReplayedAgain;
     procedure StableTopologyTextReplacementSurvivesCommitAndReopen;
     procedure RevertedStableTopologyEditSurvivesCacheReplayAndReopen;
     procedure WorkspaceIndexShiftKeepsPersistenceAndMemoryInvariant;
@@ -380,6 +381,46 @@ begin
   AssertFalse(FService.CanReplayPendingCache);
   AssertFalse(FService.CacheValidated);
   AssertTrue(FService.NeedsRebuild);
+end;
+
+{ Removing a verse's old associations writes them to the memory at once and
+  then marks the memory as matching and invalidates replay (Project.pas).
+  A later change must replay only itself: replaying the earlier removal again
+  would remove a pair that is already gone (the 2.0.0.034 crash). }
+procedure TAssociationMemoryServiceTest.InvalidatedChangesAreNotReplayedAgain;
+begin
+  FService.MarkSourceDirty;
+  FPersistence.CommitInfo;
+  FPersistence.CommitPairs;
+  FService.MarkSourceRevisionPersisted;
+  FService.BeginRebuild;
+  FService.AddVerse('1,1,1', 'Gen 1:1', 'source<WG1>', 'target',
+    '<par a="0" b="0">');
+  FService.FinishRebuild;
+  FManager.Commit;
+  AssertTrue(FService.StageBuiltRevision);
+  FPersistence.CommitInfo;
+  FService.CommitCompleted;
+
+  FService.ApplyRemovePair('1,1,1', '<wg1>', 'target');
+  FManager.Commit;
+  FService.MarkCacheSynchronized;
+  FService.InvalidateReplay;
+  AssertFalse(FService.CanReplayPendingCache);
+
+  FService.ApplyAddPair('1,1,2', 'G2', 'second');
+  AssertTrue(FService.CanReplayPendingCache);
+  FManager.Rollback;
+  FPersistence.CommitInfo;
+  FPersistence.CommitPairs;
+  FService.MarkSourceRevisionPersisted;
+  FService.MarkCacheOutdated;
+  FService.ReplayPendingCache;
+
+  AssertEquals('The removed pair stays removed', 0,
+    FManager.GetPairOccurrenceCount('<wg1>', 'target'));
+  AssertEquals('Only the later change is replayed', 1,
+    FManager.GetPairOccurrenceCount('G2', 'second'));
 end;
 
 procedure TAssociationMemoryServiceTest.

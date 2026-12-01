@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.037 (64-bit Edition) - 2026-12-01' + LineEnding +
+  '- Fixed: the cause of the Association Memory error (a change removes a pair the memory no longer has): changes recorded before the memory was marked as needing a fresh replay were kept and later replayed a second time. They are now dropped at that point. This takes the fix from the 2.0.0.034 patch; the safety net from 2.0.0.036 stays in place.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.036 (64-bit Edition) - 2026-12-01' + LineEnding +
   '- Fixed: saving no longer stops with an Association Memory error when the saved memory has drifted from the recorded changes (a change removes a pair the memory no longer has). The changes are dropped and the memory is rebuilt from the saved verses.' + LineEnding +
   '- Fixed: opening an LXX (Rahlfs) project no longer moves Tobit, Judith, the Maccabees and the other deuterocanonical books after Malachi. Projects already affected are put back in Rahlfs order when they open, so Next and Previous verse follow the LXX again.' + LineEnding +

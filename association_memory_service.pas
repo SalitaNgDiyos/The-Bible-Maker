@@ -323,6 +323,10 @@ procedure TAssociationMemoryService.InvalidateReplay;
 begin
   FReplayReady := False;
   FCacheValidated := False;
+  { Changes recorded before the invalidation can no longer be replayed on
+    their own; keeping them lets a later change make replay possible again
+    and replay them twice (a removal then finds its pair already gone). }
+  FDeltaPairs.Clear;
 end;
 
 procedure TAssociationMemoryService.DiscardPendingDeltas;

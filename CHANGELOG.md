@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.036 (2026-12-01) - Association Memory Self-Heal, LXX Row Order and Rahlfs Proverbs 25-29
+### 0. Version 2.0.0.037 (2026-12-01) - Association Memory Replay Fix
+
+* **Association Memory (`association_memory_service.pas`):** Fixed the cause of the Association Memory error (a change removes a pair the memory no longer has): changes recorded before the memory was marked as needing a fresh replay were kept and later replayed a second time. They are now dropped at that point. This takes the fix from the 2.0.0.034 patch; the safety net from 2.0.0.036 stays in place.
+* **Tests (`tests/associationmemoryservicetest.pas`):** Added `InvalidatedChangesAreNotReplayedAgain`, which reproduces the error without the fix.
+
+### 0a. Version 2.0.0.036 (2026-12-01) - Association Memory Self-Heal, LXX Row Order and Rahlfs Proverbs 25-29
 
 * **Association Memory self-heal (`Project.pas`, `association_memory_service.pas`):** Fixed: saving no longer stops with an Association Memory error when the saved memory has drifted from the recorded changes (a change removes a pair the memory no longer has). The changes are dropped and the memory is rebuilt from the saved verses.
 * **LXX row order (`project_book_import.pas`):** Fixed: opening an LXX (Rahlfs) project no longer moves Tobit, Judith, the Maccabees and the other deuterocanonical books after Malachi. Projects already affected are put back in Rahlfs order when they open, so Next and Previous verse follow the LXX again.
