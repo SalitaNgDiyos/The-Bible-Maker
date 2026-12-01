@@ -1,0 +1,31 @@
+Versification profiles (2.0.0.038 and later)
+
+A profile is the verse layout of one LXX edition: its books in the edition's
+order, the verses of each chapter, verse labels such as "35a", and the KJV
+(or KJV Apocrypha) verse each verse matches. TBM reads them from
+include/lxx_<name>_defs.inc (record types: include/versification_types.inc;
+code: lxx_rahlfs_versification.pas). KJV projects keep their own layout.
+
+  Rahlfs   include/lxx_rahlfs_defs.inc   scripts/lxx (see ../README.txt)
+  Swete    include/lxx_swete_defs.inc    build_swete.py
+  Brenton  include/lxx_brenton_defs.inc  build_brenton.py
+
+build_swete.py SWETE_VERSIFICATION_CSV SWETELXX_MODULE SWORD_CANONS_JSON
+  verse list: 00-Swete_versification.csv of eliranwong/LXX-Swete-1930 (only
+  the verse numbers are used); KJV verses: the Swete numbers marked in the
+  SweteLXX+ theWord module (SalitaNgDiyos/LXX-Strongs-and-Morph-Codes).
+
+build_brenton.py BRENTON_USFM_DIR KJV_SLOTTED_BRENTON_BIB SWORD_CANONS_JSON
+  verse list: eBible.org's public-domain Brenton English Septuagint
+  (eng-Brenton_usfm.zip); KJV verses: Brenton's English wording matched with a
+  TBM project holding Brenton's English in KJV verses.
+
+Both use the Rahlfs table for the Greek additions (Esther, Daniel 3, Psalm
+151) and the KJV Apocrypha verse counts of the SWORD KJVA versification
+(PySword canons, MIT; Timotheos app/lib/sword_canons.json) to tell which
+Deuterocanon books an edition numbers like the KJV Apocrypha.
+
+Checks run before release: every verse has a KJV verse or none on purpose; no
+KJV verse is the main verse of two verses; converting a KJV Brenton project
+to each profile loses and copies no Greek, English or link
+(tests/lxx_kjv_table_test.pas holds hand-checked verses).

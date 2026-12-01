@@ -376,7 +376,7 @@ begin
 
   FVersificationRadio := TRadioGroup.Create(Self);
   FVersificationRadio.Parent := FTabProject;
-  FVersificationRadio.SetBounds(24, 240, 570, 58);
+  FVersificationRadio.SetBounds(24, 240, 570, 76);
   FVersificationRadio.Columns := 2;
   FVersificationRadio.ChildSizing.VerticalSpacing := 2;
   FVersificationRadio.ChildSizing.TopBottomSpacing := 2;

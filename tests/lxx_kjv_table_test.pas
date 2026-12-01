@@ -25,6 +25,11 @@ type
     procedure TitlesAreParts;
     procedure RahlfsBookOrder;
     procedure ProfileLayerMatchesRahlfs;
+    procedure SweteProfile;
+    procedure BrentonProfile;
+  private
+    procedure CheckProfile(V: TBibleVersification; Book, Chapter: Integer;
+      const VerseLabel, KJV: string);
   end;
 
 implementation
@@ -118,6 +123,57 @@ begin
   for V := Low(TBibleVersification) to High(TBibleVersification) do
     AssertTrue(VersificationToConfig(V),
       VersificationFromConfig(VersificationToConfig(V)) = V);
+end;
+
+procedure TLXXKJVTableTests.CheckProfile(V: TBibleVersification;
+  Book, Chapter: Integer; const VerseLabel, KJV: string);
+var
+  VerseIndex: Integer;
+begin
+  AssertTrue(Format('%s %d %d:%s exists', [VersificationCaption(V), Book, Chapter, VerseLabel]),
+    TryParseProfileVerseLabel(V, Book, Chapter, VerseLabel, VerseIndex));
+  AssertEquals(Format('%s %d %d:%s', [VersificationCaption(V), Book, Chapter, VerseLabel]),
+    KJV, ProfileToKJVReference(V, Book, Chapter, VerseIndex));
+end;
+
+{ Swete (2.0.0.039): verses checked by hand against the Greek. }
+procedure TLXXKJVTableTests.SweteProfile;
+begin
+  AssertEquals(53, ProfileBookCount(bvLXXSwete));
+  AssertEquals(29410, CalculateBibleVerseCount(etOT, bvLXXSwete));
+  CheckProfile(bvLXXSwete, 1, 3, '1', '1,2,25');      // "kai esan hoi duo gumnoi"
+  CheckProfile(bvLXXSwete, 4, 1, '24', '4,1,26');     // Judah before Gad
+  CheckProfile(bvLXXSwete, 19, 9, '22', '19,10,1');
+  CheckProfile(bvLXXSwete, 19, 151, '1', '84,1,1');
+  CheckProfile(bvLXXSwete, 27, 3, '24', '80,1,1');    // Song of the Three
+  CheckProfile(bvLXXSwete, 27, 3, '91', '27,3,24');
+  CheckProfile(bvLXXSwete, 15, 11, '1', '16,1,1');    // 2 Esdras 11 = Nehemiah 1
+  CheckProfile(bvLXXSwete, 39, 4, '4', '39,4,5');
+  AssertEquals('Prologue', ProfileChapterLabel(bvLXXSwete, 77, 0));
+  AssertEquals('Esther after Sirach', ProfileBookOrderIndex(bvLXXSwete, 77) + 1,
+    ProfileBookOrderIndex(bvLXXSwete, 17));
+  AssertEquals('3 Kingdoms', ProfileBookName(bvLXXSwete, 11));
+end;
+
+{ Brenton (2.0.0.039): eBible.org's Brenton numbering. }
+procedure TLXXKJVTableTests.BrentonProfile;
+begin
+  AssertEquals(53, ProfileBookCount(bvLXXBrenton));
+  AssertEquals(28616, CalculateBibleVerseCount(etOT, bvLXXBrenton));
+  CheckProfile(bvLXXBrenton, 19, 9, '22', '19,10,1');
+  CheckProfile(bvLXXBrenton, 19, 147, '1', '19,147,12');
+  CheckProfile(bvLXXBrenton, 24, 51, '31', '24,45,1');
+  CheckProfile(bvLXXBrenton, 39, 3, '22', '39,4,5');
+  CheckProfile(bvLXXBrenton, 39, 3, '24', '39,4,4');
+  CheckProfile(bvLXXBrenton, 27, 3, '24', '80,1,1');
+  CheckProfile(bvLXXBrenton, 79, 1, '1', '78,6,1');   // Epistle of Jeremy = KJV Baruch 6
+  AssertTrue('3 Kingdoms 2:35a is part of KJV 1 Kings 2:35',
+    ProfileKJVReferenceIsPart(bvLXXBrenton, 11, 2, 36));
+  AssertEquals('Nehemiah after Ezra', ProfileBookOrderIndex(bvLXXBrenton, 15) + 1,
+    ProfileBookOrderIndex(bvLXXBrenton, 16));
+  AssertEquals('1 Esdras after Malachi', ProfileBookOrderIndex(bvLXXBrenton, 39) + 1,
+    ProfileBookOrderIndex(bvLXXBrenton, 67));
+  AssertEquals('1 Kings (1 Samuel)', ProfileBookName(bvLXXBrenton, 9));
 end;
 
 initialization

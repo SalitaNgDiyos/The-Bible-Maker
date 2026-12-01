@@ -117,6 +117,12 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.039 (64-bit Edition) - 2026-12-01' + LineEnding +
+  '- New: Swete and Brenton LXX verse layouts. File > New project offers KJV, LXX (Rahlfs), LXX (Swete) and LXX (Brenton) for the Old Testament. Each layout has its own books in its own order, its own chapter and verse numbers (lettered verses such as 3 Kingdoms 2:35a included) and the KJV verse each verse matches, so KJV-numbered texts and modules load into the right verses and exports still work.' + LineEnding +
+  '- Swete: 53 books and 29,410 verses as in Swete''s edition (verse list of eliranwong/LXX-Swete-1930), each tied to its KJV verse from the Swete numbers marked in the SweteLXX+ module. Brenton: 53 books and 28,616 verses as in Brenton''s edition (eBible.org''s public-domain Brenton), in Brenton''s book order, each tied to its KJV verse by Brenton''s English wording.' + LineEnding +
+  '- Changed: Convert to LXX now asks which layout to use (Rahlfs, Swete or Brenton). Converting a KJV Brenton project to each of them loses and copies no Greek, English or link. KJV Apocrypha rows the layout keeps inside another book (Additions to Esther ...) now fill those verses; the rest stay as rows of their own.' + LineEnding +
+  '- Tests: added SweteProfile and BrentonProfile with hand-checked verses.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.038 (64-bit Edition) - 2026-12-01' + LineEnding +
   '- Changed: the LXX (Rahlfs) verse layout is now one of a set of versification profiles. Each profile is a data table of the books in that edition''s order, its chapters and verses, verse labels such as 1a, and the KJV verse each verse matches. This prepares TBM for the Swete, Brenton, Orthodox and Catholic layouts. Projects and behaviour are unchanged.' + LineEnding +
   '- Tests: added ProfileLayerMatchesRahlfs.' + LineEnding +

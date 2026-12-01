@@ -20,9 +20,13 @@ const
   PROJECT_VERSIFICATION_CONFIG_KEY = 'project.versification';
   PROJECT_VERSIFICATION_KJV = 'kjv';
   PROJECT_VERSIFICATION_LXX_RAHLFS = 'lxx_rahlfs';
+  PROJECT_VERSIFICATION_LXX_SWETE = 'lxx_swete';
+  PROJECT_VERSIFICATION_LXX_BRENTON = 'lxx_brenton';
 
 {$INCLUDE include/versification_types.inc}
 {$INCLUDE include/lxx_rahlfs_defs.inc}
+{$INCLUDE include/lxx_swete_defs.inc}
+{$INCLUDE include/lxx_brenton_defs.inc}
 
 type
   PRahlfsChapterDef = ^TRahlfsChapterDef;
@@ -82,6 +86,11 @@ function ProfileToKJVReference(Versification: TBibleVersification;
   BookID, Chapter, VerseIndex: Integer): string;
 function ProfileKJVReferenceIsPart(Versification: TBibleVersification;
   BookID, Chapter, VerseIndex: Integer): Boolean;
+{ True when some verse of the profile has its KJV reference in BookID (a KJV
+  Apocrypha book such as Additions to Esther that the profile keeps inside
+  another book). }
+function ProfileHasKJVReferencesIn(Versification: TBibleVersification;
+  BookID: Integer): Boolean;
 
 function IsRahlfsOTBook(BookID: Integer): Boolean;
 function RahlfsBookOrderIndex(BookID: Integer): Integer;
@@ -110,6 +119,12 @@ uses
 resourcestring
   SVersificationKJV = 'KJV (Masoretic OT)';
   SVersificationLXXRahlfs = 'LXX (Rahlfs)';
+  SVersificationLXXSwete = 'LXX (Swete)';
+  SVersificationLXXBrenton = 'LXX (Brenton)';
+  SBrenton1Kings = '1 Kings (1 Samuel)';
+  SBrenton2Kings = '2 Kings (2 Samuel)';
+  SBrenton3Kings = '3 Kings (1 Kings)';
+  SBrenton4Kings = '4 Kings (2 Kings)';
   S1Kingdoms = '1 Kingdoms';
   S2Kingdoms = '2 Kingdoms';
   S3Kingdoms = '3 Kingdoms';
@@ -124,6 +139,8 @@ function VersificationToConfig(Versification: TBibleVersification): string;
 begin
   case Versification of
     bvLXXRahlfs: Result := PROJECT_VERSIFICATION_LXX_RAHLFS;
+    bvLXXSwete: Result := PROJECT_VERSIFICATION_LXX_SWETE;
+    bvLXXBrenton: Result := PROJECT_VERSIFICATION_LXX_BRENTON;
   else
     Result := PROJECT_VERSIFICATION_KJV;
   end;
@@ -143,6 +160,8 @@ function VersificationCaption(Versification: TBibleVersification): string;
 begin
   case Versification of
     bvLXXRahlfs: Result := SVersificationLXXRahlfs;
+    bvLXXSwete: Result := SVersificationLXXSwete;
+    bvLXXBrenton: Result := SVersificationLXXBrenton;
   else
     Result := SVersificationKJV;
   end;
@@ -169,6 +188,30 @@ begin
         Profile.Overrides := @RahlfsKjvOverrides[0];
         Profile.OverrideCount := RAHLFS_KJV_OVERRIDE_COUNT;
         Profile.VerseCount := RAHLFS_OT_VERSE_COUNT;
+      end;
+    bvLXXSwete:
+      begin
+        Profile.BookOrder := @SweteOTBookOrder[0];
+        Profile.BookCount := SWETE_OT_BOOK_COUNT;
+        Profile.Chapters := @SweteChapters[0];
+        Profile.ChapterCount := SWETE_OT_CHAPTER_COUNT;
+        Profile.Labels := @SweteSpecialLabels[0];
+        Profile.LabelCount := SWETE_SPECIAL_LABEL_COUNT;
+        Profile.Overrides := @SweteKjvOverrides[0];
+        Profile.OverrideCount := SWETE_KJV_OVERRIDE_COUNT;
+        Profile.VerseCount := SWETE_OT_VERSE_COUNT;
+      end;
+    bvLXXBrenton:
+      begin
+        Profile.BookOrder := @BrentonOTBookOrder[0];
+        Profile.BookCount := BRENTON_OT_BOOK_COUNT;
+        Profile.Chapters := @BrentonChapters[0];
+        Profile.ChapterCount := BRENTON_OT_CHAPTER_COUNT;
+        Profile.Labels := @BrentonSpecialLabels[0];
+        Profile.LabelCount := BRENTON_SPECIAL_LABEL_COUNT;
+        Profile.Overrides := @BrentonKjvOverrides[0];
+        Profile.OverrideCount := BRENTON_KJV_OVERRIDE_COUNT;
+        Profile.VerseCount := BRENTON_OT_VERSE_COUNT;
       end;
   else
     FillChar(Profile, SizeOf(Profile), 0);
@@ -247,7 +290,14 @@ function ProfileBookName(Versification: TBibleVersification;
   BookID: Integer): string;
 begin
   Result := '';
-  if Versification = bvLXXRahlfs then
+  if Versification = bvLXXBrenton then
+    case BookID of
+      9: Result := SBrenton1Kings;
+      10: Result := SBrenton2Kings;
+      11: Result := SBrenton3Kings;
+      12: Result := SBrenton4Kings;
+    end
+  else if Versification in [bvLXXRahlfs, bvLXXSwete] then
     case BookID of
       9: Result := S1Kingdoms;
       10: Result := S2Kingdoms;
@@ -459,6 +509,20 @@ begin
   else
     Result := Format('%d,%d,%d', [P.Overrides[Index].KjvBook,
       P.Overrides[Index].KjvChapter, P.Overrides[Index].KjvVerse]);
+end;
+
+function ProfileHasKJVReferencesIn(Versification: TBibleVersification;
+  BookID: Integer): Boolean;
+var
+  P: TVersificationProfile;
+  I: Integer;
+begin
+  Result := False;
+  if not TryGetVersificationProfile(Versification, P) then
+    Exit;
+  for I := 0 to P.OverrideCount - 1 do
+    if P.Overrides[I].KjvBook = BookID then
+      Exit(True);
 end;
 
 function IsRahlfsOTBook(BookID: Integer): Boolean;

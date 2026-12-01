@@ -8,8 +8,16 @@ unit project_lxx_converter;
 interface
 
 uses
-  Classes, SysUtils;
+  Classes, SysUtils, BibleScope;
 
+{ Saves a copy of a KJV project laid out in an LXX versification profile
+  (Rahlfs, Swete, Brenton ...): every verse of the profile in its order,
+  filled from the KJV verse it matches. }
+function ConvertProjectToLXX(
+  const SourceFileName, DestinationFileName: string;
+  Versification: TBibleVersification;
+  out TotalRahlfsVerses, MatchedVerses, PreservedNTVerses, JoinedVerses: Integer;
+  out ErrorMessage: string): Boolean;
 function ConvertProjectToLXXRahlfs(
   const SourceFileName, DestinationFileName: string;
   out TotalRahlfsVerses, MatchedVerses, PreservedNTVerses, JoinedVerses: Integer;
@@ -18,7 +26,7 @@ function ConvertProjectToLXXRahlfs(
 implementation
 
 uses
-  Contnrs, DB, sqlite3conn, sqldb, LazUTF8, BibleScope, bible_versification,
+  Contnrs, DB, sqlite3conn, sqldb, LazUTF8, bible_versification,
   lxx_rahlfs_versification, sqlite_database_copy;
 
 resourcestring
@@ -29,6 +37,17 @@ resourcestring
 
 function ConvertProjectToLXXRahlfs(
   const SourceFileName, DestinationFileName: string;
+  out TotalRahlfsVerses, MatchedVerses, PreservedNTVerses, JoinedVerses: Integer;
+  out ErrorMessage: string): Boolean;
+begin
+  Result := ConvertProjectToLXX(SourceFileName, DestinationFileName, bvLXXRahlfs,
+    TotalRahlfsVerses, MatchedVerses, PreservedNTVerses, JoinedVerses,
+    ErrorMessage);
+end;
+
+function ConvertProjectToLXX(
+  const SourceFileName, DestinationFileName: string;
+  Versification: TBibleVersification;
   out TotalRahlfsVerses, MatchedVerses, PreservedNTVerses, JoinedVerses: Integer;
   out ErrorMessage: string): Boolean;
 type
@@ -204,7 +223,8 @@ begin
             SetLength(NTRowIndexes, Length(NTRowIndexes) + 1);
             NTRowIndexes[High(NTRowIndexes)] := RowCount;
           end
-          else if (BookID >= 67) and not IsRahlfsOTBook(BookID) then
+          else if (BookID >= 67) and not IsProfileOTBook(Versification, BookID) and
+                  not ProfileHasKJVReferencesIn(Versification, BookID) then
           begin
             SetLength(ExtraRowIndexes, Length(ExtraRowIndexes) + 1);
             ExtraRowIndexes[High(ExtraRowIndexes)] := RowCount;
@@ -242,7 +262,7 @@ begin
       { The Rahlfs verses, in order, with their KJV references. A KJV verse
         goes to one Rahlfs verse only: its main verse (not a title, an added
         or a repeated text). Nothing is copied into two verses. }
-      Enum := TBibleReferenceEnumerator.Create(etOT, bvLXXRahlfs);
+      Enum := TBibleReferenceEnumerator.Create(etOT, Versification);
       MainOf := TFPHashList.Create;
       N := 0;
       while Enum.MoveNext do
@@ -260,7 +280,7 @@ begin
           C := StrToIntDef(Parts[1], 0);
           V := StrToIntDef(Parts[2], 0);
         end;
-        NewPart[N] := RahlfsKJVReferenceIsPart(B, C, V);
+        NewPart[N] := ProfileKJVReferenceIsPart(Versification, B, C, V);
         Inc(N);
       end;
       { main verse of each KJV reference: the first that is not a part, else
@@ -320,6 +340,17 @@ begin
           Continue;
         end;
         MatchedRow := OldRows[I];
+        Parts := Pid.Split(',');
+        if (Length(Parts) = 3) and (StrToIntDef(Parts[0], 0) >= 67) and
+           not IsProfileOTBook(Versification, StrToIntDef(Parts[0], 0)) then
+        begin
+          { a KJV Apocrypha book the profile keeps inside another book
+            (Additions to Esther ...): a verse it has no place for stays a
+            row of its own, as before }
+          SetLength(ExtraRowIndexes, Length(ExtraRowIndexes) + 1);
+          ExtraRowIndexes[High(ExtraRowIndexes)] := I;
+          Continue;
+        end;
         B := 0;
         for J := 0 to ColCount - 1 do
           if IsText[J] and (Trim(MatchedRow[J]) <> '') then
@@ -361,7 +392,8 @@ begin
       PreservedNTVerses := Length(NTRowIndexes);
 
       Conn.ExecuteDirect(
-        'INSERT OR REPLACE INTO info (id, valor) VALUES (''project.versification'', ''lxx_rahlfs'')');
+        'INSERT OR REPLACE INTO info (id, valor) VALUES (''project.versification'', ' +
+        QuotedStr(VersificationToConfig(Versification)) + ')');
 
       { Clear stale KJV association memory so OpenProject rebuilds it from the
         new Rahlfs verse IDs without orphaned amo_reference rows. }
