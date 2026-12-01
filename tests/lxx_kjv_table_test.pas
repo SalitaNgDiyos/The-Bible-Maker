@@ -27,6 +27,7 @@ type
     procedure ProfileLayerMatchesRahlfs;
     procedure SweteProfile;
     procedure BrentonProfile;
+    procedure CatholicProfile;
   private
     procedure CheckProfile(V: TBibleVersification; Book, Chapter: Integer;
       const VerseLabel, KJV: string);
@@ -174,6 +175,30 @@ begin
   AssertEquals('1 Esdras after Malachi', ProfileBookOrderIndex(bvLXXBrenton, 39) + 1,
     ProfileBookOrderIndex(bvLXXBrenton, 67));
   AssertEquals('1 Kings (1 Samuel)', ProfileBookName(bvLXXBrenton, 9));
+end;
+
+{ Catholic (2.0.0.040): the Douay-Rheims (Vulgate numbering), KJV verses
+  from STEPBible TVTMS. }
+procedure TLXXKJVTableTests.CatholicProfile;
+begin
+  AssertEquals(46, ProfileBookCount(bvCatholicDouay));
+  AssertEquals(27860, CalculateBibleVerseCount(etOT, bvCatholicDouay));
+  CheckProfile(bvCatholicDouay, 19, 50, '3', '19,51,1');   // Miserere
+  AssertTrue('Psalm 50:1-2 are its title',
+    ProfileKJVReferenceIsPart(bvCatholicDouay, 19, 50, 1));
+  CheckProfile(bvCatholicDouay, 19, 10, '2', '19,11,1');
+  CheckProfile(bvCatholicDouay, 19, 113, '9', '19,115,1');
+  CheckProfile(bvCatholicDouay, 19, 147, '1', '19,147,12');
+  CheckProfile(bvCatholicDouay, 27, 3, '24', '80,1,1');
+  CheckProfile(bvCatholicDouay, 27, 3, '91', '27,3,24');
+  CheckProfile(bvCatholicDouay, 27, 13, '1', '81,1,1');
+  CheckProfile(bvCatholicDouay, 27, 13, '65', '82,1,1');
+  CheckProfile(bvCatholicDouay, 17, 11, '2', '83,11,2');
+  CheckProfile(bvCatholicDouay, 78, 6, '1', '78,6,1');
+  AssertEquals('Tobias after 2 Esdras', ProfileBookOrderIndex(bvCatholicDouay, 16) + 1,
+    ProfileBookOrderIndex(bvCatholicDouay, 69));
+  AssertEquals('Ecclesiasticus', ProfileBookName(bvCatholicDouay, 77));
+  AssertEquals('1 Esdras (Ezra)', ProfileBookName(bvCatholicDouay, 15));
 end;
 
 initialization

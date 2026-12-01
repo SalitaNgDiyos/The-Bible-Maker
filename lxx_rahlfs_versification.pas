@@ -22,11 +22,13 @@ const
   PROJECT_VERSIFICATION_LXX_RAHLFS = 'lxx_rahlfs';
   PROJECT_VERSIFICATION_LXX_SWETE = 'lxx_swete';
   PROJECT_VERSIFICATION_LXX_BRENTON = 'lxx_brenton';
+  PROJECT_VERSIFICATION_CATHOLIC_DOUAY = 'catholic_douay';
 
 {$INCLUDE include/versification_types.inc}
 {$INCLUDE include/lxx_rahlfs_defs.inc}
 {$INCLUDE include/lxx_swete_defs.inc}
 {$INCLUDE include/lxx_brenton_defs.inc}
+{$INCLUDE include/lxx_catholic_defs.inc}
 
 type
   PRahlfsChapterDef = ^TRahlfsChapterDef;
@@ -121,10 +123,33 @@ resourcestring
   SVersificationLXXRahlfs = 'LXX (Rahlfs)';
   SVersificationLXXSwete = 'LXX (Swete)';
   SVersificationLXXBrenton = 'LXX (Brenton)';
+  SVersificationCatholicDouay = 'Catholic (Douay-Rheims)';
   SBrenton1Kings = '1 Kings (1 Samuel)';
   SBrenton2Kings = '2 Kings (2 Samuel)';
   SBrenton3Kings = '3 Kings (1 Kings)';
   SBrenton4Kings = '4 Kings (2 Kings)';
+  SDouayJoshua = 'Josue';
+  SDouay1Paralipomenon = '1 Paralipomenon (1 Chronicles)';
+  SDouay2Paralipomenon = '2 Paralipomenon (2 Chronicles)';
+  SDouay1Esdras = '1 Esdras (Ezra)';
+  SDouay2Esdras = '2 Esdras (Nehemiah)';
+  SDouayTobias = 'Tobias';
+  SDouaySong = 'Canticle of Canticles';
+  SDouaySirach = 'Ecclesiasticus';
+  SDouayIsaiah = 'Isaias';
+  SDouayJeremiah = 'Jeremias';
+  SDouayEzekiel = 'Ezechiel';
+  SDouayHosea = 'Osee';
+  SDouayObadiah = 'Abdias';
+  SDouayJonah = 'Jonas';
+  SDouayMicah = 'Micheas';
+  SDouayHabakkuk = 'Habacuc';
+  SDouayZephaniah = 'Sophonias';
+  SDouayHaggai = 'Aggeus';
+  SDouayZechariah = 'Zacharias';
+  SDouayMalachi = 'Malachias';
+  SDouay1Maccabees = '1 Machabees';
+  SDouay2Maccabees = '2 Machabees';
   S1Kingdoms = '1 Kingdoms';
   S2Kingdoms = '2 Kingdoms';
   S3Kingdoms = '3 Kingdoms';
@@ -141,6 +166,7 @@ begin
     bvLXXRahlfs: Result := PROJECT_VERSIFICATION_LXX_RAHLFS;
     bvLXXSwete: Result := PROJECT_VERSIFICATION_LXX_SWETE;
     bvLXXBrenton: Result := PROJECT_VERSIFICATION_LXX_BRENTON;
+    bvCatholicDouay: Result := PROJECT_VERSIFICATION_CATHOLIC_DOUAY;
   else
     Result := PROJECT_VERSIFICATION_KJV;
   end;
@@ -162,6 +188,7 @@ begin
     bvLXXRahlfs: Result := SVersificationLXXRahlfs;
     bvLXXSwete: Result := SVersificationLXXSwete;
     bvLXXBrenton: Result := SVersificationLXXBrenton;
+    bvCatholicDouay: Result := SVersificationCatholicDouay;
   else
     Result := SVersificationKJV;
   end;
@@ -212,6 +239,18 @@ begin
         Profile.Overrides := @BrentonKjvOverrides[0];
         Profile.OverrideCount := BRENTON_KJV_OVERRIDE_COUNT;
         Profile.VerseCount := BRENTON_OT_VERSE_COUNT;
+      end;
+    bvCatholicDouay:
+      begin
+        Profile.BookOrder := @CatholicOTBookOrder[0];
+        Profile.BookCount := CATHOLIC_OT_BOOK_COUNT;
+        Profile.Chapters := @CatholicChapters[0];
+        Profile.ChapterCount := CATHOLIC_OT_CHAPTER_COUNT;
+        Profile.Labels := @CatholicSpecialLabels[0];
+        Profile.LabelCount := CATHOLIC_SPECIAL_LABEL_COUNT;
+        Profile.Overrides := @CatholicKjvOverrides[0];
+        Profile.OverrideCount := CATHOLIC_KJV_OVERRIDE_COUNT;
+        Profile.VerseCount := CATHOLIC_OT_VERSE_COUNT;
       end;
   else
     FillChar(Profile, SizeOf(Profile), 0);
@@ -290,12 +329,37 @@ function ProfileBookName(Versification: TBibleVersification;
   BookID: Integer): string;
 begin
   Result := '';
-  if Versification = bvLXXBrenton then
+  if Versification in [bvLXXBrenton, bvCatholicDouay] then
     case BookID of
       9: Result := SBrenton1Kings;
       10: Result := SBrenton2Kings;
       11: Result := SBrenton3Kings;
       12: Result := SBrenton4Kings;
+    end;
+  if (Result = '') and (Versification = bvCatholicDouay) then
+    case BookID of
+      6: Result := SDouayJoshua;
+      13: Result := SDouay1Paralipomenon;
+      14: Result := SDouay2Paralipomenon;
+      15: Result := SDouay1Esdras;
+      16: Result := SDouay2Esdras;
+      22: Result := SDouaySong;
+      23: Result := SDouayIsaiah;
+      24: Result := SDouayJeremiah;
+      26: Result := SDouayEzekiel;
+      28: Result := SDouayHosea;
+      31: Result := SDouayObadiah;
+      32: Result := SDouayJonah;
+      33: Result := SDouayMicah;
+      35: Result := SDouayHabakkuk;
+      36: Result := SDouayZephaniah;
+      37: Result := SDouayHaggai;
+      38: Result := SDouayZechariah;
+      39: Result := SDouayMalachi;
+      69: Result := SDouayTobias;
+      71: Result := SDouay1Maccabees;
+      72: Result := SDouay2Maccabees;
+      77: Result := SDouaySirach;
     end
   else if Versification in [bvLXXRahlfs, bvLXXSwete] then
     case BookID of

@@ -827,17 +827,18 @@ resourcestring
   SPanelLabelDestination1Idle = 'Destination 1 (F6 to work on it)';
   SPanelLabelDestination2Idle = 'Destination 2 (F6 to work on it)';
   SDest2EnableCaption = 'Use Reference 1 as &Destination 2';
-  SConvertToLXXMenu = 'Convert to &LXX...';
-  SConvertToLXXTitle = 'Convert to LXX';
-  SConvertToLXXChoose = 'Which LXX verse layout should the converted copy follow?' + LineEnding + LineEnding +
+  SConvertToLXXMenu = 'Convert to &LXX or Catholic verses...';
+  SConvertToLXXTitle = 'Convert verse layout';
+  SConvertToLXXChoose = 'Which Old Testament verse layout should the converted copy follow?' + LineEnding + LineEnding +
     'Rahlfs: Rahlfs-Hanhart (CATSS) numbering.' + LineEnding +
     'Swete: Swete''s Cambridge edition.' + LineEnding +
-    'Brenton: Brenton''s Greek and English edition.';
+    'Brenton: Brenton''s Greek and English edition.' + LineEnding +
+    'Catholic: the Douay-Rheims (Vulgate numbering).';
   SConvertToLXXSaveFilter = 'The Bible Maker project (*.tbm)|*.tbm|iBiblia project (*.bib)|*.bib';
   SConvertToLXXSameFile = 'Please choose a different file name so your original project stays untouched.';
-  SConvertToLXXSaveFirst = 'Save pending changes before converting a copy to the LXX?';
+  SConvertToLXXSaveFirst = 'Save pending changes before converting a copy?';
   SConvertToLXXSuccess = 'Saved %s copy (%d OT/Deuterocanon verses, %d matched from source, %d NT verses).' + LineEnding + LineEnding +
-    '%d verses have no place in this LXX numbering (for example verses the LXX does not have). Their text was added to the end of the verse before them, and the original rows are kept in the table pares_kjv_unplaced. Nothing was deleted or copied twice.' + LineEnding + LineEnding + 'Open the converted project now?';
+    '%d verses have no place in this numbering (for example verses the LXX does not have). Their text was added to the end of the verse before them, and the original rows are kept in the table pares_kjv_unplaced. Nothing was deleted or copied twice.' + LineEnding + LineEnding + 'Open the converted project now?';
   SConvertToLXXFailed = 'Could not convert the project to %s: %s';
   SLinkedMemoryMenu = '&Linked association memory...';
   SLinkedMemoryMenuCountFmt = '&Linked association memory (%d)...';
@@ -2371,10 +2372,12 @@ begin
     Exit;
 
   case QuestionDlg(SConvertToLXXTitle, SConvertToLXXChoose, mtConfirmation,
-    [mrYes, 'Rahlfs', mrNo, 'Swete', mrAll, 'Brenton', mrCancel], 0) of
+    [mrYes, 'Rahlfs', mrNo, 'Swete', mrAll, 'Brenton', mrYesToAll, 'Catholic',
+     mrCancel], 0) of
     mrYes: Target := bvLXXRahlfs;
     mrNo: Target := bvLXXSwete;
     mrAll: Target := bvLXXBrenton;
+    mrYesToAll: Target := bvCatholicDouay;
   else
     Exit;
   end;
@@ -2382,6 +2385,7 @@ begin
   case Target of
     bvLXXSwete: FileTag := '_LXX-Swete';
     bvLXXBrenton: FileTag := '_LXX-Brenton';
+    bvCatholicDouay: FileTag := '_Catholic-Douay';
   else
     FileTag := '_LXX-Rahlfs';
   end;
@@ -2435,7 +2439,7 @@ begin
   RecordProjectChange(TargetFile, 'Convert to ' + LayoutName,
     Format('Converted copy of %s to %s',
       [ExtractFileName(CurrentProject.Caminho), LayoutName]),
-    Format('%d OT/Deuterocanon verses (%d matched from source), %d NT verses, %d verses with no LXX place joined to the verse before',
+    Format('%d OT/Deuterocanon verses (%d matched from source), %d NT verses, %d verses with no place joined to the verse before',
       [TotalRahlfs, Matched, PreservedNT, Joined]));
 
   if MessageDlg(SConvertToLXXTitle,

@@ -6,7 +6,13 @@
 
 ## Version History
 
-### 0. Version 2.0.0.039 (2026-12-01) - Swete and Brenton Verse Layouts
+### 0. Version 2.0.0.040 (2026-12-01) - Catholic (Douay-Rheims) Verse Layout
+
+* New: Catholic (Douay-Rheims) Old Testament verse layout for new projects and for converted copies. It has the 46 books of the Douay-Rheims in its order and with its names (Josue, 1-4 Kings, Paralipomenon, Tobias, Ecclesiasticus, Machabees ...), and the Vulgate's chapters and verses: Psalm titles numbered as verses, Esther 10:4-16:24, Daniel 3:24-90, 13 and 14, and Baruch 6. Each verse is tied to its KJV or KJV Apocrypha verse with the STEPBible TVTMS rules, so KJV-numbered texts and modules load into the right verses.
+* Changed: the menu is now Convert to LXX or Catholic verses, with Rahlfs, Swete, Brenton and Catholic. Converting a KJV Brenton project to the Catholic layout loses and copies no Greek, English or link.
+* Tests: added CatholicProfile with hand-checked verses.
+
+### 0a. Version 2.0.0.039 (2026-12-01) - Swete and Brenton Verse Layouts
 
 * New: Swete and Brenton LXX verse layouts. File > New project offers KJV, LXX (Rahlfs), LXX (Swete) and LXX (Brenton) for the Old Testament. Each layout has its own books in its own order, its own chapter and verse numbers (lettered verses such as 3 Kingdoms 2:35a included) and the KJV verse each verse matches, so KJV-numbered texts and modules load into the right verses and exports still work.
 * Swete: 53 books and 29,410 verses as in Swete's edition (verse list of eliranwong/LXX-Swete-1930), each tied to its KJV verse from the Swete numbers marked in the SweteLXX+ module. Brenton: 53 books and 28,616 verses as in Brenton's edition (eBible.org's public-domain Brenton), in Brenton's book order, each tied to its KJV verse by Brenton's English wording.
