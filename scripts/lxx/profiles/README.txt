@@ -27,6 +27,14 @@ build_catholic.py DOUAY_RHEIMS_USFM_DIR TVTMS_TXT
   verses: the STEPBible TVTMS rules (CC BY 4.0) that fit this verse list
   (tvtms_rules.py, as scripts/lxx/build_map.py does for Rahlfs).
 
+build_orthodox.py APOSTOLIKI_DIAKONIA_ODT RAHLFS_WORK_DIR
+  verse list: the Apostoliki Diakonia Greek Old Testament (.odt) of the Greek
+  Orthodox Church. Each verse is matched to a Rahlfs verse by its Greek words,
+  and the KJV / KJV Apocrypha verses come from that match. Susanna, Bel and
+  Azariah are separate books, Psalm 151 is its own chapter, the Esther additions
+  are 1a-1r, and repeated verse numbers get letters (22, 22a). The two
+  duplicated Psalms (7 and 79) of the file are read once. Run it without -I.
+
 Swete and Brenton use the Rahlfs table for the Greek additions (Esther, Daniel 3, Psalm
 151) and the KJV Apocrypha verse counts of the SWORD KJVA versification
 (PySword canons, MIT; Timotheos app/lib/sword_canons.json) to tell which

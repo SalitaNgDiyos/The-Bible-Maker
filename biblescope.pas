@@ -7,7 +7,7 @@ interface
 type
   TEscopoTexto = (etOT, etNT, etONT, etNone);
   TBibleVersification = (bvKJV, bvLXXRahlfs, bvLXXSwete, bvLXXBrenton,
-    bvCatholicDouay);
+    bvCatholicDouay, bvOrthodox);
 
 implementation
 

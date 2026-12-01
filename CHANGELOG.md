@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.040 (2026-12-01) - Catholic (Douay-Rheims) Verse Layout
+### 0. Version 2.0.0.041 (2026-12-01) - Orthodox (Apostoliki Diakonia) Verse Layout
+
+* New: Orthodox Old Testament verse layout for new projects and for converted copies. It follows the Greek Orthodox (Apostoliki Diakonia) Septuagint: 53 books in its order, with 3 Kingdoms, 2 Esdras (Ezra), Susanna, Bel and the Dragon, the Prayer of Azariah and Psalm 151 as units of their own, and its Greek verse numbers and lettered verses. Each verse is tied to its KJV or KJV Apocrypha verse by matching its Greek with the Rahlfs text, so KJV-numbered texts and modules load into the right verses.
+* Changed: the menu is now Convert to LXX, Catholic or Orthodox verses, with Rahlfs, Swete, Brenton, Catholic and Orthodox. Converting a KJV Brenton project to the Orthodox layout loses and copies no Greek and no English. The few verses the Orthodox numbering has no place for join the end of the verse before and the whole old row is kept in the project (pares_kjv_unplaced).
+
+### 0a. Version 2.0.0.040 (2026-12-01) - Catholic (Douay-Rheims) Verse Layout
 
 * New: Catholic (Douay-Rheims) Old Testament verse layout for new projects and for converted copies. It has the 46 books of the Douay-Rheims in its order and with its names (Josue, 1-4 Kings, Paralipomenon, Tobias, Ecclesiasticus, Machabees ...), and the Vulgate's chapters and verses: Psalm titles numbered as verses, Esther 10:4-16:24, Daniel 3:24-90, 13 and 14, and Baruch 6. Each verse is tied to its KJV or KJV Apocrypha verse with the STEPBible TVTMS rules, so KJV-numbered texts and modules load into the right verses.
 * Changed: the menu is now Convert to LXX or Catholic verses, with Rahlfs, Swete, Brenton and Catholic. Converting a KJV Brenton project to the Catholic layout loses and copies no Greek, English or link.
