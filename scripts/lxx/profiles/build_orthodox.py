@@ -177,8 +177,34 @@ def read_edition(path):
                 lab, old = layout[key][-1]
                 layout[key][-1] = (lab, old + ' ' + x.strip())
     assert len(books) == len(EDITION_BOOKS), len(books)
+    fix_misprints(layout)
     # the text of the verses is kept in the layout only for the comparison
     return layout
+
+
+def fix_misprints(layout):
+    """A lettered number that stands in a gap of the numbering is a misprint
+    for the missing number: 8 6a 10 -> 8 9 10 (1 Maccabees 3:9), and
+    50 52 52a 53 -> 50 51 52 53 (1 Maccabees 3:51)."""
+    for key, verses in layout.items():
+        labels = [lab for lab, _ in verses]
+        have = set(labels)
+        for i, lab in enumerate(labels):
+            m = re.fullmatch(r'(\d+)a', lab)
+            if not m:
+                continue
+            prev = labels[i - 1] if i else ''
+            nxt = labels[i + 1] if i + 1 < len(labels) else ''
+            if prev.isdigit() and nxt.isdigit() and int(nxt) - int(prev) == 2 \
+                    and str(int(prev) + 1) not in have:
+                labels[i] = str(int(prev) + 1)
+                print('misprint corrected:', key, lab, '->', labels[i])
+            elif prev == m.group(1) and i >= 2 and labels[i - 2].isdigit() \
+                    and int(prev) - int(labels[i - 2]) == 2 and str(int(prev) - 1) not in have:
+                print('misprint corrected:', key, prev, lab, '->', str(int(prev) - 1), prev)
+                labels[i - 1], labels[i] = str(int(prev) - 1), prev
+            have = set(labels)
+        layout[key] = [(lab, txt) for lab, (_, txt) in zip(labels, verses)]
 
 
 # ------------------------------------------------------------ the Rahlfs text

@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.041 (2026-12-01) - Orthodox (Apostoliki Diakonia) Verse Layout
+### 0. Version 2.0.0.042 (2026-12-02) - Orthodox Verse Layout Misprints Corrected
+
+* Fixed: five verse numbers misprinted in the Apostoliki Diakonia edition now get their right numbers in the Orthodox layout: 1 Maccabees 3:9 (printed 6) and 3:51 (printed 52 twice), Exodus 38:26 (printed 2), Numbers 15:19 (printed 9) and Job 34:27 (printed 7). They were lettered verses (6a, 52a, 2a, 9a, 7a) before. The number of verses and their KJV verses are unchanged, so projects already converted keep their text and links.
+
+### 0a. Version 2.0.0.041 (2026-12-01) - Orthodox (Apostoliki Diakonia) Verse Layout
 
 * New: Orthodox Old Testament verse layout for new projects and for converted copies. It follows the Greek Orthodox (Apostoliki Diakonia) Septuagint: 53 books in its order, with 3 Kingdoms, 2 Esdras (Ezra), Susanna, Bel and the Dragon, the Prayer of Azariah and Psalm 151 as units of their own, and its Greek verse numbers and lettered verses. Each verse is tied to its KJV or KJV Apocrypha verse by matching its Greek with the Rahlfs text, so KJV-numbered texts and modules load into the right verses.
 * Changed: the menu is now Convert to LXX, Catholic or Orthodox verses, with Rahlfs, Swete, Brenton, Catholic and Orthodox. Converting a KJV Brenton project to the Orthodox layout loses and copies no Greek and no English. The few verses the Orthodox numbering has no place for join the end of the verse before and the whole old row is kept in the project (pares_kjv_unplaced).

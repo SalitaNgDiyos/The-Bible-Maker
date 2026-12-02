@@ -8,7 +8,7 @@ const
   ORTHODOX_OT_BOOK_COUNT = 53;
   ORTHODOX_OT_CHAPTER_COUNT = 1103;
   ORTHODOX_OT_VERSE_COUNT = 28627;
-  ORTHODOX_SPECIAL_LABEL_COUNT = 2050;
+  ORTHODOX_SPECIAL_LABEL_COUNT = 2044;
   ORTHODOX_KJV_OVERRIDE_COUNT = 6606;
 
   OrthodoxOTBookOrder: array[0..52] of SmallInt = (
@@ -1121,8 +1121,7 @@ const
     (BookID: 74; Chapter: 18; VerseCount: 24)
   );
 
-  OrthodoxSpecialLabels: array[0..2049] of TRahlfsVerseLabelDef = (
-    (BookID: 2; Chapter: 38; VerseIndex: 26; LabelText: '2a'),
+  OrthodoxSpecialLabels: array[0..2043] of TRahlfsVerseLabelDef = (
     (BookID: 3; Chapter: 2; VerseIndex: 4; LabelText: '5'),
     (BookID: 3; Chapter: 2; VerseIndex: 5; LabelText: '6'),
     (BookID: 3; Chapter: 2; VerseIndex: 6; LabelText: '7'),
@@ -1135,7 +1134,6 @@ const
     (BookID: 3; Chapter: 2; VerseIndex: 13; LabelText: '14'),
     (BookID: 3; Chapter: 2; VerseIndex: 14; LabelText: '15'),
     (BookID: 3; Chapter: 2; VerseIndex: 15; LabelText: '16'),
-    (BookID: 4; Chapter: 15; VerseIndex: 19; LabelText: '9a'),
     (BookID: 5; Chapter: 2; VerseIndex: 10; LabelText: '13'),
     (BookID: 5; Chapter: 2; VerseIndex: 11; LabelText: '14'),
     (BookID: 5; Chapter: 2; VerseIndex: 12; LabelText: '15'),
@@ -2134,7 +2132,6 @@ const
     (BookID: 18; Chapter: 2; VerseIndex: 15; LabelText: '11'),
     (BookID: 18; Chapter: 2; VerseIndex: 16; LabelText: '12'),
     (BookID: 18; Chapter: 2; VerseIndex: 17; LabelText: '13'),
-    (BookID: 18; Chapter: 34; VerseIndex: 27; LabelText: '7a'),
     (BookID: 18; Chapter: 35; VerseIndex: 6; LabelText: '7'),
     (BookID: 18; Chapter: 35; VerseIndex: 7; LabelText: '8'),
     (BookID: 18; Chapter: 35; VerseIndex: 8; LabelText: '9'),
@@ -2968,9 +2965,6 @@ const
     (BookID: 26; Chapter: 40; VerseIndex: 46; LabelText: '47'),
     (BookID: 26; Chapter: 40; VerseIndex: 47; LabelText: '48'),
     (BookID: 26; Chapter: 40; VerseIndex: 48; LabelText: '49'),
-    (BookID: 71; Chapter: 3; VerseIndex: 9; LabelText: '6a'),
-    (BookID: 71; Chapter: 3; VerseIndex: 51; LabelText: '52'),
-    (BookID: 71; Chapter: 3; VerseIndex: 52; LabelText: '52a'),
     (BookID: 74; Chapter: 1; VerseIndex: 9; LabelText: '10'),
     (BookID: 74; Chapter: 1; VerseIndex: 10; LabelText: '11'),
     (BookID: 74; Chapter: 1; VerseIndex: 11; LabelText: '12'),

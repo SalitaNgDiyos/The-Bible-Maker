@@ -224,6 +224,9 @@ begin
   CheckProfile(bvOrthodox, 17, 1, '1a', '83,11,2');      // Esther's additions
   CheckProfile(bvOrthodox, 17, 1, '1', '17,1,1');
   CheckProfile(bvOrthodox, 79, 1, '1', '78,6,1');
+  CheckProfile(bvOrthodox, 71, 3, '9', '71,3,9');        // printed "6" in the edition
+  CheckProfile(bvOrthodox, 71, 3, '51', '71,3,51');      // printed "52" twice
+  CheckProfile(bvOrthodox, 2, 38, '26', '2,38,8');       // the laver; printed "2"
   AssertEquals('Nehemiah after Ezra', ProfileBookOrderIndex(bvOrthodox, 15) + 1,
     ProfileBookOrderIndex(bvOrthodox, 16));
   AssertEquals('Susanna before Daniel', ProfileBookOrderIndex(bvOrthodox, 81) + 1,
