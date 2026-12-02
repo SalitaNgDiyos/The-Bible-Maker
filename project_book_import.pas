@@ -37,6 +37,7 @@ type
     ApocryphaInfo: string;       // "67=Tobit;68=Judith" for new books
     ApocryphaOrder: string;      // "69,67": the order in the imported file
     Summary: string;             // books, for the review page
+    Unplaced: string;            // verses of the file with no row (readable refs)
     constructor Create;
     destructor Destroy; override;
     { True when the project file needs new rows first. }

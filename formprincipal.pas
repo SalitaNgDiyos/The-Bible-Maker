@@ -5725,11 +5725,20 @@ begin
       ]);
       { The verse-by-verse Before/After block lets the change tracker show a
         diff for every verse the book changed, not only a general comment. }
+      if Request.Unplaced <> '' then
+        ReqDetails := ReqDetails + LineEnding +
+          'Verses of the file with no row in this project (not placed): ' +
+          Request.Unplaced;
       if AppliedDiffs[Index] <> '' then
         ReqDetails := ReqDetails + LineEnding + LineEnding + AppliedDiffs[Index];
       CurrentProject.LogProjectChange(CategoryName, ReqSummary, ReqDetails);
     end;
 
+    for Index := 0 to Requests.Count - 1 do
+      if TBookImportRequest(Requests[Index]).Unplaced <> '' then
+        Errors := Errors + LineEnding +
+          'Not placed (no row in this project): ' +
+          TBookImportRequest(Requests[Index]).Unplaced;
     CurrentProject.RefreshUI;
     UpdateCommandUI;
     if Errors <> '' then

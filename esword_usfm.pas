@@ -74,6 +74,14 @@ resourcestring
   SLegacyJetESwordModuleError = 'This .bbl file uses the legacy e-Sword 7/8 MS Access (Jet) format. Please convert it to .bblx or .bbli using the e-Sword Module Converter first.';
   SInvalidESwordDatabaseError = 'The selected file is not a valid non-encrypted e-Sword SQLite Bible module.';
 
+var
+  { When True, a USFM/USFX verse whose number is beyond the KJV length of its
+    chapter (e.g. Rahlfs Gen 32:33, Exo 7:26-29) is kept as its own verse in
+    the extra-verse list instead of being joined onto the KJV last verse.
+    Book import sets it for projects laid out by a non-KJV profile, where
+    \v N is the row position. Zero-initialised (False). }
+  USFMKeepOverflowVerses: Boolean;
+
 implementation
 
 uses
@@ -4031,7 +4039,9 @@ var
       Exit;
 
     Inc(nonEmptyCount);
-    if (curBook <= 66) and (curChap >= 1) and (curChap <= ESwordChaptersPerBook[curBook]) then
+    if (curBook <= 66) and (curChap >= 1) and (curChap <= ESwordChaptersPerBook[curBook]) and
+       not (USFMKeepOverflowVerses and
+            (curVerse > ESwordVersesPerChapter[ESwordBookChapterStart[curBook] + curChap - 1])) then
     begin
       lineIdx := GetCanonicalONTLineIndex(curBook, curChap, curVerse, maxV);
       if lineIdx >= 0 then
@@ -4050,7 +4060,7 @@ var
         lastChap := curChap;
       end;
     end
-    else if ((curBook <= 66) and (curChap > ESwordChaptersPerBook[curBook])) or ((curBook >= 67) and (curBook <= 150)) then
+    else if ((curBook <= 66) and (curChap >= 1) and ((curChap > ESwordChaptersPerBook[curBook]) or USFMKeepOverflowVerses)) or ((curBook >= 67) and (curBook <= 150)) then
     begin
       if (curBook <= 39) or (curBook >= 67) then
         hasOT := True
@@ -4550,7 +4560,9 @@ var
       Exit;
 
     Inc(nonEmptyCount);
-    if (curBook <= 66) and (curChap >= 1) and (curChap <= ESwordChaptersPerBook[curBook]) then
+    if (curBook <= 66) and (curChap >= 1) and (curChap <= ESwordChaptersPerBook[curBook]) and
+       not (USFMKeepOverflowVerses and
+            (curVerse > ESwordVersesPerChapter[ESwordBookChapterStart[curBook] + curChap - 1])) then
     begin
       lineIdx := GetCanonicalONTLineIndex(curBook, curChap, curVerse, maxV);
       if lineIdx >= 0 then
@@ -4569,7 +4581,7 @@ var
         usfxLastChap := curChap;
       end;
     end
-    else if ((curBook <= 66) and (curChap > ESwordChaptersPerBook[curBook])) or ((curBook >= 67) and (curBook <= 150)) then
+    else if ((curBook <= 66) and (curChap >= 1) and ((curChap > ESwordChaptersPerBook[curBook]) or USFMKeepOverflowVerses)) or ((curBook >= 67) and (curBook <= 150)) then
     begin
       if (curBook <= 39) or (curBook >= 67) then
         hasOT := True

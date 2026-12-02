@@ -94,7 +94,7 @@ uses
   Math, Types, LazUTF8, LMessages, LCLType, LCLIntf, KMemo, KEditCommon,
   KFunctions, KGraphics, ui_style, unitskins, bible_versification,
   apocrypha_books, bible_archive, bible_document_reader, module_conversion,
-  esword_usfm;
+  esword_usfm, lxx_rahlfs_versification, project_change_log;
 
 type
   TRefEntry = record
@@ -1785,7 +1785,30 @@ begin
   end;
 end;
 
-function RunBookImportDialog(AOwner: TComponent; AProject: TProject;
+var
+  { readable references of the file's verses that have no row in the project,
+    filled by RunBookImportDialogInner }
+  NoPlaceRefs: TStringList;
+
+function UnplacedList(Refs: TStrings; MaxShown: Integer): string;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to Refs.Count - 1 do
+  begin
+    if I >= MaxShown then
+    begin
+      Result := Result + Format(', ... (%d more)', [Refs.Count - MaxShown]);
+      Break;
+    end;
+    if Result <> '' then
+      Result := Result + ', ';
+    Result := Result + Refs[I];
+  end;
+end;
+
+function RunBookImportDialogInner(AOwner: TComponent; AProject: TProject;
   TextType: TTipoTextoBiblico; const TextName: string; Kind: TBookImportKind;
   out Request: TBookImportRequest): Boolean;
 var
@@ -1954,6 +1977,7 @@ begin
     Count := 0;
     Identical := 0;
     NoPlace := 0;
+    NoPlaceRefs.Clear;
     for I := 0 to Source.VerseCount - 1 do
     begin
       Verse := Source.Verses[I];
@@ -1968,6 +1992,7 @@ begin
         if not HasRow then
         begin
           Inc(NoPlace);
+          NoPlaceRefs.Add(FormatReadableVerseRef(MappedRef));
           Continue;
         end;
         ProjectValue := ProjectTexts[PtrInt(ProjectRefs.Objects[RowIndex])];
@@ -1988,6 +2013,7 @@ begin
               (Verse.Verse > BibleVerseCount(MappedB, Verse.Chapter)))) then
           begin
             Inc(NoPlace);
+            NoPlaceRefs.Add(FormatReadableVerseRef(MappedRef));
             Continue;
           end;
         end;
@@ -2034,7 +2060,10 @@ begin
         InfoText := InfoText + LineEnding + Format(SBookImportIdentical, [Identical]);
     end;
     if NoPlace > 0 then
-      InfoText := InfoText + LineEnding + Format(SBookImportNoProjectRows, [NoPlace]);
+    begin
+      InfoText := InfoText + LineEnding + Format(SBookImportNoProjectRows, [NoPlace]) +
+        LineEnding + '  ' + UnplacedList(NoPlaceRefs, 40);
+    end;
     if Source.UnplacedVerses > 0 then
       InfoText := InfoText + LineEnding +
         Format(SBookImportUnplaced, [Source.UnplacedVerses]);
@@ -2088,6 +2117,8 @@ begin
       for I := 0 to Indexes.Count - 1 do
       begin
         Request.Refs.Add(Entries[Indexes[I]].Ref);
+        if (I = 0) and (NoPlaceRefs.Count > 0) then
+          Request.Unplaced := UnplacedList(NoPlaceRefs, MaxInt);
         Request.Texts.Add(Entries[Indexes[I]].Text);
         Inc(BookSelected[Entries[Indexes[I]].Book]);
       end;
@@ -2150,6 +2181,28 @@ begin
     ProjectRefs.Free;
     ProjectTexts.Free;
     Source.Free;
+  end;
+end;
+
+{ For a project laid out by a non-KJV profile (lxx_rahlfs), USFM/USFX \v N is
+  the row position, so verses beyond the KJV length of a chapter must stay
+  separate verses (they were joined onto the KJV last verse before). }
+function RunBookImportDialog(AOwner: TComponent; AProject: TProject;
+  TextType: TTipoTextoBiblico; const TextName: string; Kind: TBookImportKind;
+  out Request: TBookImportRequest): Boolean;
+var
+  OldKeep: Boolean;
+begin
+  OldKeep := USFMKeepOverflowVerses;
+  USFMKeepOverflowVerses := Assigned(AProject) and
+    IsProfileVersification(AProject.Versification);
+  NoPlaceRefs := TStringList.Create;
+  try
+    Result := RunBookImportDialogInner(AOwner, AProject, TextType, TextName,
+      Kind, Request);
+  finally
+    FreeAndNil(NoPlaceRefs);
+    USFMKeepOverflowVerses := OldKeep;
   end;
 end;
 
