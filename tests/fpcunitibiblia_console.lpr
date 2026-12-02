@@ -74,6 +74,7 @@ uses
   project_creation_staging_test,
   default_verse_mode_test,
   project_apply_verse_texts_log_test,
+  project_backup_test,
   localization_test,
   ui_identity_test,
   performance_debug_test,
