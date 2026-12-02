@@ -6,11 +6,16 @@
 
 ## Version History
 
-### 0. Version 2.0.0.045 (2026-12-02) - Restore No Longer Deletes the Backup It Is About to Unpack
+### 0. Version 2.0.0.046 (2026-12-02) - Rahlfs-Only Verses Import Into Their Own Rows
+
+* Fixed: in a project laid out by the LXX (Rahlfs) verse numbering, replacing or adding a book from a USFM or USFX file joined every verse beyond the KJV length of its chapter onto the previous verse. For example, Rahlfs Gen 32:33 was glued onto 32:32, and Exodus 7:26 to 7:29 would have been glued onto 7:25. Each verse number in the file now goes to its own row. Projects with KJV numbering keep the old behaviour.
+* New: verses of the imported file that have no row in the project are now listed by reference, in the import dialog, in the message after the import and in the change tracker, instead of only being counted.
+
+### 0a. Version 2.0.0.045 (2026-12-02) - Restore No Longer Deletes the Backup It Is About to Unpack
 
 * Fixed: restoring a project could fail with a misleading message that the zip file does not contain a project. Automatic backups keep only the newest 2, and the safety copy made just before a restore counted as one of them, so it could delete the older backup you were restoring before it was unpacked. The safety copy before a restore is now a kept backup that is never deleted automatically. A backup file that no longer exists now says so, instead of claiming it holds no project.
 
-### 0a. Version 2.0.0.044 (2026-12-02) - Book Replacements Show a Verse-by-Verse Diff in the Change Tracker
+### 0b. Version 2.0.0.044 (2026-12-02) - Book Replacements Show a Verse-by-Verse Diff in the Change Tracker
 
 * New: when you replace or add a book, the project change tracker now lists every verse that changed with its old text and its new text side by side, old words in red and new words in green, the same diff it already showed for single-verse saves. Before, it only said that a book was replaced. Verses whose text did not change are left out and counted. A big book shows its first 100 changed verses, with Show 200 more and Show all verses buttons under the list. Find and Replace in project, and its Undo and Redo, are listed the same way.
 * Fixed: the tracker cut the details of every entry at about 1,000 characters when it read them back, so long entries (several saved verses, for example) were clipped. They now show in full.
