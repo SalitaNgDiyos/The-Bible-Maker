@@ -15,6 +15,7 @@ type
     procedure TestContinuationPIVersesStayInlineInUSFMAndUSFX;
     procedure TestUSFMImportPreservesPFAndRoundTripsQuotesAndMidVerseM;
     procedure TestUSFXRoundTripPreservesHeadingsParagraphsIndentsAndPF;
+    procedure TestUSFMChapterOpeningParagraphKeepsPF;
   end;
 
 implementation
@@ -251,7 +252,7 @@ begin
     V3 := Modulo[2];
     V4 := Modulo[3];
 
-    AssertTrue('v1 should not have redundant leading <PF>: ' + V1, Pos('<PF>', Copy(V1, 1, 8)) = 0);
+    AssertTrue('v1 (the \p that opens the chapter) should start with <PF>: ' + V1, Pos('<PF>And Noah said,', V1) = 1);
     AssertTrue('v1 mid-verse \p should emit <CM><PF>": ' + V1, Pos('<CM><PF>"Blessed be the Lord."', V1) > 0);
     AssertTrue('v1 mid-verse \m after \p should emit <CM><PF0>: ' + V1, Pos('<CM><PF0>And he rested.', V1) > 0);
     AssertTrue('v1 should end with <CM> before \pi1: ' + V1, AnsiEndsStr('<CM>', V1));
@@ -353,6 +354,80 @@ begin
     Modulo.Free;
     OutRefs.Free;
     OutVerses.Free;
+    if DirectoryExists(TempDir) then
+      DeleteDirectory(TempDir, False);
+  end;
+end;
+
+procedure TUSFMUSFXParagraphExportTest.TestUSFMChapterOpeningParagraphKeepsPF;
+var
+  UsfmIn, Modulo, Again, OutRefs: TStringList;
+  Extra: TESwordExtraVerseArray;
+  TempDir, InFile, OutFile, ApocInfo, ErrMsg: string;
+  HasOT, HasNT: Boolean;
+begin
+  TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'tbm-usfm-chap-pf-' + IntToStr(GetTickCount64);
+  ForceDirectories(TempDir);
+  UsfmIn := TStringList.Create;
+  Modulo := TStringList.Create;
+  Again := TStringList.Create;
+  OutRefs := TStringList.Create;
+  try
+    UsfmIn.Add('\id GEN Genesis');
+    UsfmIn.Add('\usfm 3.0');
+    UsfmIn.Add('\c 1');
+    UsfmIn.Add('\p');
+    UsfmIn.Add('\v 1 In the beginning.');
+    UsfmIn.Add('\v 2 And the earth.');
+    UsfmIn.Add('\c 2');
+    UsfmIn.Add('\s1 The seventh day');
+    UsfmIn.Add('\p');
+    UsfmIn.Add('\v 1 Thus the heavens.');
+    UsfmIn.Add('\c 3');
+    UsfmIn.Add('\pi1');
+    UsfmIn.Add('\v 1 "Speak to the people."');
+
+    InFile := IncludeTrailingPathDelimiter(TempDir) + '01-GEN.usfm';
+    UsfmIn.SaveToFile(InFile);
+    USFMSingleFileOnly := True;
+    try
+      AssertTrue('LoadUSFMBibleWithApocrypha failed: ' + ErrMsg,
+        TESwordModule.LoadUSFMBibleWithApocrypha(InFile, Modulo, Extra, ApocInfo, HasOT, HasNT, ErrMsg));
+    finally
+      USFMSingleFileOnly := False;
+    end;
+
+    AssertTrue('1:1 opens chapter 1 with <PF>: ' + Modulo[0], Pos('<PF>In the beginning.', Modulo[0]) = 1);
+    AssertTrue('1:2 has no paragraph of its own: ' + Modulo[1], Pos('<PF>', Modulo[1]) = 0);
+    AssertTrue('2:1 keeps the heading, then <PF>: ' + Modulo[31],
+      Pos('<TS1>The seventh day<Ts><PF>Thus the heavens.', Modulo[31]) = 1);
+    AssertTrue('3:1 opens with <PI1><PF>: ' + Modulo[56], Pos('<PI1><PF>"Speak to the people."', Modulo[56]) = 1);
+
+    OutRefs.Add('1,1,1'); Again.Add(Modulo[0]);
+    OutRefs.Add('1,1,2'); Again.Add(Modulo[1]);
+    OutRefs.Add('1,2,1'); Again.Add(Modulo[31]);
+    OutRefs.Add('1,3,1'); Again.Add(Modulo[56]);
+    OutFile := IncludeTrailingPathDelimiter(TempDir) + 'out' + PathDelim + '01-GEN.usfm';
+    ForceDirectories(ExtractFilePath(OutFile));
+    TESwordModule.ExportUSFMBible(Again, OutRefs, OutFile, 'title=Test', True, False);
+    Modulo.Clear;
+    USFMSingleFileOnly := True;
+    try
+      AssertTrue('re-import failed: ' + ErrMsg,
+        TESwordModule.LoadUSFMBibleWithApocrypha(OutFile, Modulo, Extra, ApocInfo, HasOT, HasNT, ErrMsg));
+    finally
+      USFMSingleFileOnly := False;
+    end;
+    AssertEquals('round trip 1:1', Again[0], Modulo[0]);
+    AssertEquals('round trip 1:2', Again[1], Modulo[1]);
+    AssertEquals('round trip 2:1', Again[2], Modulo[31]);
+    AssertEquals('round trip 3:1', Again[3], Modulo[56]);
+  finally
+    OutRefs.Free;
+    Again.Free;
+    Modulo.Free;
+    UsfmIn.Free;
     if DirectoryExists(TempDir) then
       DeleteDirectory(TempDir, False);
   end;
