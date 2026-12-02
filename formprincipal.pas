@@ -5604,6 +5604,7 @@ var
   ProjectFile, ErrorMessage, Errors: string;
   OldScope: TEscopoTexto;
   AppliedCounts: array of Integer;
+  AppliedDiffs: array of string;
   BookTextLabel, CategoryName, ReqSummary, ReqDetails: string;
 begin
   if not Assigned(Requests) then
@@ -5662,6 +5663,7 @@ begin
     Total := 0;
     Errors := '';
     SetLength(AppliedCounts, Requests.Count);
+    SetLength(AppliedDiffs, Requests.Count);
     CurrentProject.BeginChangeLogBatch;
     try
       FormPleaseWait.BeginOperation(Self, SAddBooksTitle, SAddBooksProgress, 1, '');
@@ -5674,6 +5676,8 @@ begin
             TTipoTextoBiblico(Request.TextIndex), Request.KeepAssociations,
             FormPleaseWait.ProgressBar1, ErrorMessage);
           AppliedCounts[Index] := Applied;
+          AppliedDiffs[Index] :=
+            CurrentProject.LastApplyChangeDetails(TTipoTextoBiblico(Request.TextIndex));
           Inc(Total, Applied);
           if ErrorMessage <> '' then
             Errors := Errors + LineEnding + ErrorMessage;
@@ -5716,6 +5720,10 @@ begin
       ReqDetails := Format('Source file: %s' + LineEnding + 'Keep associations: %s', [
         Request.FileName, BoolToStr(Request.KeepAssociations, True)
       ]);
+      { The verse-by-verse Before/After block lets the change tracker show a
+        diff for every verse the book changed, not only a general comment. }
+      if AppliedDiffs[Index] <> '' then
+        ReqDetails := ReqDetails + LineEnding + LineEnding + AppliedDiffs[Index];
       CurrentProject.LogProjectChange(CategoryName, ReqSummary, ReqDetails);
     end;
 

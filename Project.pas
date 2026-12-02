@@ -250,6 +250,10 @@ type
     FDefaultVerseModeTransitionTargetReference: string;
     FSaveProjectObserverSuppressionDepth: Integer;
     FChangeLogSuppressDepth: Integer;
+    { Before/After lines of the verses changed by the latest ApplyVerseTexts
+      call, in the change-log details format (see LastApplyChangeDetails). }
+    FLastApplyLines: TStringList;
+    FLastApplyChanged, FLastApplyTotal: Integer;
     FLastLoadedReferenceID: string;
     FVerseLoadGeneration: QWord;
     FLastAutomaticSuggestionGeneration: QWord;
@@ -489,6 +493,12 @@ type
       as the whole-text import does. Returns the number of verses set. }
     function ApplyVerseTexts(Refs, Texts: TStrings; texto: TTipoTextoBiblico;
       replace: Boolean; pb: TProgressBar; out ErrorMessage: string): Integer;
+    { The verse-by-verse Before/After block of the latest ApplyVerseTexts call,
+      for the change log. Empty when no verse text actually changed. }
+    function LastApplyChangeDetails(texto: TTipoTextoBiblico): string;
+    { Base details followed by the block above (when there is one). }
+    function WithLastApplyChanges(const Base: string;
+      texto: TTipoTextoBiblico): string;
     procedure SuggestAssociationStatistical;
     procedure SuggestAssociation;
     procedure SuggestAssociationAI;
@@ -3817,12 +3827,31 @@ function TProject.ApplyVerseTexts(Refs, Texts: TStrings;
 var
   Wanted: TStringList;
   Index, Done: Integer;
-  RowReference, VerseError: string;
+  RowReference, VerseError, OldVerseText, NewVerseText, FieldLabel: string;
   OriginalScrollEventsEnabled, OriginalExporting: Boolean;
   LastPulse: QWord;
+
+  function LogValue(const V: string): string;
+  const
+    MaxChars = 4000;
+  begin
+    if V = '' then
+      Exit('(empty)');
+    Result := StringReplace(StringReplace(V, #13, ' ', [rfReplaceAll]),
+      #10, ' ', [rfReplaceAll]);
+    if Length(Result) > MaxChars then
+      Result := Copy(Result, 1, MaxChars) +
+        Format(' ... [truncated, %d chars total]', [Length(V)]);
+  end;
+
 begin
   Result := 0;
   ErrorMessage := '';
+  if FLastApplyLines = nil then
+    FLastApplyLines := TStringList.Create;
+  FLastApplyLines.Clear;
+  FLastApplyChanged := 0;
+  FLastApplyTotal := 0;
   if (Refs = nil) or (Texts = nil) or (Refs.Count = 0) then
     Exit;
   CancelDefaultVerseModeRequest;
@@ -3855,6 +3884,7 @@ begin
         if Index >= 0 then
         begin
           Inc(Done);
+          OldVerseText := FPersistence.CurrentText(FACamposTexto[texto]);
           if not TrySetVerseText(Texts[PtrInt(Wanted.Objects[Index])], texto,
             replace, VerseError) then
           begin
@@ -3864,6 +3894,23 @@ begin
             Break;
           end;
           Inc(Result);
+          Inc(FLastApplyTotal);
+          NewVerseText := FPersistence.CurrentText(FACamposTexto[texto]);
+          if NewVerseText <> OldVerseText then
+          begin
+            case texto of
+              tbDestino: FieldLabel := 'Destination text';
+              tbConsulta1: FieldLabel := 'Reference 1 text';
+              tbConsulta2: FieldLabel := 'Reference 2 text';
+            else
+              FieldLabel := 'Source text';
+            end;
+            Inc(FLastApplyChanged);
+            FLastApplyLines.Add(Format('  - %s (%s):', [
+              FormatReadableVerseRef(RowReference), FieldLabel]));
+            FLastApplyLines.Add('      Before: ' + LogValue(OldVerseText));
+            FLastApplyLines.Add('      After:  ' + LogValue(NewVerseText));
+          end;
           if Assigned(pb) and (GetTickCount64 - LastPulse > 150) then
           begin
             pb.Position := Done;
@@ -3884,6 +3931,28 @@ begin
   finally
     Wanted.Free;
   end;
+end;
+
+function TProject.LastApplyChangeDetails(texto: TTipoTextoBiblico): string;
+begin
+  Result := '';
+  if (FLastApplyLines = nil) or (FLastApplyChanged = 0) then
+    Exit;
+  Result := Format('Verses changed (%d of %d applied, %d already identical):',
+    [FLastApplyChanged, FLastApplyTotal, FLastApplyTotal - FLastApplyChanged]) +
+    LineEnding + TrimRight(FLastApplyLines.Text);
+end;
+
+function TProject.WithLastApplyChanges(const Base: string;
+  texto: TTipoTextoBiblico): string;
+var
+  Block: string;
+begin
+  Block := LastApplyChangeDetails(texto);
+  if Block = '' then
+    Result := Base
+  else
+    Result := Base + LineEnding + LineEnding + Block;
 end;
 
 function TProject.CurrentViewsMatchPersistence: Boolean;
@@ -5547,6 +5616,7 @@ end;
 
 destructor TProject.Destroy;
 begin
+  FreeAndNil(FLastApplyLines);
   if Assigned(FAIManager) then
   begin
     if Assigned(FrmAIProcessing) then
