@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.042 (2026-12-02) - Orthodox Verse Layout Misprints Corrected
+### 0. Version 2.0.0.043 (2026-12-02) - Chapter Opening Paragraphs Keep Their First-Line Indent
+
+* Fixed: when a USFM or USFX file is imported, the paragraph that opens a chapter now keeps its first-line indent (<PF>), like every other paragraph. Before, the first verse of every chapter came in flush left. A chapter that opens with indented speech keeps <PI1><PF>, and a heading before the paragraph stays in front of it. Exporting and importing again gives back the same text.
+
+### 0a. Version 2.0.0.042 (2026-12-02) - Orthodox Verse Layout Misprints Corrected
 
 * Fixed: five verse numbers misprinted in the Apostoliki Diakonia edition now get their right numbers in the Orthodox layout: 1 Maccabees 3:9 (printed 6) and 3:51 (printed 52 twice), Exodus 38:26 (printed 2), Numbers 15:19 (printed 9) and Job 34:27 (printed 7). They were lettered verses (6a, 52a, 2a, 9a, 7a) before. The number of verses and their KJV verses are unchanged, so projects already converted keep their text and links.
 

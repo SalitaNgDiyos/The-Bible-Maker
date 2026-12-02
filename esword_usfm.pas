@@ -4364,8 +4364,7 @@ begin
         else if USFMParagraphTags(marker, paraBound, paraPI) then
         begin
           // paragraph / poetry / list / table row
-          if (marker = 'p') and (curVerse = 0) and ((lastBook <> curBook) or (lastChap <> curChap)) then
-            paraPI := '';
+          // a \p that opens a chapter keeps its first-line indent (<PF>), like every other \p
           if (marker = 'm') and (curVerse > 0) and curHasText then
           begin
             if activeParaMode = 1 then
@@ -4890,8 +4889,7 @@ begin
           end;
           if USFMParagraphTags(sfmAttr, usfxParaBound, usfxParaPI) then
           begin
-            if (sfmAttr = 'p') and (not inVerse) and ((usfxLastBook <> curBook) or (usfxLastChap <> curChap)) then
-              usfxParaPI := '';
+            // a <p> that opens a chapter keeps its first-line indent (<PF>), like every other <p>
             if (sfmAttr = 'm') and inVerse and (Trim(StripAllXMLTags(curVerseBuf)) <> '') then
             begin
               if usfxParaMode = 1 then
