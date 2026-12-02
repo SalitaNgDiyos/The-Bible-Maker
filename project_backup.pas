@@ -75,6 +75,7 @@ const
 resourcestring
   SBackupNoProject = 'The project file does not exist: %s';
   SBackupNoFolder = 'The backup folder does not exist: %s';
+  SBackupFileMissing = 'This backup file no longer exists (automatic backups keep only the newest %d, so older ones are deleted): %s';
   SBackupNotAProject = 'This zip file does not contain a The Bible Maker project: %s';
   SBackupExtractFailed = 'The project could not be unpacked from %s';
   SBackupDestinationExists = 'A file already exists at %s';
@@ -473,6 +474,8 @@ var
   UnZip: TUnZipper;
   Files: TStringList;
 begin
+  if not FileExists(ZipFile) then
+    raise Exception.CreateFmt(SBackupFileMissing, [AUTO_BACKUPS_KEPT, ZipFile]);
   EntryName := ZippedProjectName(ZipFile);
   if EntryName = '' then
     raise Exception.CreateFmt(SBackupNotAProject, [ZipFile]);

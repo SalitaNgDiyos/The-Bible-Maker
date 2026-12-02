@@ -4958,8 +4958,11 @@ begin
   Description := DescribeBackup(ZipFile);
 
   { 1. back up the project as it is now, so the restore can be undone }
+  { Not an automatic (rotating) backup: automatic ones keep only the newest
+    few, so this safety copy could push the very backup being restored out
+    of the folder before it is unpacked. }
   if not BackUpProject(CurrentProject, Format(SRestoreSafetyNote, [Description]),
-    True, True, SafetyBackup) then
+    False, True, SafetyBackup) then
   begin
     if SafetyBackup <> '' then
       MessageDlg(SRestoreTitle, Format(SRestoreSafetyFailed, [SafetyBackup]),
