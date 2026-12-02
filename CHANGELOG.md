@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.043 (2026-12-02) - Chapter Opening Paragraphs Keep Their First-Line Indent
+### 0. Version 2.0.0.044 (2026-12-02) - Book Replacements Show a Verse-by-Verse Diff in the Change Tracker
+
+* New: when you replace or add a book, the project change tracker now lists every verse that changed with its old text and its new text side by side, old words in red and new words in green, the same diff it already showed for single-verse saves. Before, it only said that a book was replaced. Verses whose text did not change are left out and counted. A big book shows its first 100 changed verses, with Show 200 more and Show all verses buttons under the list. Find and Replace in project, and its Undo and Redo, are listed the same way.
+* Fixed: the tracker cut the details of every entry at about 1,000 characters when it read them back, so long entries (several saved verses, for example) were clipped. They now show in full.
+
+### 0a. Version 2.0.0.043 (2026-12-02) - Chapter Opening Paragraphs Keep Their First-Line Indent
 
 * Fixed: when a USFM or USFX file is imported, the paragraph that opens a chapter now keeps its first-line indent (<PF>), like every other paragraph. Before, the first verse of every chapter came in flush left. A chapter that opens with indented speech keeps <PI1><PF>, and a heading before the paragraph stays in front of it. Exporting and importing again gives back the same text.
 

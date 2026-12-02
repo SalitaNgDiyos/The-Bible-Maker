@@ -225,11 +225,11 @@ begin
 
       if MaxEntries > 0 then
         Query.SQL.Text :=
-          'SELECT id, changed_at, category, summary, coalesce(details, '''') AS details ' +
+          'SELECT id, changed_at, category, summary, details ' +
           'FROM change_log ORDER BY id DESC LIMIT ' + IntToStr(MaxEntries)
       else
         Query.SQL.Text :=
-          'SELECT id, changed_at, category, summary, coalesce(details, '''') AS details ' +
+          'SELECT id, changed_at, category, summary, details ' +
           'FROM change_log ORDER BY id DESC';
 
       Query.Open;

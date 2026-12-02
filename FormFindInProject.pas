@@ -1837,7 +1837,9 @@ begin
             FMatches[TargetIdx].FormattedRef,
             GetScopeDisplayName
           ]),
-          Format('Find: %s | Replace: %s', [FFindCombo.Text, FReplaceCombo.Text]));
+          FProject.WithLastApplyChanges(
+            Format('Find: %s | Replace: %s', [FFindCombo.Text, FReplaceCombo.Text]),
+            TextType));
         FProject.SaveProject;
         SetLength(FRedoStack, 0);
         PushUndoSnapshot(Snap);
@@ -1984,9 +1986,11 @@ begin
           Format('Replaced %d occurrence(s) across %d verse(s) in %s (%s)', [
             TotalOcc, Applied, GetScopeDisplayName, GetRangeDisplayName
           ]),
-          Format('Find: %s | Replace: %s | Keep associations: %s', [
-            FFindCombo.Text, FReplaceCombo.Text, BoolToStr(FKeepAssocCheck.Checked, True)
-          ]));
+          FProject.WithLastApplyChanges(
+            Format('Find: %s | Replace: %s | Keep associations: %s', [
+              FFindCombo.Text, FReplaceCombo.Text,
+              BoolToStr(FKeepAssocCheck.Checked, True)
+            ]), TextType));
         FProject.SaveProject;
         SetLength(FRedoStack, 0);
         PushUndoSnapshot(Snap);
@@ -2055,7 +2059,9 @@ begin
       begin
         FProject.LogProjectChange('Find & Replace Undo',
           Format('Undid %s (%d verse(s) restored)', [Snap.Description, Applied]),
-          'Restored pre-replacement verse texts from Find & Replace Undo history.');
+          FProject.WithLastApplyChanges(
+            'Restored pre-replacement verse texts from Find & Replace Undo history.',
+            Snap.TextType));
         FProject.SaveProject;
       end;
     finally
@@ -2124,7 +2130,9 @@ begin
       begin
         FProject.LogProjectChange('Find & Replace Redo',
           Format('Redid %s (%d verse(s) updated)', [Snap.Description, Applied]),
-          'Re-applied replacement from Find & Replace Redo history.');
+          FProject.WithLastApplyChanges(
+            'Re-applied replacement from Find & Replace Redo history.',
+            Snap.TextType));
         FProject.SaveProject;
       end;
     finally

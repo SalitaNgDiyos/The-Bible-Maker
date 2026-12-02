@@ -20,6 +20,12 @@ uses
   Math, Types, KMemo, KEditCommon, KGraphics,
   ui_style, unitskins, project_change_log;
 
+const
+  { A book replace can change over a thousand verses; showing them all at once
+    would make this pane slow, so the diff is paged. }
+  ChangeLogDiffFirstPage = 100;
+  ChangeLogDiffNextPage = 200;
+
 resourcestring
   SChangeLogTitle = 'Project change log';
   SChangeLogHeaderTitle = 'Project: %s';
@@ -33,6 +39,10 @@ resourcestring
   SChangeLogColCategory = 'Category';
   SChangeLogColSummary = 'Description';
   SChangeLogDetailsLabel = 'Details:';
+  SChangeLogMoreLabel = '%d more changed verse(s) are not shown yet.';
+  SChangeLogMoreBtn = 'Show 200 more';
+  SChangeLogAllBtn = 'Show all verses';
+  SChangeLogMoreNote = '... %d more changed verse(s) not shown yet. Use "Show 200 more" or "Show all verses" below.';
   SChangeLogAddNoteBtn = 'Add note...';
   SChangeLogCopyBtn = 'Copy';
   SChangeLogExportBtn = 'Export log...';
@@ -77,6 +87,11 @@ type
     FDetailsFrame: TPanel;
     FDetailsMemo: TKMemo;
     FDetailsFontSize: Integer;
+    FDiffRenderLimit: Integer;
+    FMoreBar: TPanel;
+    FMoreLabel: TLabel;
+    FMoreBtn: TButton;
+    FAllBtn: TButton;
     FFooterPanel: TPanel;
     FAddNoteBtn: TButton;
     FCopyBtn: TButton;
@@ -101,6 +116,9 @@ type
     procedure CopyClick(Sender: TObject);
     procedure ExportClick(Sender: TObject);
     procedure RefreshClick(Sender: TObject);
+    procedure ShowMoreDiffsClick(Sender: TObject);
+    procedure ShowAllDiffsClick(Sender: TObject);
+    procedure ReRenderKeepingScroll;
   public
     constructor CreateDialog(AOwner: TComponent;
       const AProjectFile, AProjectTitle: string);
@@ -431,6 +449,7 @@ begin
   Constraints.MinWidth := 680;
   Constraints.MinHeight := 460;
   FDetailsFontSize := 9;
+  FDiffRenderLimit := ChangeLogDiffFirstPage;
   OnShow := @FormShowHandler;
 
   BuildUI;
@@ -583,6 +602,36 @@ begin
   FDetailsLabel.BorderSpacing.Bottom := 4;
   FDetailsLabel.Caption := SChangeLogDetailsLabel;
 
+  FMoreBar := TPanel.Create(Self);
+  FMoreBar.Parent := FDetailsPanel;
+  FMoreBar.Align := alBottom;
+  FMoreBar.Height := 34;
+  FMoreBar.BevelOuter := bvNone;
+  FMoreBar.Visible := False;
+
+  FMoreBtn := TButton.Create(Self);
+  FMoreBtn.Parent := FMoreBar;
+  FMoreBtn.Align := alRight;
+  FMoreBtn.Width := 140;
+  FMoreBtn.BorderSpacing.Around := 3;
+  FMoreBtn.Caption := SChangeLogMoreBtn;
+  FMoreBtn.OnClick := @ShowMoreDiffsClick;
+
+  FAllBtn := TButton.Create(Self);
+  FAllBtn.Parent := FMoreBar;
+  FAllBtn.Align := alRight;
+  FAllBtn.Width := 140;
+  FAllBtn.BorderSpacing.Around := 3;
+  FAllBtn.Caption := SChangeLogAllBtn;
+  FAllBtn.OnClick := @ShowAllDiffsClick;
+
+  FMoreLabel := TLabel.Create(Self);
+  FMoreLabel.Parent := FMoreBar;
+  FMoreLabel.Align := alClient;
+  FMoreLabel.Layout := tlCenter;
+  FMoreLabel.BorderSpacing.Left := 6;
+  FMoreLabel.Caption := '';
+
   FDetailsFrame := TPanel.Create(Self);
   FDetailsFrame.Parent := FDetailsPanel;
   FDetailsFrame.Align := alClient;
@@ -640,6 +689,8 @@ begin
   StyleControl(FFilterPanel, uirSurface);
   StyleControl(FBodyPanel, uirSurface);
   StyleControl(FDetailsPanel, uirSurface);
+  StyleControl(FMoreBar, uirSurface);
+  StyleControl(FMoreLabel, uirHint);
   StyleControl(FFooterPanel, uirFooter);
   StyleControl(FFileLabel, uirHint);
   StyleControl(FCountLabel, uirHint);
@@ -827,6 +878,7 @@ begin
   else
     NormalFg := CurrentSkin.WindowText;
 
+  FMoreBar.Visible := False;
   FDetailsMemo.Blocks.LockUpdate;
   try
     FDetailsMemo.Blocks.Clear;
@@ -859,7 +911,7 @@ var
   DelHiBg, DelHiFg, DelSignFg: TColor;
   AddHiBg, AddHiFg, AddSignFg: TColor;
   DetailLines: TStringList;
-  I, J, K, IndentLen, AfterIdx, EndIdx: Integer;
+  I, J, K, IndentLen, AfterIdx, EndIdx, DiffsShown, HiddenDiffs: Integer;
   Line, TrimmedLeft, CurrentHeader, BeforeText, AfterText, DiffOld, DiffNew: string;
   OldSpans, NewSpans: TChangeDiffSpanArray;
 
@@ -1040,6 +1092,7 @@ begin
     AddSignFg := MakeRGB(26, 127, 55);
   end;
 
+  FMoreBar.Visible := False;
   FDetailsMemo.Blocks.LockUpdate;
   try
     FDetailsMemo.Blocks.Clear;
@@ -1062,11 +1115,24 @@ begin
           StringReplace(Entry.Details, #13#10, #10, [rfReplaceAll]),
           #13, #10, [rfReplaceAll]);
         CurrentHeader := '';
+        DiffsShown := 0;
+        HiddenDiffs := 0;
         I := 0;
         while I < DetailLines.Count do
         begin
           Line := DetailLines[I];
           TrimmedLeft := TrimLeft(Line);
+          { Paging: once the limit of verse diffs is on screen, count the rest. }
+          if (DiffsShown >= FDiffRenderLimit) and (Trim(Line) <> '') and
+             (Line[Length(Line)] = ':') and IsTextEditHeader(Line) then
+          begin
+            for K := I to DetailLines.Count - 1 do
+              if (Trim(DetailLines[K]) <> '') and
+                 (DetailLines[K][Length(DetailLines[K])] = ':') and
+                 IsTextEditHeader(DetailLines[K]) then
+                Inc(HiddenDiffs);
+            Break;
+          end;
           if (Copy(TrimmedLeft, 1, 7) = 'Before:') and
              IsTextEditHeader(CurrentHeader) then
           begin
@@ -1112,6 +1178,7 @@ begin
               ComputeChangeLogDiff(DiffOld, DiffNew, OldSpans, NewSpans);
               RenderDiffSide(OldSpans, False);
               RenderDiffSide(NewSpans, True);
+              Inc(DiffsShown);
               I := EndIdx + 1;
               Continue;
             end;
@@ -1126,6 +1193,15 @@ begin
             AddStyledRun(Line, NormalFg, False, False, clNone);
           FDetailsMemo.Blocks.AddParagraph;
           Inc(I);
+        end;
+        if HiddenDiffs > 0 then
+        begin
+          FDetailsMemo.Blocks.AddParagraph;
+          AddStyledRun(Format(SChangeLogMoreNote, [HiddenDiffs]), MutedFg,
+            False, False, clNone);
+          FDetailsMemo.Blocks.AddParagraph;
+          FMoreLabel.Caption := Format(SChangeLogMoreLabel, [HiddenDiffs]);
+          FMoreBar.Visible := True;
         end;
       finally
         DetailLines.Free;
@@ -1208,7 +1284,30 @@ end;
 procedure TProjectChangeLogForm.ListSelectItem(Sender: TObject;
   Item: TListItem; Selected: Boolean);
 begin
+  if Selected then
+    FDiffRenderLimit := ChangeLogDiffFirstPage;
   ShowSelectedDetails;
+end;
+
+procedure TProjectChangeLogForm.ReRenderKeepingScroll;
+var
+  SavedTop: Integer;
+begin
+  SavedTop := FDetailsMemo.TopPos;
+  ShowSelectedDetails;
+  FDetailsMemo.TopPos := SavedTop;
+end;
+
+procedure TProjectChangeLogForm.ShowMoreDiffsClick(Sender: TObject);
+begin
+  Inc(FDiffRenderLimit, ChangeLogDiffNextPage);
+  ReRenderKeepingScroll;
+end;
+
+procedure TProjectChangeLogForm.ShowAllDiffsClick(Sender: TObject);
+begin
+  FDiffRenderLimit := MaxInt div 2;
+  ReRenderKeepingScroll;
 end;
 
 procedure TProjectChangeLogForm.AddNoteClick(Sender: TObject);
