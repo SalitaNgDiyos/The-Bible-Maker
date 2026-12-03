@@ -597,7 +597,7 @@ type
     function GetVerseScrollBoxBySlotId(SlotId: Integer): TScrollBox;
     function GetPanelDisplayTitle(SlotId: Integer): string;
     procedure ActionTogglePanelEditModeExecute(Sender: TObject);
-    procedure SetPanelEditMode(Enabled: Boolean);
+    procedure SetPanelEditMode(AEnabled: Boolean);
     procedure EnsurePanelDragOverlays;
     procedure LayoutPanelDragOverlays;
     procedure PanelOverlayDragOver(Sender, Source: TObject; X, Y: Integer;
@@ -2753,9 +2753,9 @@ begin
   end;
 end;
 
-procedure TMainForm.SetPanelEditMode(Enabled: Boolean);
+procedure TMainForm.SetPanelEditMode(AEnabled: Boolean);
 begin
-  FPanelEditMode := Enabled;
+  FPanelEditMode := AEnabled;
   if FPanelEditMode then
     EnsurePanelDragOverlays;
   if Assigned(FActionTogglePanelEditMode) then

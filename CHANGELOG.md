@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.061 (2026-12-03) - Fix VerseMemo Undo/Redo Button Skinning on Linux/Windows
+### 0. Version 2.0.0.062 (2026-12-03) - Fix SetPanelEditMode Parameter Name Shadowing
+* **Build fix (`formprincipal.pas`):** Renamed `TMainForm.SetPanelEditMode` parameter `Enabled` to `AEnabled` to avoid colliding with `TControl.Enabled` in `{$mode objfpc}`.
+
+### 0a. Version 2.0.0.061 (2026-12-03) - Fix VerseMemo Undo/Redo Button Skinning on Linux/Windows
 * **Build fix (`VerseMemo.pas`):** Removed undeclared `UIButtonBgColor` and wrapped `HookButtonControl` for `FUndoButton`/`FRedoButton` in `{$IFDEF WINDOWS}` matching `FSaveButton`.
 
 ### 0a. Version 2.0.0.060 (2026-12-03) - Fix VerseMemo Implementation Uses Ordering
