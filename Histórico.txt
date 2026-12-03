@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.059 (64-bit Edition) - 2026-12-03
+- Added: Edit Panel Mode toggle (View -> Rearrange Bible panels and toolbar button) for drag-and-drop swapping of the 4 Bible panels between their 4 positions, persisted across restarts.
+
 Version 2.0.0.058 (64-bit Edition) - 2026-12-03
 - Added: Unlimited Undo and Redo inside Edit Mode (even after saving), with Undo and Redo buttons right next to Save and Ctrl+Z / Ctrl+Y shortcuts in both WYSIWYG and Raw modes.
 

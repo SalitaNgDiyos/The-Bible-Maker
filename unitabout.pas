@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.059 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Added: Edit Panel Mode toggle (View -> Rearrange Bible panels and toolbar toggle button) allowing drag-and-drop swapping of the 4 Bible panels (Source, Destination, Reference 1, Reference 2) between their 4 positions, persisted across restarts and reset by Restore panel arrangement.' + LineEnding + LineEnding +
   'Version 2.0.0.058 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Added: Unlimited Undo and Redo inside Edit Mode (even after saving or reopening a verse), with Undo and Redo buttons right next to the Save button and Ctrl+Z / Ctrl+Y shortcuts in both WYSIWYG and Raw modes.' + LineEnding + LineEnding +
   'Version 2.0.0.057 (64-bit Edition) - 2026-12-03' + LineEnding +

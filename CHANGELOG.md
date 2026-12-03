@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.058 (2026-12-03) - Unlimited Edit Mode Undo/Redo (Even After Saving)
+### 0. Version 2.0.0.059 (2026-12-03) - Drag-and-Drop 4-Panel Rearrangement with Edit Panel Mode Toggle
+* **Edit Panel Mode & Drag-and-Drop Panel Swapping (`formprincipal.pas`):** Added a toggleable Edit Panel Mode (**View -> Rearrange Bible panels (drag & drop)** and a matching toolbar toggle button beside the Chapter Panel button). While enabled, high-contrast drag overlays appear on all 4 Bible panels (Source, Destination, Reference 1, Reference 2) so you can drag any panel onto another to swap their positions cleanly without interfering with normal word-clicking. Custom panel order is saved in `TheBibleMaker.ini` (`leiaute.panel_order`) across restarts and restored to default by **View -> Restore panel arrangement**.
+
+### 0a. Version 2.0.0.058 (2026-12-03) - Unlimited Edit Mode Undo/Redo (Even After Saving)
 * **Unlimited Edit Mode Undo/Redo (`VerseMemo.pas`, `theword_wysiwyg_editor_control.pas`):** Added unlimited per-verse, per-panel undo/redo history that persists across saves, editor close/reopen, and WYSIWYG/Raw mode switches. Added **Undo** and **Redo** buttons directly beside **Save** in the edit toolbar, wired to **Ctrl+Z** and **Ctrl+Y** (and **Ctrl+Shift+Z**) in both WYSIWYG and Raw modes.
 
 ### 0a. Version 2.0.0.057 (2026-12-03) - Fix v2.0.0.056 Build Error on User Guide Memo Mouse Wheel
