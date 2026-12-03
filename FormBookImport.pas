@@ -1816,7 +1816,7 @@ var
   Source: TBibleImportSource;
   Mapping: TFrmBookMapping;
   Dlg: TFrmBookImport;
-  ErrorMessage, Title, InfoText, ProjectValue, BookList: string;
+  ErrorMessage, Title, InfoText, ProjectValue, BookList, MismatchWarning: string;
   SrcName, MappedRef, UseName: string;
   ProjectRefs, ProjectTexts, SourceBooks: TStringList;
   BookHasText: array[1..LAST_IMPORT_BOOK] of Boolean;
@@ -2028,6 +2028,17 @@ begin
     SetLength(Entries, Count);
     SortEntries(Entries);
 
+    if CheckNonBrentonUSFMImportWarning(
+         VersificationCaption(AProject.Versification),
+         AProject.Versification = bvLXXBrenton,
+         USFMImportMeta, NoPlace, UnplacedList(NoPlaceRefs, 8),
+         MismatchWarning) then
+    begin
+      if MessageDlg('Versification mismatch warning', MismatchWarning,
+           mtWarning, [mbYes, mbNo], 0, mbNo) <> mrYes then
+        Exit;
+    end;
+
     if Kind = bikAdd then
     begin
       I := 0;
@@ -2220,11 +2231,13 @@ begin
     ImportVersification := AProject.Versification;
     USFMVerseLabelResolver := @ResolveImportVerseLabel;
   end;
+  ResetUSFMImportMeta;
   NoPlaceRefs := TStringList.Create;
   try
     Result := RunBookImportDialogInner(AOwner, AProject, TextType, TextName,
       Kind, Request);
   finally
+    ResetUSFMImportMeta;
     FreeAndNil(NoPlaceRefs);
     USFMKeepOverflowVerses := OldKeep;
     USFMVerseLabelResolver := OldResolver;

@@ -117,6 +117,10 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.050 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Improved the Show/Hide Chapter Panel toggle so hiding or showing the chapter panel shrinks or expands the main window from its right edge to the edge of the 4 verse panels without resizing them (when not maximized).' + LineEnding +
+  '- Added a versification mismatch warning when importing a Brenton-numbered USFM/USFX file (lettered verse labels such as 50a/5a, Brenton \rem header, or verses exceeding a chapter''s row count) into a non-Brenton project such as LXX (Rahlfs) or KJV, defaulting to Cancel (No) so verses are not accidentally shifted.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.049 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- New: a toolbar button (and View > Show chapter panel) shows or hides the chapter panel on the right, the one with the Source, Destination and Reference tabs. When you hide it, the middle panels use the whole width. The width you dragged the panel to is remembered while it is hidden, so it comes back the same size, and the program also remembers after a restart whether the panel was shown or hidden. Restore panel arrangement shows it again at the default width.' + LineEnding +
   '' + LineEnding +

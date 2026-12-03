@@ -541,7 +541,7 @@ type
     procedure StatusBarBoundsChanged(Sender: TObject);
     procedure LayoutVersePanelLabels;
     procedure ResetMainLayout;
-    procedure SetChapterPanelVisible(AVisible: Boolean);
+    procedure SetChapterPanelVisible(AVisible: Boolean; AResizeWindow: Boolean = True);
     procedure ActionToggleChapterPanelExecute(Sender: TObject);
     procedure SetGuideModeEnabled(AEnabled: Boolean);
     procedure SplitterMoved(Sender: TObject);
@@ -4820,7 +4820,7 @@ begin
   MinVerseHeight := UIScale(Self, 42);
   NavigationPanel.Width := DefaultTreeWidth;
   if not ContextPanel.Visible then
-    SetChapterPanelVisible(True);
+    SetChapterPanelVisible(True, False);
   ContextPanel.Width := Min(DefaultContextWidth, Max(UIScale(Self, 180), Panel1.ClientWidth div 2));
   FChapterPanelWidth := ContextPanel.Width;
   BottomPanel.Visible := False;
@@ -5883,28 +5883,63 @@ end;
 { Shows or hides the chapter panel (Source/Destination/Reference tabs on the
   right). The width the user dragged it to is remembered while it is hidden and
   restored when it comes back, also after restarting the program. }
-procedure TMainForm.SetChapterPanelVisible(AVisible: Boolean);
+procedure TMainForm.SetChapterPanelVisible(AVisible: Boolean; AResizeWindow: Boolean);
 var
-  MaxWidth: Integer;
+  MaxWidth, TargetWidth, SplitterW, DeltaWidth, NewWidth, MinFormW: Integer;
 begin
   if AVisible <> ContextPanel.Visible then
   begin
-    if AVisible then
-    begin
-      if FChapterPanelWidth > 0 then
+    DisableAutoSizing;
+    try
+      if AVisible then
       begin
-        MaxWidth := Max(UIScale(Self, 180),
-          Panel1.ClientWidth - NavigationPanel.Width - UIScale(Self, 200));
-        ContextPanel.Width := Min(FChapterPanelWidth, MaxWidth);
+        TargetWidth := FChapterPanelWidth;
+        if TargetWidth <= 0 then
+          TargetWidth := ContextPanel.Width;
+        if TargetWidth <= 0 then
+          TargetWidth := UIScale(Self, 321);
+        SplitterW := Splitter6.Width;
+        if SplitterW <= 0 then
+          SplitterW := UIScale(Self, 5);
+
+        if AResizeWindow and (WindowState = wsNormal) then
+        begin
+          DeltaWidth := TargetWidth + SplitterW;
+          NewWidth := Width + DeltaWidth;
+          if Assigned(Monitor) and (Monitor.WorkareaRect.Width > 0) and
+             (NewWidth > Monitor.WorkareaRect.Width) then
+            NewWidth := Monitor.WorkareaRect.Width;
+          Width := NewWidth;
+          ContextPanel.Width := TargetWidth;
+        end
+        else
+        begin
+          MaxWidth := Max(UIScale(Self, 180),
+            Panel1.ClientWidth - NavigationPanel.Width - UIScale(Self, 200));
+          ContextPanel.Width := Min(TargetWidth, MaxWidth);
+        end;
+        ContextPanel.Visible := True;
+        Splitter6.Visible := True;
+      end
+      else
+      begin
+        FChapterPanelWidth := ContextPanel.Width;
+        if Splitter6.Visible then
+          SplitterW := Splitter6.Width
+        else
+          SplitterW := 0;
+        DeltaWidth := FChapterPanelWidth + SplitterW;
+        Splitter6.Visible := False;
+        ContextPanel.Visible := False;
+        if AResizeWindow and (WindowState = wsNormal) and (DeltaWidth > 0) then
+        begin
+          MinFormW := Max(UIScale(Self, 360),
+            NavigationPanel.Width + UIScale(Self, 180));
+          Width := Max(MinFormW, Width - DeltaWidth);
+        end;
       end;
-      ContextPanel.Visible := True;
-      Splitter6.Visible := True;
-    end
-    else
-    begin
-      FChapterPanelWidth := ContextPanel.Width;
-      Splitter6.Visible := False;
-      ContextPanel.Visible := False;
+    finally
+      EnableAutoSizing;
     end;
   end;
   if Assigned(FActionToggleChapterPanel) then
@@ -6547,7 +6582,7 @@ begin
   ContextPanel.Width := opts.ReadInteger('leiaute', 'principal.contextpanel.width', ContextPanel.Width);
   FChapterPanelWidth := ContextPanel.Width;
   if not opts.ReadBool('leiaute', 'principal.contextpanel.visible', True) then
-    SetChapterPanelVisible(False);
+    SetChapterPanelVisible(False, False);
   LayoutVersePanelLabels;
 
   if (ParamCount > 0) and

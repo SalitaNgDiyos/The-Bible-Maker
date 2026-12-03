@@ -90,13 +90,140 @@ type
   TUSFMVerseLabelResolver = function(BookID, Chapter: Integer;
     const LabelText: string; var VerseIndex: Integer): Boolean;
 
+  TUSFMImportMeta = record
+    WasUSFMOrUSFX: Boolean;
+    HasBrentonRem: Boolean;
+    BrentonRemSample: string;
+    LetteredVerseCount: Integer;
+    LetteredVerseSamples: string;
+  end;
+
 var
   USFMVerseLabelResolver: TUSFMVerseLabelResolver;
+  USFMImportMeta: TUSFMImportMeta;
+
+procedure ResetUSFMImportMeta;
+function IsLetteredUSFMVerseLabel(const LabelText: string): Boolean;
+function CheckNonBrentonUSFMImportWarning(const ProjectVersificationName: string;
+  IsBrentonProject: Boolean; const Meta: TUSFMImportMeta;
+  UnplacedCount: Integer; const UnplacedSamples: string;
+  out WarningMsg: string): Boolean;
 
 implementation
 
 uses
   apocrypha_books;
+
+procedure ResetUSFMImportMeta;
+begin
+  USFMImportMeta.WasUSFMOrUSFX := False;
+  USFMImportMeta.HasBrentonRem := False;
+  USFMImportMeta.BrentonRemSample := '';
+  USFMImportMeta.LetteredVerseCount := 0;
+  USFMImportMeta.LetteredVerseSamples := '';
+end;
+
+function IsLetteredUSFMVerseLabel(const LabelText: string): Boolean;
+var
+  S: string;
+  I, Len: Integer;
+begin
+  Result := False;
+  S := Trim(LabelText);
+  Len := Length(S);
+  if Len < 2 then
+    Exit;
+  I := 1;
+  while (I <= Len) and (S[I] in ['0'..'9']) do
+    Inc(I);
+  { Must start with at least one digit followed by 1..2 ASCII letters (e.g. 50a, 5a, 35b) }
+  if (I = 1) or (I > Len) then
+    Exit;
+  if not (S[I] in ['a'..'z', 'A'..'Z']) then
+    Exit;
+  Inc(I);
+  while (I <= Len) and (S[I] in ['a'..'z', 'A'..'Z']) do
+    Inc(I);
+  Result := I > Len;
+end;
+
+procedure RecordUSFMImportRem(const RemText: string);
+var
+  LowRem: string;
+begin
+  LowRem := LowerCase(Trim(RemText));
+  if (Pos('brenton', LowRem) > 0) or (Pos('grcbrent', LowRem) > 0) then
+  begin
+    USFMImportMeta.HasBrentonRem := True;
+    if USFMImportMeta.BrentonRemSample = '' then
+      USFMImportMeta.BrentonRemSample := Trim(RemText);
+  end;
+end;
+
+procedure RecordUSFMImportVerseLabel(BookID, Chapter: Integer; const LabelText: string);
+var
+  SampleRef: string;
+begin
+  if not IsLetteredUSFMVerseLabel(LabelText) then
+    Exit;
+  Inc(USFMImportMeta.LetteredVerseCount);
+  if USFMImportMeta.LetteredVerseCount <= 6 then
+  begin
+    if BookID > 0 then
+      SampleRef := Format('%s %d:%s', [TESwordModule.BookIDToUSFMCode(BookID), Chapter, Trim(LabelText)])
+    else
+      SampleRef := Format('%d:%s', [Chapter, Trim(LabelText)]);
+    if USFMImportMeta.LetteredVerseSamples <> '' then
+      USFMImportMeta.LetteredVerseSamples := USFMImportMeta.LetteredVerseSamples + ', ';
+    USFMImportMeta.LetteredVerseSamples := USFMImportMeta.LetteredVerseSamples + SampleRef;
+  end;
+end;
+
+function CheckNonBrentonUSFMImportWarning(const ProjectVersificationName: string;
+  IsBrentonProject: Boolean; const Meta: TUSFMImportMeta;
+  UnplacedCount: Integer; const UnplacedSamples: string;
+  out WarningMsg: string): Boolean;
+var
+  Reasons: string;
+begin
+  Result := False;
+  WarningMsg := '';
+  if IsBrentonProject or (not Meta.WasUSFMOrUSFX) then
+    Exit;
+  if (not Meta.HasBrentonRem) and (Meta.LetteredVerseCount = 0) and (UnplacedCount <= 0) then
+    Exit;
+
+  Reasons := '';
+  if Meta.HasBrentonRem then
+  begin
+    Reasons := Reasons + '- File header (\rem) indicates Brenton numbering';
+    if Meta.BrentonRemSample <> '' then
+      Reasons := Reasons + ': "' + Meta.BrentonRemSample + '"';
+    Reasons := Reasons + LineEnding;
+  end;
+  if Meta.LetteredVerseCount > 0 then
+  begin
+    Reasons := Reasons + Format('- Found %d lettered verse label(s) (e.g. %s), which collide with plain row positions in a non-Brenton project.',
+      [Meta.LetteredVerseCount, Meta.LetteredVerseSamples]) + LineEnding;
+  end;
+  if UnplacedCount > 0 then
+  begin
+    Reasons := Reasons + Format('- %d verse(s) exceed this project''s chapter row count', [UnplacedCount]);
+    if Trim(UnplacedSamples) <> '' then
+      Reasons := Reasons + ' (e.g. ' + Trim(UnplacedSamples) + ')';
+    Reasons := Reasons + '.' + LineEnding;
+  end;
+
+  WarningMsg := Format(
+    'This USFM/USFX file appears to use Brenton (or a different) verse numbering, ' +
+    'but the open project uses %s:' + LineEnding + LineEnding +
+    '%s' + LineEnding +
+    'Importing a Brenton-numbered file into a non-Brenton project can shift verses out of alignment. ' +
+    'Open your LXX (Brenton) project instead, or click No to cancel.' + LineEnding + LineEnding +
+    'Continue opening the import dialog anyway?',
+    [ProjectVersificationName, Reasons]);
+  Result := True;
+end;
 
 const
   ESwordChaptersPerBook: array[1..66] of smallint = (
@@ -4281,6 +4408,7 @@ begin
     inSidebar := False;
     inPeriph := False;
 
+    USFMImportMeta.WasUSFMOrUSFX := True;
     reader := TUSFMInlineReader.Create;
     try
     for fIdx := 0 to filesToParse.Count - 1 do
@@ -4367,6 +4495,7 @@ begin
           spPos := 1;
           while (spPos <= Length(rest)) and not (rest[spPos] in [' ', #9]) do
             Inc(spPos);
+          RecordUSFMImportVerseLabel(curBook, curChap, Copy(rest, 1, spPos - 1));
           vNum := ExtractLeadingInt(Copy(rest, 1, spPos - 1), curVerse + 1);
           if Assigned(USFMVerseLabelResolver) then
             USFMVerseLabelResolver(curBook, curChap, Copy(rest, 1, spPos - 1), vNum);
@@ -4380,6 +4509,8 @@ begin
           carryPI := '';
           AddInlineText(rest);
         end
+        else if marker = 'rem' then
+          RecordUSFMImportRem(rest)
         else if marker = 'esb' then
           inSidebar := True
         else if marker = 'periph' then
@@ -4712,6 +4843,7 @@ begin
   titleStr := ChangeFileExt(ExtractFileName(filename), '');
   abbrevStr := Copy(titleStr, 1, 15);
 
+  USFMImportMeta.WasUSFMOrUSFX := True;
   sl := TStringList.Create;
   try
     sl.LoadFromFile(filename);
@@ -4821,6 +4953,7 @@ begin
         idCode := ExtractXMLAttrValue(rawTag, 'id');
         if idCode = '' then
           idCode := ExtractXMLAttrValue(rawTag, 'number');
+        RecordUSFMImportVerseLabel(curBook, curChap, idCode);
         vNum := ExtractLeadingInt(idCode, curVerse + 1);
         if Assigned(USFMVerseLabelResolver) then
           USFMVerseLabelResolver(curBook, curChap, idCode, vNum);
