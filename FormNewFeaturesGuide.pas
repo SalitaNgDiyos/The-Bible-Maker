@@ -15,15 +15,15 @@ uses
 procedure ShowNewFeaturesGuide(AOwner: TComponent);
 
 resourcestring
-  SNewFeaturesGuideTitle = 'New features guide';
-  SNewFeaturesGuideMenu = '&New features guide';
-  SNewFeaturesGuideHint = 'What came with the merged features, and how to use them';
+  SNewFeaturesGuideTitle = 'User Guide';
+  SNewFeaturesGuideMenu = '&User Guide';
+  SNewFeaturesGuideHint = 'Open the illustrated User Guide (Shift+F1)';
   SNewFeaturesGuideClose = 'Close';
 
 implementation
 
 uses
-  ui_style;
+  LCLType, Math, ui_style;
 
 const
   TOPIC_COUNT = 18;
@@ -290,6 +290,9 @@ type
     procedure TopicChanged(Sender: TObject);
     procedure CloseClick(Sender: TObject);
     procedure GuideClosed(Sender: TObject; var CloseAction: TCloseAction);
+    procedure GuideMouseWheel(Sender: TObject; Shift: TShiftState;
+      WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+    procedure GuideKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   end;
 
 var
@@ -309,6 +312,49 @@ procedure TGuideHandlers.GuideClosed(Sender: TObject; var CloseAction: TCloseAct
 begin
   CloseAction := caFree;
   GuideForm := nil;
+end;
+
+procedure TGuideHandlers.GuideMouseWheel(Sender: TObject; Shift: TShiftState;
+  WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+var
+  CurSize: Integer;
+begin
+  if (ssCtrl in Shift) and Assigned(GuideText) then
+  begin
+    CurSize := GuideText.Font.Size;
+    if CurSize <= 0 then CurSize := 10;
+    if WheelDelta > 0 then
+      GuideText.Font.Size := Min(24, CurSize + 1)
+    else if WheelDelta < 0 then
+      GuideText.Font.Size := Max(7, CurSize - 1);
+    Handled := True;
+  end;
+end;
+
+procedure TGuideHandlers.GuideKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+var
+  CurSize: Integer;
+begin
+  if (ssCtrl in Shift) and Assigned(GuideText) then
+  begin
+    CurSize := GuideText.Font.Size;
+    if CurSize <= 0 then CurSize := 10;
+    if (Key = VK_ADD) or (Key = VK_OEM_PLUS) then
+    begin
+      GuideText.Font.Size := Min(24, CurSize + 1);
+      Key := 0;
+    end
+    else if (Key = VK_SUBTRACT) or (Key = VK_OEM_MINUS) then
+    begin
+      GuideText.Font.Size := Max(7, CurSize - 1);
+      Key := 0;
+    end
+    else if (Key = VK_0) or (Key = VK_NUMPAD0) then
+    begin
+      GuideText.Font.Size := 10;
+      Key := 0;
+    end;
+  end;
 end;
 
 procedure ShowNewFeaturesGuide(AOwner: TComponent);
@@ -373,6 +419,9 @@ begin
   ApplyDialogStyle(GuideForm);
 
   GuideList.ItemIndex := 0;
+  GuideForm.KeyPreview := True;
+  GuideForm.OnKeyDown := @Handlers.GuideKeyDown;
+  GuideText.OnMouseWheel := @Handlers.GuideMouseWheel;
   GuideList.OnClick := @Handlers.TopicChanged;
   ShowTopic(0);
   GuideForm.Show;

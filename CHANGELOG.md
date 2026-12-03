@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.055 (2026-12-03) - Comprehensive User Guide Update (v1.0.0.71 - v2.0.0.055)
+### 0. Version 2.0.0.056 (2026-12-03) - Zoomable User Guide & Top-Level Help Menu Placement
+* **Zoomable User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Added zoom controls (70% to 220%) via `Ctrl + Mouse Wheel`, `Ctrl + +` / `Ctrl + -` / `Ctrl + 0`, and footer `-` / `100%` / `+` buttons, scaling both the guide text and the visual illustration canvas cleanly.
+* **Main Help Menu (`formprincipal.pas`, `FormNewFeaturesGuide.pas`):** Moved the User Guide to the top of the main **Help** menu as **Help -> User Guide** (`Shift+F1`).
+
+### 0a. Version 2.0.0.055 (2026-12-03) - Comprehensive User Guide Update (v1.0.0.71 - v2.0.0.055)
 * **In-app User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Expanded the Shift+F1 User Guide from 14 to 18 topics with 4 new custom visual illustrations covering Dual Destinations & Linked Association Memory, all 6 Versification Profiles (KJV, LXX Rahlfs/Swete/Brenton Greek master, Catholic, Orthodox) & Brenton import guard, Direct GitHub Publishing / Scoped Commits / Auto-Commit on Verse Change / Startup Diff Check / Close Guard, Lossless USFM/USFX paragraph round-trips, Raw Edit on all 4 panels, Chapter Panel right-edge toggle, Change Log verse diffs, Safe Restore, and Association Memory self-heal.
 
 ### 0a. Version 2.0.0.054 (2026-12-03) - Fix v2.0.0.053 Build Errors

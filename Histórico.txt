@@ -3,6 +3,10 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.056 (64-bit Edition) - 2026-12-03
+- Added: Zoomable User Guide pages (70% to 220%) via Ctrl+Mouse Wheel, Ctrl++ / Ctrl+- / Ctrl+0, and footer - / 100% / + buttons.
+- Changed: Moved User Guide (Shift+F1) to the top of the main Help menu as Help -> User Guide.
+
 Version 2.0.0.055 (64-bit Edition) - 2026-12-03
 - Updated: In-app User Guide (Shift+F1) expanded from 14 to 18 illustrated topics covering all v2.0 features through v2.0.0.055 (Dual Destinations & Linked Memory, 6 Versification Profiles, GitHub Publishing / Scoped Commits / Auto-Commit / Startup Diff / Close Guard, Lossless USFM/USFX Paragraphs, Raw Edit, Chapter Panel Toggle, and Reliability).
 

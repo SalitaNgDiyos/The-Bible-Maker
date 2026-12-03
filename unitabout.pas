@@ -67,7 +67,11 @@ type
     btnPrev: TButton;
     btnNext: TButton;
     btnCopy: TButton;
+    btnZoomOut: TButton;
+    btnZoomReset: TButton;
+    btnZoomIn: TButton;
     btnClose: TButton;
+    FZoomPercent: Integer;
     procedure FormShow(Sender: TObject);
     procedure FormResize(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -79,6 +83,12 @@ type
     procedure BtnPrevClick(Sender: TObject);
     procedure BtnNextClick(Sender: TObject);
     procedure BtnCopyClick(Sender: TObject);
+    procedure BtnZoomOutClick(Sender: TObject);
+    procedure BtnZoomResetClick(Sender: TObject);
+    procedure BtnZoomInClick(Sender: TObject);
+    procedure GuideMouseWheel(Sender: TObject; Shift: TShiftState;
+      WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+    procedure ApplyZoom(NewPercent: Integer);
     procedure BtnCloseClick(Sender: TObject);
   private
     FSelectedTopic: Integer;
@@ -117,6 +127,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.056 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Added: Zoomable User Guide pages (70% to 220%) via Ctrl+Mouse Wheel, Ctrl++ / Ctrl+- / Ctrl+0, and footer - / 100% / + buttons, scaling both the guide text and visual illustrations smoothly.' + LineEnding +
+  '- Changed: Moved User Guide (Shift+F1) to the top of the main Help menu as Help -> User Guide.' + LineEnding + LineEnding +
   'Version 2.0.0.055 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Updated: In-app User Guide (Shift+F1 in unitabout.pas and FormNewFeaturesGuide.pas) expanded from 14 to 18 topics with 4 new custom visual illustrations covering all v2.0 features through v2.0.0.055 (Dual Destinations & Linked Memory, 6 Versification Profiles including Brenton Greek master & import guard, Direct GitHub Publishing / Scoped Commits / Auto-Commit on Verse Change / Startup Diff / Close Guard, Lossless USFM/USFX Paragraphs, Raw Edit, Chapter Panel Right-Edge Toggle, and Reliability).' + LineEnding + LineEnding +
   'Version 2.0.0.054 (64-bit Edition) - 2026-12-03' + LineEnding +
@@ -1491,7 +1504,9 @@ begin
 
   FSelectedTopic := 0;
   FHotTopic := -1;
+  FZoomPercent := 100;
   FLang := 'en';
+  OnMouseWheel := @GuideMouseWheel;
 
   // 1. Header Panel
   pnlHeader := TPanel.Create(Self);
@@ -1546,12 +1561,45 @@ begin
 
   btnCopy := TButton.Create(pnlFooter);
   btnCopy.Parent := pnlFooter;
-  btnCopy.Width := 145;
+  btnCopy.Width := 140;
   btnCopy.Height := 30;
   btnCopy.Top := 7;
   btnCopy.Left := 290;
   btnCopy.Caption := 'Copy Guide Text';
   btnCopy.OnClick := @BtnCopyClick;
+
+  btnZoomOut := TButton.Create(pnlFooter);
+  btnZoomOut.Parent := pnlFooter;
+  btnZoomOut.Width := 32;
+  btnZoomOut.Height := 30;
+  btnZoomOut.Top := 7;
+  btnZoomOut.Left := 442;
+  btnZoomOut.Caption := '-';
+  btnZoomOut.Hint := 'Zoom out (Ctrl+- or Ctrl+Mouse Wheel)';
+  btnZoomOut.ShowHint := True;
+  btnZoomOut.OnClick := @BtnZoomOutClick;
+
+  btnZoomReset := TButton.Create(pnlFooter);
+  btnZoomReset.Parent := pnlFooter;
+  btnZoomReset.Width := 56;
+  btnZoomReset.Height := 30;
+  btnZoomReset.Top := 7;
+  btnZoomReset.Left := 476;
+  btnZoomReset.Caption := '100%';
+  btnZoomReset.Hint := 'Reset zoom to 100% (Ctrl+0)';
+  btnZoomReset.ShowHint := True;
+  btnZoomReset.OnClick := @BtnZoomResetClick;
+
+  btnZoomIn := TButton.Create(pnlFooter);
+  btnZoomIn.Parent := pnlFooter;
+  btnZoomIn.Width := 32;
+  btnZoomIn.Height := 30;
+  btnZoomIn.Top := 7;
+  btnZoomIn.Left := 534;
+  btnZoomIn.Caption := '+';
+  btnZoomIn.Hint := 'Zoom in (Ctrl++ or Ctrl+Mouse Wheel)';
+  btnZoomIn.ShowHint := True;
+  btnZoomIn.OnClick := @BtnZoomInClick;
 
   btnClose := TButton.Create(pnlFooter);
   btnClose.Parent := pnlFooter;
@@ -1608,6 +1656,7 @@ begin
   pbIllust.Parent := pnlIllust;
   pbIllust.Align := alClient;
   pbIllust.OnPaint := @PbIllustPaint;
+  pbIllust.OnMouseWheel := @GuideMouseWheel;
 
   memoGuide := TMemo.Create(pnlContent);
   memoGuide.Parent := pnlContent;
@@ -1617,6 +1666,7 @@ begin
   memoGuide.WordWrap := True;
   memoGuide.Font.Name := 'Segoe UI';
   memoGuide.Font.Size := 10;
+  memoGuide.OnMouseWheel := @GuideMouseWheel;
 
   LayoutFooterButtons;
   SelectTopic(0);
@@ -1626,7 +1676,7 @@ end;
 procedure TFormUserGuide.LayoutFooterButtons;
 begin
   if Assigned(btnClose) and Assigned(pnlFooter) then
-    btnClose.Left := Max(445, pnlFooter.ClientWidth - btnClose.Width - 14);
+    btnClose.Left := Max(576, pnlFooter.ClientWidth - btnClose.Width - 14);
 end;
 
 procedure TFormUserGuide.FormResize(Sender: TObject);
@@ -1655,6 +1705,24 @@ begin
   begin
     Key := 0;
     SelectTopic(FSelectedTopic + 1);
+  end
+  else if ssCtrl in Shift then
+  begin
+    if (Key = VK_ADD) or (Key = VK_OEM_PLUS) then
+    begin
+      Key := 0;
+      ApplyZoom(FZoomPercent + 10);
+    end
+    else if (Key = VK_SUBTRACT) or (Key = VK_OEM_MINUS) then
+    begin
+      Key := 0;
+      ApplyZoom(FZoomPercent - 10);
+    end
+    else if (Key = VK_0) or (Key = VK_NUMPAD0) then
+    begin
+      Key := 0;
+      ApplyZoom(100);
+    end;
   end;
 end;
 
@@ -2236,7 +2304,7 @@ end;
 procedure TFormUserGuide.PbIllustPaint(Sender: TObject);
 var
   bmp: TBitmap;
-  W, H: Integer;
+  W, H, TargetW, TargetH: Integer;
   winBg, pnlBg, borderCol, txtCol, dimCol, hdrCol, hiBg, hiTxt, ptBg, ptTxt: TColor;
 
   procedure DrawBox(C: TCanvas; X1, Y1, X2, Y2: Integer; FillC, BorderC: TColor; Radius: Integer = 6);
@@ -2959,9 +3027,19 @@ var
 
 begin
   if Sender = nil then ;
-  W := pbIllust.Width;
-  H := pbIllust.Height;
-  if (W <= 0) or (H <= 0) then Exit;
+  TargetW := pbIllust.Width;
+  TargetH := pbIllust.Height;
+  if (TargetW <= 0) or (TargetH <= 0) then Exit;
+  if FZoomPercent <> 100 then
+  begin
+    W := Max(520, Round(TargetW * 100 / FZoomPercent));
+    H := 215;
+  end
+  else
+  begin
+    W := TargetW;
+    H := TargetH;
+  end;
 
   bmp := TBitmap.Create;
   try
@@ -3012,7 +3090,10 @@ begin
       DrawTopic11(bmp.Canvas);
     end;
 
-    pbIllust.Canvas.Draw(0, 0, bmp);
+    if (W <> TargetW) or (H <> TargetH) then
+      pbIllust.Canvas.StretchDraw(Rect(0, 0, TargetW, TargetH), bmp)
+    else
+      pbIllust.Canvas.Draw(0, 0, bmp);
   finally
     bmp.Free;
   end;
@@ -3039,6 +3120,52 @@ begin
     Clipboard.AsText := GetTopicHeaderTitle(FSelectedTopic) + sLineBreak +
                         '========================================================================' + sLineBreak +
                         memoGuide.Text;
+end;
+
+procedure TFormUserGuide.ApplyZoom(NewPercent: Integer);
+begin
+  FZoomPercent := EnsureRange(NewPercent, 70, 220);
+  if Assigned(memoGuide) then
+    memoGuide.Font.Size := Max(7, Round(10 * FZoomPercent / 100));
+  if Assigned(pnlIllust) then
+    pnlIllust.Height := EnsureRange(Round(215 * FZoomPercent / 100), 150, 340);
+  if Assigned(btnZoomReset) then
+    btnZoomReset.Caption := IntToStr(FZoomPercent) + '%';
+  if Assigned(pbIllust) then
+    pbIllust.Invalidate;
+end;
+
+procedure TFormUserGuide.BtnZoomOutClick(Sender: TObject);
+begin
+  if Sender = nil then ;
+  ApplyZoom(FZoomPercent - 10);
+end;
+
+procedure TFormUserGuide.BtnZoomResetClick(Sender: TObject);
+begin
+  if Sender = nil then ;
+  ApplyZoom(100);
+end;
+
+procedure TFormUserGuide.BtnZoomInClick(Sender: TObject);
+begin
+  if Sender = nil then ;
+  ApplyZoom(FZoomPercent + 10);
+end;
+
+procedure TFormUserGuide.GuideMouseWheel(Sender: TObject; Shift: TShiftState;
+  WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+begin
+  if Sender = nil then ;
+  if (MousePos.X = 0) and (MousePos.Y = 0) then ;
+  if ssCtrl in Shift then
+  begin
+    if WheelDelta > 0 then
+      ApplyZoom(FZoomPercent + 10)
+    else if WheelDelta < 0 then
+      ApplyZoom(FZoomPercent - 10);
+    Handled := True;
+  end;
 end;
 
 procedure TFormUserGuide.BtnCloseClick(Sender: TObject);
