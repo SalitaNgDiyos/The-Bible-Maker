@@ -139,6 +139,10 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.064 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Fixed: Tools -> Rearrange books, chapters and verses now always starts unchecked/disabled by default on every restart.' + LineEnding +
+  '- Added: Option to toggle the confirmation prompt before closing with uncommitted GitHub changes (Project -> Confirm GitHub push before closing and Publish to GitHub -> Book Code Commit; enabled by default).' + LineEnding +
+  '- Updated: In-app User Guide (unitabout.pas and FormNewFeaturesGuide.pas) through v2.0.0.064 covering Zoomable User Guide + Help -> User Guide top-level menu, Unlimited Edit Mode Undo/Redo after saving, Edit Panel Mode drag-and-drop 4-panel swap, toggleable close-time GitHub push prompt, and Tree Rearrange unchecked startup default.' + LineEnding + LineEnding +
   'Version 2.0.0.063 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Fixed: Moved FZoomPercent: Integer into the private section of TFormUserGuide (unitabout.pas) so FPC compiles cleanly.' + LineEnding + LineEnding +
   'Version 2.0.0.062 (64-bit Edition) - 2026-12-03' + LineEnding +
@@ -1549,7 +1553,7 @@ begin
   lblHeaderTitle.Font.Name := 'Segoe UI';
   lblHeaderTitle.Font.Height := -17;
   lblHeaderTitle.Font.Style := [fsBold];
-  lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.055)';
+  lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.064)';
 
   lblHeaderSub := TLabel.Create(pnlHeader);
   lblHeaderSub.Parent := pnlHeader;
@@ -1796,9 +1800,9 @@ begin
     12: Result := 'v1.1.0.048 - v2.0.0.045 Logs/Backups';
     13: Result := 'v2.0.0.006 - v2.0.0.024 Dest 2';
     14: Result := 'v2.0.0.011 - v2.0.0.050 Versif.';
-    15: Result := 'v1.1.0.100 - v2.0.0.054 GitHub';
-    16: Result := 'v2.0.0.018 - v2.0.0.052 Workflow';
-    17: Result := 'All Features (v1.0.0.70 - v2.0.0.055)';
+    15: Result := 'v1.1.0.100 - v2.0.0.064 GitHub';
+    16: Result := 'v2.0.0.018 - v2.0.0.064 Workflow';
+    17: Result := 'All Features (v1.0.0.70 - v2.0.0.064)';
   else
     Result := '';
   end;
@@ -1823,8 +1827,8 @@ begin
     13: Result := '14. Dual Destinations (Destination 1 & 2), Linked Association Memory & Copy Links';
     14: Result := '15. Versification Profiles: KJV, LXX (Rahlfs/Swete/Brenton), Catholic & Orthodox';
     15: Result := '16. Direct GitHub Publishing, Scoped Code Commits, Auto-Commit & Startup Sync';
-    16: Result := '17. Lossless USFM/USFX Paragraphs, Raw Edit, Chapter Panel Toggle & Reliability';
-    17: Result := '18. Complete Quick-Reference Summary of All Features (v1.0.0.70 - v2.0.0.055)';
+    16: Result := '17. Lossless USFM/USFX, Edit Undo/Redo, Rearrange Panels & Zoomable Guide';
+    17: Result := '18. Complete Quick-Reference Summary of All Features (v1.0.0.70 - v2.0.0.064)';
   else
     Result := '';
   end;
@@ -2038,7 +2042,7 @@ begin
         '  1. Rearranging the Bible Tree (Drag the Grip):' + sLineBreak +
         '     • Every row of the Bible tree has a grip (two columns of dots) at its right edge. Press and hold the grip, then drag the book, chapter or verse up or down; a line shows where it will land.' + sLineBreak +
         '     • Only the order changes. Chapter and verse numbers stay as they are, and the arrangement is saved in the project.' + sLineBreak +
-        '     • Tools > Rearrange books, chapters and verses switches the grips on or off (remembered). While the grips show, the tree does not scroll sideways.' + sLineBreak +
+        '     • Tools > Rearrange books, chapters and verses switches the grips on or off (always starts unchecked/disabled by default on restart). While the grips show, the tree does not scroll sideways.' + sLineBreak +
         '     • Right-click > "Reset the order of books, chapters and verses" puts everything back in the standard order.' + sLineBreak +
         '     • Create patch lists the exact same Bible tree as the main tree (including added Apocrypha books, excluding deleted rows, and keeping your custom order).' + sLineBreak +
         '     • When you export a module, a file with the same name plus .order is written beside it. Timotheos reads it and shows the same order; theWord ignores it.' + sLineBreak + sLineBreak +
@@ -2106,7 +2110,7 @@ begin
 
     15:
       Result :=
-        'FEATURE OVERVIEW (v1.1.0.100 - v2.0.0.054)' + sLineBreak +
+        'FEATURE OVERVIEW (v1.1.0.100 - v2.0.0.064)' + sLineBreak +
         'Publish finished Bible modules directly to GitHub Releases and Timotheos, commit plain-text books/chapters/verses directly to a branch without creating a release, auto-commit each edited verse on verse change when online, and stay protected with startup diff checks and close-time confirmation.' + sLineBreak + sLineBreak +
         'HOW TO USE:' + sLineBreak +
         '  1. Publish to GitHub & Live Timotheos Updates (Project > Publish to GitHub...):' + sLineBreak +
@@ -2115,25 +2119,28 @@ begin
         '  2. Direct Plain-Text Code Commits (Toolbar Button / Project > Commit Destination Text to GitHub...):' + sLineBreak +
         '     • Commit Entire Bible, Current Book, Current Chapter, Current Verse, or Custom References (e.g. Gen 1:1-5, Exod 2:3) to a branch without publishing a release.' + sLineBreak +
         '     • Supports custom file names, automatic multi-book create/merge routing (merging only the specified verses into each book''s file in one atomic commit), and versification-aware book order and labels (including Sirach Prologue and lettered verses).' + sLineBreak + sLineBreak +
-        '  3. Auto-Commit on Verse Change, Startup Diff Check & Close Guard (v2.0.0.051 - v2.0.0.054):' + sLineBreak +
+        '  3. Auto-Commit on Verse Change, Startup Diff Check & Close Guard (v2.0.0.051 - v2.0.0.064):' + sLineBreak +
         '     • Toggle Project > Auto-commit verse to GitHub on verse change (or in Publish to GitHub > Book Code Commit): when enabled and online, leaving a verse whose Destination text was just saved commits ONLY that newly saved verse line into its book file in a background FIFO queue (never freezing the UI; offline skips appear quietly in the status bar).' + sLineBreak +
         '     • On project startup, a non-blocking background check compares the active destination''s book against the GitHub repo file and latest commit date; if TBM holds more recent local data, it recommends syncing all newer book changes on your next commit (including the next auto-commit on verse change).' + sLineBreak +
-        '     • Before closing The Bible Maker, if Destination 1 or Destination 2 has uncommitted GitHub changes, a confirmation dialog asks Yes (Push to GitHub now), No (Close without pushing), or Cancel (Stay open).';
+        '     • Before closing The Bible Maker, if Destination 1 or Destination 2 has uncommitted GitHub changes, a confirmation dialog asks Yes (Push to GitHub now), No (Close without pushing), or Cancel (Stay open). Toggle this prompt anytime via Project > Confirm GitHub push before closing or inside Publish to GitHub > Book Code Commit.';
 
     16:
       Result :=
-        'FEATURE OVERVIEW (v2.0.0.018 - v2.0.0.052)' + sLineBreak +
-        'Round-trip USFM 3.0 and USFX paragraph/indent formatting losslessly, jump straight into Raw markup from any verse panel, reclaim screen width with the Chapter Panel toggle, and rely on rock-solid editing and association memory safety.' + sLineBreak + sLineBreak +
+        'FEATURE OVERVIEW (v2.0.0.018 - v2.0.0.064)' + sLineBreak +
+        'Round-trip USFM 3.0 and USFX paragraphs losslessly, use unlimited Undo/Redo inside Edit Mode even after saving, drag-and-drop rearrange the 4 Bible panels, zoom this User Guide smoothly, and rely on rock-solid editing and memory safety.' + sLineBreak + sLineBreak +
         'HOW TO USE:' + sLineBreak +
         '  1. Lossless theWord <-> USFM 3.0 & USFX Paragraph Round-Trips (v2.0.0.029 - v2.0.0.043):' + sLineBreak +
         '     • Standard paragraphs (\p) map to <CM><PF> (including chapter-opening paragraphs), first-line indented quotes (\pi1..3 / \pm*) map to <PI#><PF>, flush-left indented blocks (\mi) map to <PI1>, and mid-verse \m resets map to <CM><PF0> or <CM><PI0><PF>.' + sLineBreak +
         '     • Untagged continuation verses preserve active indent state, and section headings (<TS1..3> <-> \s1..3 / <s level="1..3">) round-trip cleanly without drift.' + sLineBreak + sLineBreak +
-        '  2. Raw Edit Checkbox on All 4 Panels & Chapter Panel Toggle (v2.0.0.018 - v2.0.0.050):' + sLineBreak +
-        '     • Every verse panel (Source, Destination, Reference 1, Reference 2) includes a Raw Edit checkbox in its hover strip to open the raw tag editor directly.' + sLineBreak +
-        '     • Click the Chapter Panel toolbar button (or View > Show chapter panel) to hide or show the right-hand Chapter/Interlinear/Memory panel. Hiding or showing it resizes the main window from its right edge flush to the 4 verse panels without shrinking them, and remembers your preferred width across restarts.' + sLineBreak + sLineBreak +
-        '  3. Editing, Memory & Export Reliability:' + sLineBreak +
-        '     • Association Memory automatically self-heals drifted replay deltas instead of raising errors on Save (v2.0.0.036 - v2.0.0.037).' + sLineBreak +
-        '     • Batch book replacement and Find & Replace immediately reload the active verse view before saving so the currently open verse is never silently reverted (v2.0.0.052).' + sLineBreak +
+        '  2. Unlimited Edit Mode Undo/Redo & Raw Edit (v2.0.0.018 - v2.0.0.058):' + sLineBreak +
+        '     • Every verse panel includes a Raw Edit checkbox in its hover strip to open the raw tag editor directly.' + sLineBreak +
+        '     • Edit Mode (both WYSIWYG and Raw) includes unlimited Undo and Redo buttons right next to Save (plus Ctrl+Z / Ctrl+Y) that persist per verse even after saving and reopening the verse.' + sLineBreak + sLineBreak +
+        '  3. Rearrange Bible Panels (Edit Panel Mode), Chapter Panel Toggle & Zoomable User Guide (v2.0.0.050 - v2.0.0.064):' + sLineBreak +
+        '     • Toggle View > Rearrange Bible panels (or the toolbar button) to drag and drop Source, Destination, Reference 1, and Reference 2 into any of the 4 slots; your custom layout is remembered across restarts and can be reset via View > Restore panel arrangement.' + sLineBreak +
+        '     • Click the Chapter Panel toolbar button (or View > Show chapter panel) to hide or show the right-hand panel by resizing the main window from its right edge without shrinking the 4 verse panels.' + sLineBreak +
+        '     • Open this guide directly from Help > User Guide (Shift+F1) and zoom between 70% and 220% using Ctrl+Mouse Wheel, Ctrl++ / Ctrl+- / Ctrl+0, or the footer - / 100% / + buttons.' + sLineBreak + sLineBreak +
+        '  4. Editing, Memory & Export Reliability:' + sLineBreak +
+        '     • Association Memory self-heals drifted replay deltas on Save (v2.0.0.036 - v2.0.0.037), and batch replaces reload the active verse before saving (v2.0.0.052).' + sLineBreak +
         '     • Multi-word and multi-source Strong''s tag exports, hidden-folder exports, and long-session SQLite locking are all hardened.';
 
     17:
@@ -3002,7 +3009,7 @@ var
     C.TextOut(W div 2 + 16, 42, 'LIVE SYNC & CLOSE PROTECTION');
     DrawBadge(C, W div 2 + 16, 64, 'Auto-commit edited verse on verse change (online)', hiBg, hiTxt, hdrCol, True);
     DrawBadge(C, W div 2 + 16, 94, 'Startup diff check recommends newer TBM book data', ptBg, ptTxt, hdrCol, True);
-    DrawBadge(C, W div 2 + 16, 124, 'Close guard: [Yes Push] [No Close] [Cancel]', winBg, txtCol, hdrCol, True);
+    DrawBadge(C, W div 2 + 16, 124, 'Toggleable close guard: [Yes Push] [No] [Cancel]', winBg, txtCol, hdrCol, True);
     DrawBadge(C, W div 2 + 16, 154, 'Background FIFO queue: zero UI freeze when offline', winBg, txtCol, borderCol, False);
   end;
 
@@ -3025,10 +3032,10 @@ var
     C.Font.Style := [fsBold];
     C.Font.Color := hdrCol;
     C.TextOut(W div 2 + 16, 42, 'PANELS, RAW EDIT & SAFETY');
-    DrawBadge(C, W div 2 + 16, 64, 'Chapter Panel toggle resizes from right edge', hiBg, hiTxt, hdrCol, True);
-    DrawBadge(C, W div 2 + 16, 94, 'Raw Edit checkbox on all 4 verse panels', ptBg, ptTxt, borderCol, True);
-    DrawBadge(C, W div 2 + 16, 124, 'Association Memory self-heal & replay fix', winBg, txtCol, borderCol, False);
-    DrawBadge(C, W div 2 + 16, 154, 'Batch replace reloads active verse before Save', winBg, txtCol, borderCol, False);
+    DrawBadge(C, W div 2 + 16, 64, 'Unlimited Edit Mode Undo/Redo (even after Save)', hiBg, hiTxt, hdrCol, True);
+    DrawBadge(C, W div 2 + 16, 94, 'Edit Panel Mode: Drag & drop swap 4 Bible panels', ptBg, ptTxt, borderCol, True);
+    DrawBadge(C, W div 2 + 16, 124, 'Chapter Panel right-edge toggle + Raw Edit', winBg, txtCol, borderCol, False);
+    DrawBadge(C, W div 2 + 16, 154, 'Zoomable User Guide (70%-220%) & Memory safety', winBg, txtCol, borderCol, False);
   end;
 
   procedure DrawTopic11(C: TCanvas);
@@ -3038,7 +3045,7 @@ var
     C.Font.Size := 8;
     C.Font.Style := [fsBold];
     C.Font.Color := hdrCol;
-    C.TextOut(26, 42, 'COMPLETE FEATURES MAP (v1.0.0.70 - v2.0.0.055) - QUICK SHORTCUT REFERENCE');
+    C.TextOut(26, 42, 'COMPLETE FEATURES MAP (v1.0.0.70 - v2.0.0.064) - QUICK SHORTCUT REFERENCE');
 
     DrawBadge(C, 26,  64, 'Mouse Wheel Up / Down : Select Source Word Left / Right', hiBg, hiTxt, hdrCol, True);
     DrawBadge(C, 26,  94, 'Hold Ctrl+Shift + Click : Associate Multiple Words Together', ptBg, ptTxt, borderCol, True);
@@ -3207,7 +3214,7 @@ begin
   begin
     Caption := 'The Bible Maker — Guia de Novos Recursos (Desde v1.0.0.71)';
     if Assigned(lblHeaderTitle) then
-      lblHeaderTitle.Caption := 'Guia do Usuário do The Bible Maker (v1.0.0.71 - v2.0.0.055)';
+      lblHeaderTitle.Caption := 'Guia do Usuário do The Bible Maker (v1.0.0.71 - v2.0.0.064)';
     if Assigned(lblHeaderSub) then
       lblHeaderSub.Caption := 'Janela Flutuante Interativa — Mantenha aberta enquanto pratica os recursos no aplicativo.';
     if Assigned(btnPrev) then btnPrev.Caption := '< Anterior';
@@ -3219,7 +3226,7 @@ begin
   begin
     Caption := 'The Bible Maker — New Features User Guide (Since v1.0.0.71)';
     if Assigned(lblHeaderTitle) then
-      lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.055)';
+      lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.064)';
     if Assigned(lblHeaderSub) then
       lblHeaderSub.Caption := 'Floating Interactive Guide — Keep this window open while practicing features directly in The Bible Maker.';
     if Assigned(btnPrev) then btnPrev.Caption := '< Previous Topic';

@@ -209,6 +209,7 @@ const
     'Every row in the Bible tree has a grip (two columns of dots) at its right edge. ' +
     'Hold the grip and drag any book, chapter, or verse up or down; chapter and verse ' +
     'numbers keep their meaning. Tools > Rearrange books, chapters and verses toggles the ' +
+    '(always starts unchecked/disabled by default on restart) ' +
     'grips, and right-click > "Reset the order of books, chapters and verses" restores ' +
     'standard order. Create patch matches the arranged tree, and exports write a .order ' +
     'file alongside the module for Timotheos.' + LineEnding + LineEnding +
@@ -263,14 +264,19 @@ const
     'in a background queue when online (skips quietly offline without blocking navigation).' + LineEnding +
     '  - Startup diff check compares the active destination book against GitHub and recommends syncing ' +
     'all newer local book changes on the next commit when TBM is more recent.' + LineEnding +
-    '  - Closing The Bible Maker with uncommitted GitHub changes prompts Yes (push), No (close), or Cancel.',
+    '  - Closing The Bible Maker with uncommitted GitHub changes prompts Yes (push), No (close), or Cancel ' +
+    '(toggle via Project > Confirm GitHub push before closing or Publish to GitHub > Book Code Commit).',
     // 18
     'LOSSLESS USFM/USFX PARAGRAPHS & WORKFLOW' + LineEnding + LineEnding +
     '  - Round-trips \p (<CM><PF>, including chapter-opening paragraphs), \pi1..3 (<PI#><PF>), ' +
     'flush-left \mi (<PI1>), mid-verse \m resets (<CM><PF0> / <CM><PI0><PF>), and <TS1..3> headings.' + LineEnding +
-    '  - Every verse panel has a Raw Edit checkbox in its hover strip.' + LineEnding +
-    '  - View > Show chapter panel (and toolbar button) toggles the chapter panel by resizing the main ' +
-    'window from its right edge without shrinking the 4 verse panels.' + LineEnding +
+    '  - Unlimited Edit Mode Undo/Redo (WYSIWYG and Raw): Undo/Redo buttons beside Save plus Ctrl+Z / Ctrl+Y ' +
+    'continue working even after saving and reopening a verse.' + LineEnding +
+    '  - View > Rearrange Bible panels (Edit Panel Mode toolbar button) lets you drag and drop the 4 Bible ' +
+    'panels into any slot, persisted across restarts and reset by View > Restore panel arrangement.' + LineEnding +
+    '  - Every verse panel has a Raw Edit checkbox in its hover strip, and View > Show chapter panel toggles ' +
+    'the right-hand panel by resizing the main window from its right edge.' + LineEnding +
+    '  - Help > User Guide (Shift+F1) supports smooth 70%-220% zooming (Ctrl+Wheel, Ctrl++/Ctrl+-/Ctrl+0, footer buttons).' + LineEnding +
     '  - Association Memory self-heals drifted deltas on Save, and batch replaces reload the active verse before saving.');
 
 type
