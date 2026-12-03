@@ -325,6 +325,8 @@ type
     FPublishGitHubItem: TMenuItem;
     FCommitBookGitHubItem: TMenuItem;
     FAutoCommitVerseGitHubItem: TMenuItem;
+    FConfirmGitHubPushOnClose: Boolean;
+    FConfirmGitHubOnCloseItem: TMenuItem;
     FPendingFullBookCommitBookID: Integer;
     FStartupGitHubCheckTriggeredFor: string;
     FCrashLogsItem: TMenuItem;
@@ -608,6 +610,7 @@ type
     procedure CommitBookGitHubClick(Sender: TObject);
     procedure AutoCommitVerseGitHubClick(Sender: TObject);
     procedure RefreshAutoCommitVerseGitHubMenu;
+    procedure ConfirmGitHubPushOnCloseClick(Sender: TObject);
     procedure ProjectVerseDestinationSavedOnScroll(Sender: TProject;
       BookID, Chapter, VerseNum: Integer; const NewDestinationText: string);
     procedure HandleGitHubAutoVerseCommitStatus(const StatusText: string;
@@ -1905,6 +1908,19 @@ begin
   MenuItem1.Insert(FCommitBookGitHubItem.MenuIndex + 1, FAutoCommitVerseGitHubItem);
   RefreshAutoCommitVerseGitHubMenu;
 
+  if FConfirmGitHubOnCloseItem = nil then
+  begin
+    FConfirmGitHubOnCloseItem := TMenuItem.Create(MainMenu1);
+    FConfirmGitHubOnCloseItem.Caption := 'Confirm GitHub push before &closing';
+    FConfirmGitHubOnCloseItem.AutoCheck := True;
+    FConfirmGitHubOnCloseItem.Checked := FConfirmGitHubPushOnClose;
+    FConfirmGitHubOnCloseItem.OnClick := @ConfirmGitHubPushOnCloseClick;
+  end
+  else if Assigned(FConfirmGitHubOnCloseItem.Parent) then
+    FConfirmGitHubOnCloseItem.Parent.Remove(FConfirmGitHubOnCloseItem);
+  FConfirmGitHubOnCloseItem.Checked := FConfirmGitHubPushOnClose;
+  MenuItem1.Insert(FAutoCommitVerseGitHubItem.MenuIndex + 1, FConfirmGitHubOnCloseItem);
+
   if FProjectChangeLogItem = nil then
   begin
     FProjectChangeLogItem := TMenuItem.Create(MainMenu1);
@@ -2025,7 +2041,7 @@ begin
   FTreeRearrangeItem := TMenuItem.Create(MainMenu1);
   FTreeRearrangeItem.Caption := STreeRearrangeMenu;
   FTreeRearrangeItem.AutoCheck := True;
-  FTreeRearrangeItem.Checked := True;
+  FTreeRearrangeItem.Checked := False;
   FTreeRearrangeItem.OnClick := @TreeRearrangeClick;
   FToolsMenu.Insert(2, FTreeRearrangeItem);
   FActionNextFilteredVerse := TAction.Create(ActionList1);
@@ -6435,46 +6451,49 @@ begin
   if Assigned(CurrentProject) then
   begin
     CommitAllProps;
-    ActiveDirty := HasPendingGitHubCommit(CurrentProject, ActiveRepoSummary, False);
-    InactiveDirty := HasPendingGitHubCommit(CurrentProject, InactiveRepoSummary, True);
-    if ActiveDirty or InactiveDirty then
+    if FConfirmGitHubPushOnClose then
     begin
-      if ActiveDirty and InactiveDirty then
-        CombinedSummary := ActiveRepoSummary + ', ' + InactiveRepoSummary
-      else if ActiveDirty then
-        CombinedSummary := ActiveRepoSummary
-      else
-        CombinedSummary := InactiveRepoSummary;
+      ActiveDirty := HasPendingGitHubCommit(CurrentProject, ActiveRepoSummary, False);
+      InactiveDirty := HasPendingGitHubCommit(CurrentProject, InactiveRepoSummary, True);
+      if ActiveDirty or InactiveDirty then
+      begin
+        if ActiveDirty and InactiveDirty then
+          CombinedSummary := ActiveRepoSummary + ', ' + InactiveRepoSummary
+        else if ActiveDirty then
+          CombinedSummary := ActiveRepoSummary
+        else
+          CombinedSummary := InactiveRepoSummary;
 
-      case MessageDlg('Uncommitted GitHub Changes',
-             BuildCloseUncommittedGitHubPrompt(CombinedSummary),
-             mtConfirmation, [mbYes, mbNo, mbCancel], 0, mbYes) of
-        mrYes:
-          begin
-            if ActiveDirty then
+        case MessageDlg('Uncommitted GitHub Changes',
+               BuildCloseUncommittedGitHubPrompt(CombinedSummary),
+               mtConfirmation, [mbYes, mbNo, mbCancel], 0, mbYes) of
+          mrYes:
             begin
-              CommitBookGitHubClick(Self);
-              if HasPendingGitHubCommit(CurrentProject, DummySummary, False) then
+              if ActiveDirty then
               begin
-                CloseAction := caNone;
-                Exit;
-              end;
-            end
-            else
-            begin
-              ShowGitHubPublishDialog(Self, CurrentProject, opts);
-              if HasPendingGitHubCommit(CurrentProject, DummySummary, True) then
+                CommitBookGitHubClick(Self);
+                if HasPendingGitHubCommit(CurrentProject, DummySummary, False) then
+                begin
+                  CloseAction := caNone;
+                  Exit;
+                end;
+              end
+              else
               begin
-                CloseAction := caNone;
-                Exit;
+                ShowGitHubPublishDialog(Self, CurrentProject, opts);
+                if HasPendingGitHubCommit(CurrentProject, DummySummary, True) then
+                begin
+                  CloseAction := caNone;
+                  Exit;
+                end;
               end;
             end;
-          end;
-        mrCancel:
-          begin
-            CloseAction := caNone;
-            Exit;
-          end;
+          mrCancel:
+            begin
+              CloseAction := caNone;
+              Exit;
+            end;
+        end;
       end;
     end;
   end;
@@ -6581,10 +6600,14 @@ begin
   FSyncTanglawToIBiblia := opts.ReadBool('opcoes', 'synctanglaw', false);
   FSyncIBibliaToTanglaw := opts.ReadBool('opcoes', 'syncibibliatanglaw', false);
   FBoldStrongsEnabled := opts.ReadBool('opcoes', 'boldstrongs', false);
-  FTreeRearrangeEnabled := opts.ReadBool('opcoes', 'tree.rearrange', true);
+  // Always start with Bible tree rearrange grips unchecked/disabled on restart.
+  FTreeRearrangeEnabled := False;
   if Assigned(FTreeRearrangeItem) then
-    FTreeRearrangeItem.Checked := FTreeRearrangeEnabled;
+    FTreeRearrangeItem.Checked := False;
   ApplyTreeScrollMode;
+  FConfirmGitHubPushOnClose := opts.ReadBool('opcoes', 'github.confirm_push_on_close', True);
+  if Assigned(FConfirmGitHubOnCloseItem) then
+    FConfirmGitHubOnCloseItem.Checked := FConfirmGitHubPushOnClose;
   FAutoSaveEnabled := opts.ReadBool('opcoes', 'auto.save', false);
   FSaveOnLastStatus := opts.ReadBool('opcoes', 'auto.save.last.status', false);
   FGuideModeEnabled := opts.ReadBool('opcoes', 'guide.mode', true);
@@ -7022,6 +7045,9 @@ begin
   RecordCrashBreadcrumb('Opened Publish to GitHub');
   ShowGitHubPublishDialog(Self, CurrentProject, opts);
   RefreshAutoCommitVerseGitHubMenu;
+  FConfirmGitHubPushOnClose := opts.ReadBool('opcoes', 'github.confirm_push_on_close', True);
+  if Assigned(FConfirmGitHubOnCloseItem) then
+    FConfirmGitHubOnCloseItem.Checked := FConfirmGitHubPushOnClose;
 end;
 
 procedure TMainForm.RefreshAutoCommitVerseGitHubMenu;
@@ -7065,6 +7091,17 @@ begin
     SetStatusMessage('GitHub: auto-commit on verse change enabled (commits only the newly saved verse when online).')
   else
     SetStatusMessage('GitHub: auto-commit on verse change disabled.');
+end;
+
+procedure TMainForm.ConfirmGitHubPushOnCloseClick(Sender: TObject);
+begin
+  if Assigned(FConfirmGitHubOnCloseItem) then
+    FConfirmGitHubPushOnClose := FConfirmGitHubOnCloseItem.Checked;
+  PersistGlobalPreference('github.confirm_push_on_close', FConfirmGitHubPushOnClose);
+  if FConfirmGitHubPushOnClose then
+    SetStatusMessage('GitHub: confirmation prompt before closing with uncommitted changes enabled.')
+  else
+    SetStatusMessage('GitHub: confirmation prompt before closing with uncommitted changes disabled.');
 end;
 
 procedure TMainForm.ProjectVerseDestinationSavedOnScroll(Sender: TProject;

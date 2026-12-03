@@ -3,6 +3,11 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.064 (64-bit Edition) - 2026-12-03
+- Fixed: Tools -> Rearrange books, chapters and verses now always starts unchecked/disabled by default on every restart.
+- Added: Option to toggle the confirmation prompt before closing with uncommitted GitHub changes (Project -> Confirm GitHub push before closing and Publish to GitHub -> Book Code Commit; enabled by default).
+- Updated: In-app User Guide (unitabout.pas and FormNewFeaturesGuide.pas) through v2.0.0.064 covering Zoomable User Guide + Help -> User Guide top-level menu, Unlimited Edit Mode Undo/Redo after saving, Edit Panel Mode drag-and-drop 4-panel swap, toggleable close-time GitHub push prompt, and Tree Rearrange unchecked startup default.
+
 Version 2.0.0.063 (64-bit Edition) - 2026-12-03
 - Fixed: Moved FZoomPercent: Integer into private section of TFormUserGuide (unitabout.pas).
 

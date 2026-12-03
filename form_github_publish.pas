@@ -126,6 +126,7 @@ type
     FLblBookCommitFolder: TLabel;
     FEditBookCommitFolder: TEdit;
     FCbAutoCommitOnVerseChange: TCheckBox;
+    FCbConfirmPushOnClose: TCheckBox;
     FLblBookCommitSummary: TLabel;
 
     // Footer
@@ -598,6 +599,10 @@ begin
   FCbAutoCommitOnVerseChange.Parent := FGrpBookCommitCfg;
   FCbAutoCommitOnVerseChange.Caption := 'Auto-commit edited verse to GitHub on verse change (if online; only the newly saved verse)';
 
+  FCbConfirmPushOnClose := TCheckBox.Create(Self);
+  FCbConfirmPushOnClose.Parent := FGrpBookCommitCfg;
+  FCbConfirmPushOnClose.Caption := 'Confirm before closing when uncommitted GitHub changes exist';
+
   FLblBookCommitSummary := TLabel.Create(Self);
   FLblBookCommitSummary.Parent := FGrpBookCommitCfg;
   FLblBookCommitSummary.AutoSize := False;
@@ -756,7 +761,7 @@ begin
   FCbTimSkipCI.SetBounds(M, UIScale(Self, 106),
     Max(UIScale(Self, 200), IW - M * 2), UIScale(Self, 24));
 
-  FGrpBookCommitCfg.SetBounds(M, FGrpTimotheosCfg.Top + FGrpTimotheosCfg.Height + UIScale(Self, 10), GW, UIScale(Self, 144));
+  FGrpBookCommitCfg.SetBounds(M, FGrpTimotheosCfg.Top + FGrpTimotheosCfg.Height + UIScale(Self, 10), GW, UIScale(Self, 172));
   IW := FGrpBookCommitCfg.ClientWidth;
   if IW <= 0 then IW := GW - UIScale(Self, 12);
   FLblBookCommitBranch.SetBounds(M, UIScale(Self, 16), UIScale(Self, 110), UIScale(Self, 20));
@@ -766,7 +771,9 @@ begin
     Max(UIScale(Self, 140), IW - M - UIScale(Self, 366)), UIScale(Self, 26));
   FCbAutoCommitOnVerseChange.SetBounds(M, UIScale(Self, 44),
     Max(UIScale(Self, 200), IW - M * 2), UIScale(Self, 24));
-  FLblBookCommitSummary.SetBounds(M, UIScale(Self, 72),
+  FCbConfirmPushOnClose.SetBounds(M, UIScale(Self, 68),
+    Max(UIScale(Self, 200), IW - M * 2), UIScale(Self, 24));
+  FLblBookCommitSummary.SetBounds(M, UIScale(Self, 96),
     Max(UIScale(Self, 200), IW - M * 2), UIScale(Self, 40));
 end;
 
@@ -911,6 +918,10 @@ begin
   FEditBookCommitBranch.Text := Link.BookCommitBranch;
   FEditBookCommitFolder.Text := Link.BookCommitFolder;
   FCbAutoCommitOnVerseChange.Checked := Link.AutoCommitOnVerseChange;
+  if Assigned(FIni) then
+    FCbConfirmPushOnClose.Checked := FIni.ReadBool('opcoes', 'github.confirm_push_on_close', True)
+  else
+    FCbConfirmPushOnClose.Checked := True;
 
   SavedTok := LoadSavedGitHubToken(FIni);
   if SavedTok <> '' then
@@ -1095,6 +1106,11 @@ begin
     Exit;
   end;
   SaveGitHubProjectLink(FProject, Link, FCurrentSlotUseInactive);
+  if Assigned(FIni) then
+  begin
+    FIni.WriteBool('opcoes', 'github.confirm_push_on_close', FCbConfirmPushOnClose.Checked);
+    FIni.UpdateFile;
+  end;
   FSettingsSaved := True;
   AppendLog(SelectedDestLabel + ' GitHub publishing settings saved.');
 end;
@@ -1237,6 +1253,11 @@ begin
     SaveGitHubToken(FIni, Trim(FEditToken.Text));
 
   SaveGitHubProjectLink(FProject, Link, FCurrentSlotUseInactive);
+  if Assigned(FIni) then
+  begin
+    FIni.WriteBool('opcoes', 'github.confirm_push_on_close', FCbConfirmPushOnClose.Checked);
+    FIni.UpdateFile;
+  end;
   FSettingsSaved := True;
 
   FMemoLog.Clear;

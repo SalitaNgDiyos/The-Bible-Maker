@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.063 (2026-12-03) - Fix FZoomPercent Field Visibility in TFormUserGuide
+### 0. Version 2.0.0.064 (2026-12-03) - Tree Rearrange Default, Close-Time GitHub Prompt Toggle & User Guide Update
+* **Tree Rearrange Default (`formprincipal.pas`):** `Tools -> Rearrange books, chapters and verses` now always starts unchecked/disabled by default on every restart instead of re-enabling from saved settings.
+* **Toggleable Close-Time GitHub Push Prompt (`formprincipal.pas`, `form_github_publish.pas`):** Added `Project -> Confirm GitHub push before closing` and a matching checkbox under `Publish to GitHub -> Book Code Commit` (persisted as `opcoes` -> `github.confirm_push_on_close`, default enabled) to turn the uncommitted-changes exit prompt on or off.
+* **In-App User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Updated the User Guide through `v2.0.0.064` to document the zoomable User Guide + `Help -> User Guide` top-level menu, unlimited Edit Mode Undo/Redo after saving, Edit Panel Mode drag-and-drop 4-panel rearrangement, toggleable close-time GitHub push confirmation, and the unchecked Tree Rearrange startup default.
+
+### 0a. Version 2.0.0.063 (2026-12-03) - Fix FZoomPercent Field Visibility in TFormUserGuide
 * **Build fix (`unitabout.pas`):** Moved `FZoomPercent: Integer` from the default `published` section into `private` on `TFormUserGuide` (`Error: Symbol cannot be published, can be only a class`).
 
 ### 0a. Version 2.0.0.062 (2026-12-03) - Fix SetPanelEditMode Parameter Name Shadowing
