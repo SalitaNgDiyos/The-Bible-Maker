@@ -3,7 +3,7 @@ object MainForm: TMainForm
   Height = 716
   Top = 150
   Width = 992
-  Caption = 'iBiblia'
+  Caption = 'The Bible Maker'
   ClientHeight = 716
   ClientWidth = 992
   DesignTimePPI = 96
@@ -586,13 +586,13 @@ object MainForm: TMainForm
         OnClick = MenuItemAutoSaveClick
       end
       object MenuItemSyncTheWord: TMenuItem
-        Caption = 'Sync theWord to iBiblia verse'
-        Hint = 'Keeps theWord synchronized to iBiblia''s current verse, and current word''s strong, morphology and lemma.'
+        Caption = 'Sync theWord to The Bible Maker verse'
+        Hint = 'Keeps theWord synchronized to The Bible Maker''s current verse, and current word''s strong, morphology and lemma.'
         OnClick = MenuItemSyncTheWordClick
       end
       object MenuItemSynciBiblia: TMenuItem
-        Caption = 'Sync iBiblia to theWord verse'
-        Hint = 'Keeps iBiblia synchronized to theWord''s current verse'
+        Caption = 'Sync The Bible Maker to theWord verse'
+        Hint = 'Keeps The Bible Maker synchronized to theWord''s current verse'
         OnClick = MenuItemSynciBibliaClick
       end
       object MenuItemBoldStrongs: TMenuItem
@@ -602,7 +602,7 @@ object MainForm: TMainForm
       end
       object MenuItemAlwaysOnTop: TMenuItem
         Caption = 'Always on top'
-        Hint = 'Keep iBiblia window always on top of other windows'
+        Hint = 'Keep The Bible Maker window always on top of other windows'
         OnClick = MenuItemAlwaysOnTopClick
       end
     end

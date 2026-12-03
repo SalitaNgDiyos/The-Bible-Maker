@@ -177,8 +177,8 @@ resourcestring
   SBrowse = 'Browse...';
   SScenarioAssociationTitle = 'Translation association project';
   SScenarioTranslationTitle = 'Translation project';
-  SScenarioAssociationDescription = 'Use this when you already have a source text and a translated destination text. iBiblia will guide you through associating source syntagms with destination syntagms, so both source and destination texts are required.';
-  SScenarioTranslationDescription = 'Use this when the destination text will be created inside iBiblia. Only the source text is required now; the destination text can start empty and be filled by the user.';
+  SScenarioAssociationDescription = 'Use this when you already have a source text and a translated destination text. The Bible Maker will guide you through associating source syntagms with destination syntagms, so both source and destination texts are required.';
+  SScenarioTranslationDescription = 'Use this when the destination text will be created inside The Bible Maker. Only the source text is required now; the destination text can start empty and be filled by the user.';
   SProjectNameLabel = 'Project name';
   SProjectFileLabel = 'Project file (.tbm)';
   SScopeLabel = 'Scope';
@@ -191,7 +191,7 @@ resourcestring
   SStrongDictionaryLabel = '%s Strong dictionary';
   SMorphologyDictionaryLabel = '%s morphology dictionary';
   SOptionalDictionaryHint = 'Optional; invalid filled dictionaries block Finish.';
-  SStatusCatalogDescription = 'The status catalog defines the labels, order, and colors used to track verse progress. iBiblia uses it in the project tree, filters, and review workflows. You can keep the default catalog for the selected scenario or customize it before creating the project.';
+  SStatusCatalogDescription = 'The status catalog defines the labels, order, and colors used to track verse progress. The Bible Maker uses it in the project tree, filters, and review workflows. You can keep the default catalog for the selected scenario or customize it before creating the project.';
   SStatusCatalogCurrent = 'Current catalog: %d statuses';
   SReviewReady = 'Ready to create the project.';
   SReviewBlocked = 'Cannot finish yet: %s';

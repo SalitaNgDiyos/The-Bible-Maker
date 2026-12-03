@@ -640,7 +640,7 @@ msgstr "Icon &family"
 #: formapplicationpreferences.siconfamilybrand
 msgctxt "formapplicationpreferences.siconfamilybrand"
 msgid "The iBiblia application icon is the same in every icon family."
-msgstr "The iBiblia application icon is the same in every icon family."
+msgstr "The Bible Maker application icon is the same in every icon family."
 
 #: formapplicationpreferences.sinterfacelanguage
 msgid "&Interface language"
@@ -1404,8 +1404,8 @@ msgid "Tokenizer: %s"
 msgstr "Tokenizer: %s"
 
 #: formnewproject.sscenarioassociationdescription
-msgid "Use this when you already have a source text and a translated destination text. iBiblia will guide you through associating source syntagms with destination syntagms, so both source and destination texts are required."
-msgstr "Use this when you already have a source text and a translated destination text. iBiblia will guide you through associating source syntagms with destination syntagms, so both source and destination texts are required."
+msgid "Use this when you already have a source text and a translated destination text. The Bible Maker will guide you through associating source syntagms with destination syntagms, so both source and destination texts are required."
+msgstr "Use this when you already have a source text and a translated destination text. The Bible Maker will guide you through associating source syntagms with destination syntagms, so both source and destination texts are required."
 
 #: formnewproject.sscenarioassociationtitle
 msgctxt "formnewproject.sscenarioassociationtitle"
@@ -1417,8 +1417,8 @@ msgid "Scenario"
 msgstr "Scenario"
 
 #: formnewproject.sscenariotranslationdescription
-msgid "Use this when the destination text will be created inside iBiblia. Only the source text is required now; the destination text can start empty and be filled by the user."
-msgstr "Use this when the destination text will be created inside iBiblia. Only the source text is required now; the destination text can start empty and be filled by the user."
+msgid "Use this when the destination text will be created inside The Bible Maker. Only the source text is required now; the destination text can start empty and be filled by the user."
+msgstr "Use this when the destination text will be created inside The Bible Maker. Only the source text is required now; the destination text can start empty and be filled by the user."
 
 #: formnewproject.sscenariotranslationtitle
 msgctxt "formnewproject.sscenariotranslationtitle"
@@ -1458,8 +1458,8 @@ msgstr "Current catalog: %d statuses"
 
 #: formnewproject.sstatuscatalogdescription
 msgctxt "formnewproject.sstatuscatalogdescription"
-msgid "The status catalog defines the labels, order, and colors used to track verse progress. iBiblia uses it in the project tree, filters, and review workflows. You can keep the default catalog for the selected scenario or customize it before creating the project."
-msgstr "The status catalog defines the labels, order, and colors used to track verse progress. iBiblia uses it in the project tree, filters, and review workflows. You can keep the default catalog for the selected scenario or customize it before creating the project."
+msgid "The status catalog defines the labels, order, and colors used to track verse progress. The Bible Maker uses it in the project tree, filters, and review workflows. You can keep the default catalog for the selected scenario or customize it before creating the project."
+msgstr "The status catalog defines the labels, order, and colors used to track verse progress. The Bible Maker uses it in the project tree, filters, and review workflows. You can keep the default catalog for the selected scenario or customize it before creating the project."
 
 #: formnewproject.sstatuscatalogready
 #, object-pascal-format
@@ -3232,8 +3232,8 @@ msgstr "Current catalog: %d statuses"
 
 #: formprojectproperties.sstatuscatalogdescription
 msgctxt "formprojectproperties.sstatuscatalogdescription"
-msgid "The status catalog defines the labels, order, and colors used to track verse progress. iBiblia uses it in the project tree, filters, and review workflows. Changes remain pending until you confirm the project properties."
-msgstr "The status catalog defines the labels, order, and colors used to track verse progress. iBiblia uses it in the project tree, filters, and review workflows. Changes remain pending until you confirm the project properties."
+msgid "The status catalog defines the labels, order, and colors used to track verse progress. The Bible Maker uses it in the project tree, filters, and review workflows. Changes remain pending until you confirm the project properties."
+msgstr "The status catalog defines the labels, order, and colors used to track verse progress. The Bible Maker uses it in the project tree, filters, and review workflows. Changes remain pending until you confirm the project properties."
 
 #: formprojectproperties.sstatustab
 msgctxt "formprojectproperties.sstatustab"
@@ -3548,8 +3548,8 @@ msgstr "%d rules found. Uncheck any rule that should not be applied to the impor
 
 #: formverserules.sverserulesdescription
 msgctxt "formverserules.sverserulesdescription"
-msgid "This module defines verse rules: regular-expression replacements that theWord applies while displaying verses. iBiblia imports fixed text, so selected rules are applied now. Keep them selected unless the module uses them only as optional display toggles."
-msgstr "This module defines verse rules: regular-expression replacements that theWord applies while displaying verses. iBiblia imports fixed text, so selected rules are applied now. Keep them selected unless the module uses them only as optional display toggles."
+msgid "This module defines verse rules: regular-expression replacements that theWord applies while displaying verses. The Bible Maker imports fixed text, so selected rules are applied now. Keep them selected unless the module uses them only as optional display toggles."
+msgstr "This module defines verse rules: regular-expression replacements that theWord applies while displaying verses. The Bible Maker imports fixed text, so selected rules are applied now. Keep them selected unless the module uses them only as optional display toggles."
 
 #: formverserules.sverserulesmodule
 #, object-pascal-format
@@ -3911,7 +3911,7 @@ msgstr "%s (%d of %d)"
 #: project.sassociationmemoryprogressmessage
 msgctxt "project.sassociationmemoryprogressmessage"
 msgid "Updating after an iBiblia or project change..."
-msgstr "Updating after an iBiblia or project change..."
+msgstr "Updating after a The Bible Maker or project change..."
 
 #: project.sassociationmemoryprogresstitle
 msgctxt "project.sassociationmemoryprogresstitle"
@@ -4107,7 +4107,7 @@ msgstr "Please choose a destination file"
 #, fuzzy
 msgctxt "project.sexporttofileerror"
 msgid "iBiblia found an error while exporting the Bible module file."
-msgstr "iBiblia found an error while exporting the Bible module file."
+msgstr "The Bible Maker found an error while exporting the Bible module file."
 
 #: project.sezekiel
 msgctxt "project.sezekiel"
@@ -4160,7 +4160,7 @@ msgstr "Hosea"
 #, fuzzy
 msgctxt "project.sibibliapatchfiles"
 msgid "iBiblia patch files"
-msgstr "iBiblia patch files"
+msgstr "The Bible Maker patch files"
 
 #: project.sinformation
 #, fuzzy
@@ -4180,7 +4180,7 @@ msgstr ""
 
 #: project.sinvalidcompresseddictionary
 msgid ""
-"iBiblia does not suppport compressed dictionaries yet.\n"
+"The Bible Maker does not support compressed dictionaries yet.\n"
 "Please choose an uncompressed module."
 msgstr ""
 
@@ -4188,10 +4188,10 @@ msgstr ""
 #, fuzzy
 msgctxt "project.sinvalidencrypteddictionary"
 msgid ""
-"iBiblia does not and will not support encrypted modules.\n"
+"The Bible Maker does not and will not support encrypted modules.\n"
 "Please choose an unencrypted module."
 msgstr ""
-"iBiblia does not and will not support encrypted modules.\n"
+"The Bible Maker does not and will not support encrypted modules.\n"
 "Please choose an unencrypted module."
 
 #: project.sinvalidinterlinearverserule
@@ -4234,10 +4234,10 @@ msgstr ""
 #, fuzzy
 msgctxt "project.sinvalidnonrtfdictionary"
 msgid ""
-"iBiblia only suppports RTF modules.\n"
+"The Bible Maker only supports RTF modules.\n"
 "Please choose another module or convert this module to RTF in theWord."
 msgstr ""
-"iBiblia only suppports RTF modules.\n"
+"The Bible Maker only supports RTF modules.\n"
 "Please choose another module or convert this module to RTF in theWord."
 
 #: project.sinvalidstrongsdictionary
@@ -4479,10 +4479,10 @@ msgstr "Philippians"
 
 #: project.spotentialnonutf8modulewarning
 #, object-pascal-format, fuzzy, badformat
-#| msgid "This module has a 'charset' property and this may be an indication that this is a non-UTF8 module. iBiblia was not designed to work with non-UTF8 modules. Please choose 'Ignore' to ignore this warning and continue at your own risk or 'Abort' to abort the operation and choose another module."
+#| msgid "This module has a 'charset' property and this may be an indication that this is a non-UTF8 module. The Bible Maker was not designed to work with non-UTF8 modules. Please choose 'Ignore' to ignore this warning and continue at your own risk or 'Abort' to abort the operation and choose another module."
 msgctxt "project.spotentialnonutf8modulewarning"
 msgid "This module is not valid UTF-8 (invalid byte at offset %d). iBiblia was not designed to import legacy or malformed encodings. Choose 'Ignore' to continue at your own risk, or 'Abort' to choose another module."
-msgstr "This module has a 'charset' property and this may be an indication that this is a non-UTF8 module. iBiblia was not designed to work with non-UTF8 modules. Please choose 'Ignore' to ignore this warning and continue at your own risk or 'Abort' to abort the operation and choose another module."
+msgstr "This module has a 'charset' property and this may be an indication that this is a non-UTF8 module. The Bible Maker was not designed to work with non-UTF8 modules. Please choose 'Ignore' to ignore this warning and continue at your own risk or 'Abort' to abort the operation and choose another module."
 
 #: project.sprojectdoesntexist
 #, object-pascal-format, fuzzy

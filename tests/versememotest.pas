@@ -1015,7 +1015,7 @@ begin
     FileExists(IncludeTrailingPathDelimiter(LanguagesDir) +
       'lclstrconsts.pt.po'));
 
-  SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+  SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   Host := TForm.CreateNew(nil);
   Container := TScrollBox.Create(Host);
   Container.Parent := Host;
@@ -1035,7 +1035,7 @@ begin
     AssertEquals(5, TitleMenu.Items.Count);
     AssertEquals('Title level 1', TitleMenu.Items[0].Caption);
 
-    SetDefaultLang('pt', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('pt', LanguagesDir, 'TheBibleMaker', False);
     Editor.Translate;
     Application.ProcessMessages;
 
@@ -1081,7 +1081,7 @@ begin
     Editor.Free;
     VerseView.Free;
     Host.Free;
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   end;
 end;
 

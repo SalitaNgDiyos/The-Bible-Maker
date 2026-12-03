@@ -189,12 +189,12 @@ begin
   LanguagesDir := ExpandFileName(ExtractFilePath(ParamStr(0)) + '..\languages');
   FFlowId := FlowId;
   Examples := nil;
-  SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+  SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   try
     for I := Low(Languages) to High(Languages) do
     begin
       FLanguage := Languages[I];
-      SetDefaultLang(FLanguage, LanguagesDir, 'iBiblia', False);
+      SetDefaultLang(FLanguage, LanguagesDir, 'TheBibleMaker', False);
       if FLanguage = 'pt' then FExpectedTitle := PortugueseTitle
       else FExpectedTitle := EnglishTitle;
       FInspected := False;
@@ -208,7 +208,7 @@ begin
     end;
   finally
     Forms.Application.RemoveAsyncCalls(Self);
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   end;
 end;
 
@@ -227,9 +227,9 @@ var
   LanguagesDir: string;
 begin
   LanguagesDir := ExpandFileName(ExtractFilePath(ParamStr(0)) + '..\languages');
-  SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+  SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   try
-    SetDefaultLang('pt', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('pt', LanguagesDir, 'TheBibleMaker', False);
     AssertEquals('Exemplo já existe', rsReplaceExampleTitle);
     AssertEquals('Este versículo já está salvo como exemplo para o fluxo de %s.'#10#10 +
       'Deseja substituí-lo pelo estado atual do versículo?',
@@ -241,7 +241,7 @@ begin
     AssertEquals('Visualização pronta.', rsPreviewReady);
     AssertEquals('Este exemplo não possui associações visuais para exibir.',
       rsPreviewNoVisualAssociations);
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
     AssertEquals('Example already exists', rsReplaceExampleTitle);
     AssertEquals('This verse is already saved as an example for the %s flow.'#10#10 +
       'Do you want to replace it with the current verse state?',
@@ -253,7 +253,7 @@ begin
     AssertEquals('This example has no visual associations to display.',
       rsPreviewNoVisualAssociations);
   finally
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   end;
 end;
 

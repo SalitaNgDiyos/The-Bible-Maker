@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.064 (2026-12-03) - Tree Rearrange Default, Close-Time GitHub Prompt Toggle & User Guide Update
+### 0. Version 2.0.0.065 (2026-12-04) - Rebrand Remaining UI Labels & Modified Project Files to The Bible Maker
+* **User-Facing UI & Localization (`formprincipal.pas`/`.lfm`, `FormApplicationPreferences.pas`, `FormNewProject.pas`, `FormProjectProperties.pas`, `FormVerseRules.pas`, `Project.pas`, `unitskins.pas`, `esword_usfm.pas`, `sword_module.pas`, `tls_runtime.pas`, `pcre_dll.pas`, `crash_tracker.pas`, `project_change_log.pas`, `unitabout.pas`, `FormNewFeaturesGuide.pas`, `languages/TheBibleMaker.*.po/.mo`):** Replaced remaining user-facing `iBiblia` labels, sync captions, dialogs, and User Guide strings with `The Bible Maker`, while preserving upstream credit to Rubio R. C. Terra (`rubiot/ibiblia`) in Help -> About, `NOTICE.md`, `README.md`, and historical release notes.
+* **Modified-Only File Renames:** Renamed only project, resource, icon, and catalog files created or modified by The Bible Maker (`TheBibleMaker.lpi`, `TheBibleMaker-linux.lpi`, `TheBibleMaker.lpr`, `TheBibleMaker.ico`, `TheBibleMaker.rc`, `TheBibleMaker.res`, `languages/TheBibleMaker.*`, and removed duplicate `packaging/linux/iBiblia.png`), updating CI workflows and build scripts accordingly while keeping all 50 untouched upstream `iBiblia` files under their original names.
+
+### 0a. Version 2.0.0.064 (2026-12-03) - Tree Rearrange Default, Close-Time GitHub Prompt Toggle & User Guide Update
 * **Tree Rearrange Default (`formprincipal.pas`):** `Tools -> Rearrange books, chapters and verses` now always starts unchecked/disabled by default on every restart instead of re-enabling from saved settings.
 * **Toggleable Close-Time GitHub Push Prompt (`formprincipal.pas`, `form_github_publish.pas`):** Added `Project -> Confirm GitHub push before closing` and a matching checkbox under `Publish to GitHub -> Book Code Commit` (persisted as `opcoes` -> `github.confirm_push_on_close`, default enabled) to turn the uncommitted-changes exit prompt on or off.
 * **In-App User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Updated the User Guide through `v2.0.0.064` to document the zoomable User Guide + `Help -> User Guide` top-level menu, unlimited Edit Mode Undo/Redo after saving, Edit Panel Mode drag-and-drop 4-panel rearrangement, toggleable close-time GitHub push confirmation, and the unchecked Tree Rearrange startup default.

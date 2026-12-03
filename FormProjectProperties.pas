@@ -284,7 +284,7 @@ resourcestring
   SDictionariesTab = 'Dictionaries';
   SStatusTab = 'Status';
   SReviewTab = 'Review';
-  SStatusCatalogDescription = 'The status catalog defines the labels, order, and colors used to track verse progress. iBiblia uses it in the project tree, filters, and review workflows. Changes remain pending until you confirm the project properties.';
+  SStatusCatalogDescription = 'The status catalog defines the labels, order, and colors used to track verse progress. The Bible Maker uses it in the project tree, filters, and review workflows. Changes remain pending until you confirm the project properties.';
   SStatusCatalogCurrent = 'Current catalog: %d statuses';
   SReviewSectionProject = 'Project';
   SReviewSectionPendingChanges = 'Pending changes';

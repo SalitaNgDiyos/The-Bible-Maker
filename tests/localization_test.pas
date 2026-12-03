@@ -45,15 +45,15 @@ begin
   AssertTrue('Portuguese application catalog must be available to the test',
     FileExists(IncludeTrailingPathDelimiter(LanguagesDir) + 'iBiblia.pt.po'));
 
-  SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+  SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   try
-    SetDefaultLang('pt', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('pt', LanguagesDir, 'TheBibleMaker', False);
     for BookID := Low(PORTUGUESE_BOOK_NAMES) to
       High(PORTUGUESE_BOOK_NAMES) do
       AssertEquals('Unexpected localized name for book ' + IntToStr(BookID),
         PORTUGUESE_BOOK_NAMES[BookID], LocalizedBookNameByID(BookID));
   finally
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   end;
 end;
 
@@ -62,18 +62,18 @@ var
   LanguagesDir: string;
 begin
   LanguagesDir := ExpandFileName(ExtractFilePath(ParamStr(0)) + '..\languages');
-  SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+  SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   try
-    SetDefaultLang('pt', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('pt', LanguagesDir, 'TheBibleMaker', False);
     AssertEquals('Salvar o projeto atual em outro arquivo', SShortcutSaveProjectAs);
     AssertEquals('Remover todas as associações apenas do versículo atual',
       SClearCurrentVerseAssociationsHint);
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
     AssertEquals('Save the current project to another file', SShortcutSaveProjectAs);
     AssertEquals('Remove all associations from the current verse only',
       SClearCurrentVerseAssociationsHint);
   finally
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   end;
 end;
 
@@ -82,9 +82,9 @@ var
   LanguagesDir: string;
 begin
   LanguagesDir := ExpandFileName(ExtractFilePath(ParamStr(0)) + '..\languages');
-  SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+  SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   try
-    SetDefaultLang('pt', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('pt', LanguagesDir, 'TheBibleMaker', False);
     AssertTrue('Provider hint must refer to the common settings in Portuguese',
       Pos('configurações comuns',
         ai_association_flow.SConfigProviderOverrideDescription) > 0);
@@ -100,7 +100,7 @@ begin
       ai_translation_flow.SConfigModelOverrideDescription);
     AssertEquals(ai_association_flow.SConfigApiKeyOverrideDescription,
       ai_translation_flow.SConfigApiKeyOverrideDescription);
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
     AssertEquals('Specify a different provider for this flow. Leave empty to use common settings.',
       ai_association_flow.SConfigProviderOverrideDescription);
     AssertEquals('Specify a different model for this flow. Leave empty to use common settings.',
@@ -114,7 +114,7 @@ begin
     AssertEquals(ai_association_flow.SConfigApiKeyOverrideDescription,
       ai_translation_flow.SConfigApiKeyOverrideDescription);
   finally
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   end;
 end;
 

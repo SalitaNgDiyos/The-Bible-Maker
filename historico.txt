@@ -3,6 +3,10 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.065 (64-bit Edition) - 2026-12-04
+- Updated: Replaced remaining user-facing UI labels, sync menus, dialogs, User Guide text, and English/Portuguese translation catalogs with The Bible Maker while preserving upstream attribution to Rubio R. C. Terra (rubiot/ibiblia).
+- Updated: Renamed only the project, resource, icon, and catalog files created or modified by The Bible Maker (TheBibleMaker.lpi, TheBibleMaker-linux.lpi, TheBibleMaker.lpr, TheBibleMaker.ico, TheBibleMaker.rc, TheBibleMaker.res, languages/TheBibleMaker.*), keeping all 50 untouched upstream iBiblia files under their original names.
+
 Version 2.0.0.064 (64-bit Edition) - 2026-12-03
 - Fixed: Tools -> Rearrange books, chapters and verses now always starts unchecked/disabled by default on every restart.
 - Added: Option to toggle the confirmation prompt before closing with uncommitted GitHub changes (Project -> Confirm GitHub push before closing and Publish to GitHub -> Book Code Commit; enabled by default).

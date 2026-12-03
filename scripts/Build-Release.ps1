@@ -62,7 +62,7 @@ try {
     Invoke-ReleaseCommand $git @('archive', '--format=zip', "--output=$sourceZip", $commit) $log
     Expand-ReleaseZip $sourceZip $source
 
-    [xml]$projectXml = Get-Content -LiteralPath (Join-Path $source 'iBiblia.lpi') -Raw
+    [xml]$projectXml = Get-Content -LiteralPath (Join-Path $source 'TheBibleMaker.lpi') -Raw
     $versionInfo = $projectXml.SelectSingleNode('/CONFIG/ProjectOptions/VersionInfo')
     $parts = @()
     foreach ($name in @('MajorVersionNr','MinorVersionNr','RevisionNr')) {
@@ -130,7 +130,7 @@ try {
     Push-Location $source
     try {
         $common = @("--lazarusdir=$LazarusDir",'--os=win64','--cpu=x86_64','--ws=win32','--build-all','--no-write-project')
-        Invoke-ReleaseCommand $lazbuild ($common + @('--build-mode=Release','iBiblia.lpi')) (Join-Path $logs 'application-build.log')
+        Invoke-ReleaseCommand $lazbuild ($common + @('--build-mode=Release','TheBibleMaker.lpi')) (Join-Path $logs 'application-build.log')
         Invoke-ReleaseCommand $lazbuild ($common + @('tests\fpcunitibiblia_console.lpi')) (Join-Path $logs 'tests-build.log')
 
         # Each executable gets the exact same pinned libraries and executable-relative resources.

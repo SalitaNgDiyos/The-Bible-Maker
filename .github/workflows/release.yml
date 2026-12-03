@@ -39,7 +39,7 @@ jobs:
           else
             echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
-          if [ -f iBiblia-linux.lpi ]; then echo "linux=true" >> "$GITHUB_OUTPUT"; else echo "linux=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -f TheBibleMaker-linux.lpi ]; then echo "linux=true" >> "$GITHUB_OUTPUT"; else echo "linux=false" >> "$GITHUB_OUTPUT"; fi
 
   windows:
     needs: plan
@@ -66,7 +66,7 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          lazbuild --os=win64 --cpu=x86_64 --ws=win32 --build-mode=Release iBiblia.lpi
+          lazbuild --os=win64 --cpu=x86_64 --ws=win32 --build-mode=Release TheBibleMaker.lpi
           ls -la iBiblia.exe
       - name: Package
         shell: bash
@@ -99,7 +99,7 @@ jobs:
           lazbuild --add-package-link "$RUNNER_TEMP/richmemo/richmemopackage.lpk"
       - name: Build
         run: |
-          lazbuild --ws=gtk2 --build-mode="Release Linux" iBiblia-linux.lpi
+          lazbuild --ws=gtk2 --build-mode="Release Linux" TheBibleMaker-linux.lpi
           ls -la iBiblia
       - name: Package
         run: |

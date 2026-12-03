@@ -134,12 +134,12 @@
       "destination": "iBiblia.models.json"
     },
     {
-      "source": "languages/iBiblia.en.po",
-      "destination": "languages/iBiblia.en.po"
+      "source": "languages/TheBibleMaker.en.po",
+      "destination": "languages/TheBibleMaker.en.po"
     },
     {
-      "source": "languages/iBiblia.pt.po",
-      "destination": "languages/iBiblia.pt.po"
+      "source": "languages/TheBibleMaker.pt.po",
+      "destination": "languages/TheBibleMaker.pt.po"
     },
     {
       "source": "languages/lclstrconsts.en.po",

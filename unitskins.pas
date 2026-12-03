@@ -4978,12 +4978,12 @@ end;
 function ThemedMessageDlg(Msg: string; DlgType: TMsgDlgType;
   Buttons: TMsgDlgButtons; HelpCtx: Longint = 0): Integer;
 begin
-  Result := ThemedMessageDlg('iBiblia', Msg, DlgType, Buttons, HelpCtx);
+  Result := ThemedMessageDlg('The Bible Maker', Msg, DlgType, Buttons, HelpCtx);
 end;
 
 procedure ThemedShowMessage(const Msg: string);
 begin
-  ThemedMessageDlg('iBiblia', Msg, mtInformation, [mbOK], 0);
+  ThemedMessageDlg('The Bible Maker', Msg, mtInformation, [mbOK], 0);
 end;
 
 function IsMouseCursorInControl(AControl: TWinControl): Boolean;

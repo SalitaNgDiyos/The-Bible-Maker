@@ -134,7 +134,7 @@ def build_linux(version, build_dir, libpcre, out_dir):
             p.add(extra, extra_path)
     p.add_tree("languages", os.path.join(REPO, "languages"), (".po", ".mo"))
     lin = os.path.join(REPO, "packaging", "linux")
-    for name in ("THIRD-PARTY-NOTICES.txt", "iBiblia.png", "TheBibleMaker.png"):
+    for name in ("THIRD-PARTY-NOTICES.txt", "TheBibleMaker.png"):
         if os.path.isfile(os.path.join(lin, name)):
             p.add(name, os.path.join(lin, name))
     p.add("install-menu-entry.sh", os.path.join(lin, "install-menu-entry.sh"), exe=True)
