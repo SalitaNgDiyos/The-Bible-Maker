@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.062 (2026-12-03) - Fix SetPanelEditMode Parameter Name Shadowing
+### 0. Version 2.0.0.063 (2026-12-03) - Fix FZoomPercent Field Visibility in TFormUserGuide
+* **Build fix (`unitabout.pas`):** Moved `FZoomPercent: Integer` from the default `published` section into `private` on `TFormUserGuide` (`Error: Symbol cannot be published, can be only a class`).
+
+### 0a. Version 2.0.0.062 (2026-12-03) - Fix SetPanelEditMode Parameter Name Shadowing
 * **Build fix (`formprincipal.pas`):** Renamed `TMainForm.SetPanelEditMode` parameter `Enabled` to `AEnabled` to avoid colliding with `TControl.Enabled` in `{$mode objfpc}`.
 
 ### 0a. Version 2.0.0.061 (2026-12-03) - Fix VerseMemo Undo/Redo Button Skinning on Linux/Windows
