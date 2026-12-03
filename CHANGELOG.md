@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.054 (2026-12-03) - Fix v2.0.0.053 Build Errors
+### 0. Version 2.0.0.055 (2026-12-03) - Comprehensive User Guide Update (v1.0.0.71 - v2.0.0.055)
+* **In-app User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Expanded the Shift+F1 User Guide from 14 to 18 topics with 4 new custom visual illustrations covering Dual Destinations & Linked Association Memory, all 6 Versification Profiles (KJV, LXX Rahlfs/Swete/Brenton Greek master, Catholic, Orthodox) & Brenton import guard, Direct GitHub Publishing / Scoped Commits / Auto-Commit on Verse Change / Startup Diff Check / Close Guard, Lossless USFM/USFX paragraph round-trips, Raw Edit on all 4 panels, Chapter Panel right-edge toggle, Change Log verse diffs, Safe Restore, and Association Memory self-heal.
+
+### 0a. Version 2.0.0.054 (2026-12-03) - Fix v2.0.0.053 Build Errors
 * **Build fix (`formprincipal.pas`, `github_publisher.pas`):** Changed `TGitHubStartupDiffNotify` to pass primitive parameters (avoiding an unresolved type reference in `formprincipal.pas`'s interface section), replaced `GetCurrentThreadId` with `InterlockedIncrement` for temp directory naming, used `Default(TGitHubStartupDiffResult)` instead of `FillChar`, and used the 1-argument `FileAge` + `FileDateToDateTime` call.
 
 ### 0a. Version 2.0.0.053 (2026-12-03) - Optional Auto-Commit Single Verse to GitHub on Verse Change

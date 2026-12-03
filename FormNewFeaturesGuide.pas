@@ -26,7 +26,7 @@ uses
   ui_style;
 
 const
-  TOPIC_COUNT = 14;
+  TOPIC_COUNT = 18;
 
   TOPIC_TITLES: array[0..TOPIC_COUNT - 1] of string = (
     '1. Choosing words with the mouse wheel',
@@ -42,7 +42,11 @@ const
     '11. 1.1.0 BiDi Rendering & Translation Memory',
     '12. 1.1.0 Guided Wizard, Custom Statuses & AI Flows',
     '13. Tree: Arrange, Delete and Add Books',
-    '14. Updates, Change Log, Crash Logs & Backups');
+    '14. Updates, Change Log Diffs, Safe Restore & Backups',
+    '15. Dual Destinations (Dest 1 & 2) & Linked Memory',
+    '16. Versification Profiles (KJV, LXX, Catholic, Orthodox)',
+    '17. GitHub Publish, Scoped Commits & Live Verse Sync',
+    '18. USFM/USFX Paragraphs, Raw Mode & Chapter Toggle');
 
   TOPIC_TEXTS: array[0..TOPIC_COUNT - 1] of string = (
     // 1
@@ -226,10 +230,48 @@ const
     'note) and "Restore project..." (automatically backs up the current project first). ' +
     'The Bible Maker also offers a backup prompt before Replace, Add Books, Clear Text, Apply Patch, ' +
     'or Apply AI. File > Open accepts .tbm, .tbm.zip, and legacy .bib/.bib.zip files.' + LineEnding + LineEnding +
-    'PROJECT CHANGE LOG & CRASH LOGS' + LineEnding +
-    'Project > Project change log... shows GitHub-style red/green inline diffs for text edits, ' +
-    'dictionary updates, and Find & Replace batches (with Ctrl+wheel zoom and a resizable splitter). ' +
-    'Help > Crash & error logs... lets you inspect and copy diagnostic reports.');
+    'PROJECT CHANGE LOG VERSE DIFFS & CRASH LOGS' + LineEnding +
+    'Project > Project change log... shows full GitHub-style red/green inline diffs for single-verse saves, ' +
+    'Add/Replace Books, dictionary updates, and Find & Replace (with Undo/Redo and no 1,000-char cutoff). ' +
+    'Pre-restore safety backups are kept permanently so Restore never deletes the backup being unpacked. ' +
+    'Help > Crash & error logs... lets you inspect and copy diagnostic reports.',
+    // 15
+    'DUAL DESTINATIONS (DESTINATION 1 & 2)' + LineEnding + LineEnding +
+    'Enable Destination 2 in Project > Settings to use Reference 1 as a full second translation slot ' +
+    'with its own word associations, export options, and GitHub repository settings. Switching active ' +
+    'destinations swaps all per-destination settings cleanly both ways.' + LineEnding + LineEnding +
+    'LINKED ASSOCIATION MEMORY & COPY LINKS' + LineEnding +
+    '  - Link another .tbm/.bib project as a live read-only association memory source for statistical suggestions.' + LineEnding +
+    '  - Copy Links from Another Project transfers existing associations and remaps word indexes automatically.',
+    // 16
+    'SIX VERSIFICATION PROFILES' + LineEnding + LineEnding +
+    'Create or convert projects (Project > Convert to LXX, Catholic or Orthodox verses...) across: ' +
+    'KJV, LXX (Rahlfs), LXX (Swete), LXX (Brenton Greek master: 53 books, 28,597 verses, 0 empty), ' +
+    'Catholic (Douay-Rheims), and Orthodox (Apostoliki Diakonia).' + LineEnding + LineEnding +
+    'IMPORT GUARD & EXPORTS' + LineEnding +
+    '  - Brenton projects read USFM/USFX \v as Brenton''s printed labels (including lettered 35a, no \vp).' + LineEnding +
+    '  - Importing a Brenton USFM/USFX file into a non-Brenton project shows a mismatch warning (default No).' + LineEnding +
+    '  - Rahlfs-only verses land on their own rows; theWord/e-Sword exports map cleanly into KJV slots.',
+    // 17
+    'GITHUB PUBLISHING & SCOPED CODE COMMITS' + LineEnding + LineEnding +
+    '  - Project > Publish to GitHub... uploads .nt/.ot/.ont, .usfm.zip, and .bbli release assets, ' +
+    'syncs the About page from README.md, and pushes bundled Bibles to Timotheos.' + LineEnding +
+    '  - Project > Commit Destination Text to GitHub... (toolbar button) commits Entire Bible, Book, ' +
+    'Chapter, Verse, or Custom References directly to a branch with automatic multi-book merge routing.' + LineEnding + LineEnding +
+    'LIVE VERSE SYNC, STARTUP DIFF & CLOSE GUARD' + LineEnding +
+    '  - Project > Auto-commit verse to GitHub on verse change commits only the newly saved verse line ' +
+    'in a background queue when online (skips quietly offline without blocking navigation).' + LineEnding +
+    '  - Startup diff check compares the active destination book against GitHub and recommends syncing ' +
+    'all newer local book changes on the next commit when TBM is more recent.' + LineEnding +
+    '  - Closing The Bible Maker with uncommitted GitHub changes prompts Yes (push), No (close), or Cancel.',
+    // 18
+    'LOSSLESS USFM/USFX PARAGRAPHS & WORKFLOW' + LineEnding + LineEnding +
+    '  - Round-trips \p (<CM><PF>, including chapter-opening paragraphs), \pi1..3 (<PI#><PF>), ' +
+    'flush-left \mi (<PI1>), mid-verse \m resets (<CM><PF0> / <CM><PI0><PF>), and <TS1..3> headings.' + LineEnding +
+    '  - Every verse panel has a Raw Edit checkbox in its hover strip.' + LineEnding +
+    '  - View > Show chapter panel (and toolbar button) toggles the chapter panel by resizing the main ' +
+    'window from its right edge without shrinking the 4 verse panels.' + LineEnding +
+    '  - Association Memory self-heals drifted deltas on Save, and batch replaces reload the active verse before saving.');
 
 var
   GuideForm: TForm = nil;
