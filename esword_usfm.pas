@@ -82,6 +82,17 @@ var
     \v N is the row position. Zero-initialised (False). }
   USFMKeepOverflowVerses: Boolean;
 
+type
+  { Turns a printed verse label (\v 35a, \v 12) into the verse's row
+    position in the project's layout. Set by book import for a layout whose
+    USFM files number verses by the printed labels (LXX Brenton); nil keeps
+    the plain number. }
+  TUSFMVerseLabelResolver = function(BookID, Chapter: Integer;
+    const LabelText: string; var VerseIndex: Integer): Boolean;
+
+var
+  USFMVerseLabelResolver: TUSFMVerseLabelResolver;
+
 implementation
 
 uses
@@ -4357,6 +4368,8 @@ begin
           while (spPos <= Length(rest)) and not (rest[spPos] in [' ', #9]) do
             Inc(spPos);
           vNum := ExtractLeadingInt(Copy(rest, 1, spPos - 1), curVerse + 1);
+          if Assigned(USFMVerseLabelResolver) then
+            USFMVerseLabelResolver(curBook, curChap, Copy(rest, 1, spPos - 1), vNum);
           if vNum < 1 then
             vNum := 1;
           curVerse := vNum;
@@ -4809,6 +4822,8 @@ begin
         if idCode = '' then
           idCode := ExtractXMLAttrValue(rawTag, 'number');
         vNum := ExtractLeadingInt(idCode, curVerse + 1);
+        if Assigned(USFMVerseLabelResolver) then
+          USFMVerseLabelResolver(curBook, curChap, idCode, vNum);
         if vNum < 1 then
           vNum := 1;
         curVerse := vNum;

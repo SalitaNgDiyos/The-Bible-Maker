@@ -6,7 +6,13 @@
 
 ## Version History
 
-### 0. Version 2.0.0.046 (2026-12-02) - Rahlfs-Only Verses Import Into Their Own Rows
+### 0. Version 2.0.0.047 (2026-12-03) - The LXX (Brenton) Layout Now Follows Brenton's Greek
+
+* Changed: the LXX (Brenton) verse layout is rebuilt from Brenton's Greek text (eBible.org's public-domain Brenton Greek) instead of Brenton's English. Its 53 books and 28,597 verses are the verses of the Greek, with Brenton's own numbers and lettered verses, so a project in this layout has no empty Greek verse. For example, Gen 8:4 is now the ark resting, as in the Greek, and 1 Kingdoms 18 has 18:6-8 and 18:12-16, because the Greek has no 18:1-5 or 18:9-11. Each verse's KJV verse is now found word by word in the tagged LXX Brenton+ module.
+* New: in an LXX (Brenton) project, book import reads USFM and USFX verse numbers as Brenton's printed labels. So \v 35a and \v 12 land on their own rows. Rahlfs projects keep reading \v as the row position.
+* New: scripts/lxx/profiles/build_brenton_greek.py builds the layout, and build_brenton_project.py builds a Brenton project from an existing project with the tagged Greek cut to Brenton's verses.
+
+### 0a. Version 2.0.0.046 (2026-12-02) - Rahlfs-Only Verses Import Into Their Own Rows
 
 * Fixed: in a project laid out by the LXX (Rahlfs) verse numbering, replacing or adding a book from a USFM or USFX file joined every verse beyond the KJV length of its chapter onto the previous verse. For example, Rahlfs Gen 32:33 was glued onto 32:32, and Exodus 7:26 to 7:29 would have been glued onto 7:25. Each verse number in the file now goes to its own row. Projects with KJV numbering keep the old behaviour.
 * New: verses of the imported file that have no row in the project are now listed by reference, in the import dialog, in the message after the import and in the change tracker, instead of only being counted.

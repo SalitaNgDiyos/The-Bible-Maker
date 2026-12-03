@@ -157,16 +157,20 @@ begin
   AssertEquals('3 Kingdoms', ProfileBookName(bvLXXSwete, 11));
 end;
 
-{ Brenton (2.0.0.039): eBible.org's Brenton numbering. }
+{ Brenton (2.0.0.047): the verses of Brenton's Greek text (eBible.org's
+  grcbrent), KJV verses found word by word in the tagged LXX Brenton+. }
 procedure TLXXKJVTableTests.BrentonProfile;
 begin
   AssertEquals(53, ProfileBookCount(bvLXXBrenton));
-  AssertEquals(28616, CalculateBibleVerseCount(etOT, bvLXXBrenton));
+  AssertEquals(28597, CalculateBibleVerseCount(etOT, bvLXXBrenton));
+  CheckProfile(bvLXXBrenton, 1, 8, '4', '1,8,4');       // the ark rested: its own verse
+  CheckProfile(bvLXXBrenton, 1, 32, '1', '1,31,55');
+  CheckProfile(bvLXXBrenton, 9, 18, '12', '9,18,12');   // 1 Kgdm 18:9-11 not in the Greek
   CheckProfile(bvLXXBrenton, 19, 9, '22', '19,10,1');
   CheckProfile(bvLXXBrenton, 19, 147, '1', '19,147,12');
   CheckProfile(bvLXXBrenton, 24, 51, '31', '24,45,1');
-  CheckProfile(bvLXXBrenton, 39, 3, '22', '39,4,5');
-  CheckProfile(bvLXXBrenton, 39, 3, '24', '39,4,4');
+  CheckProfile(bvLXXBrenton, 39, 3, '22', '39,4,4');   // the KJV slot LXX Brenton+ uses
+  CheckProfile(bvLXXBrenton, 39, 3, '24', '39,4,6');
   CheckProfile(bvLXXBrenton, 27, 3, '24', '80,1,1');
   CheckProfile(bvLXXBrenton, 79, 1, '1', '78,6,1');   // Epistle of Jeremy = KJV Baruch 6
   AssertTrue('3 Kingdoms 2:35a is part of KJV 1 Kings 2:35',
