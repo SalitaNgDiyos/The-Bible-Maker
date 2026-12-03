@@ -596,7 +596,9 @@ type
     procedure HandleGitHubAutoVerseCommitStatus(const StatusText: string;
       Succeeded: Boolean);
     procedure TriggerStartupGitHubDiffCheck;
-    procedure HandleStartupGitHubDiffResult(const DiffResult: TGitHubStartupDiffResult);
+    procedure HandleStartupGitHubDiffResult(Success, RemoteExists, LocalIsMoreRecent: Boolean;
+      BookID, ChangedLines: Integer;
+      const ProjectFile, BookName, RepoPath, BranchName: string);
     procedure CrashLogsClick(Sender: TObject);
   protected
     procedure DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
@@ -6831,7 +6833,8 @@ var
   Link: TGitHubProjectLink;
   RepoOwner, Repo, Tok, SourceLbl, BookName, LocalBookText, ErrMsg, ProjPath: string;
   BookID, VerseCnt: Integer;
-  LocalDt, LocalUtc: TDateTime;
+  FileAgeVal: LongInt;
+  LocalUtc: TDateTime;
 begin
   if (CurrentProject = nil) or ApplicationShuttingDown then
     Exit;
@@ -6853,52 +6856,53 @@ begin
   if (VerseCnt <= 0) or (Trim(LocalBookText) = '') then
     Exit;
   LocalUtc := 0;
-  if FileAge(ProjPath, LocalDt) then
-    LocalUtc := LocalTimeToUniversal(LocalDt);
+  FileAgeVal := FileAge(ProjPath);
+  if FileAgeVal > 0 then
+    LocalUtc := LocalTimeToUniversal(FileDateToDateTime(FileAgeVal));
   FStartupGitHubCheckTriggeredFor := ProjPath;
   StartGitHubStartupDiffCheck(ProjPath, Tok, Link, BookID, BookName,
     LocalBookText, LocalUtc, ProjectVersificationOrDefault(CurrentProject),
     @HandleStartupGitHubDiffResult);
 end;
 
-procedure TMainForm.HandleStartupGitHubDiffResult(const DiffResult: TGitHubStartupDiffResult);
+procedure TMainForm.HandleStartupGitHubDiffResult(Success, RemoteExists,
+  LocalIsMoreRecent: Boolean; BookID, ChangedLines: Integer;
+  const ProjectFile, BookName, RepoPath, BranchName: string);
 var
   PromptMsg: string;
 begin
   if ApplicationShuttingDown or (CurrentProject = nil) then
     Exit;
-  if (not DiffResult.Success) or (CurrentProject.FileName <> DiffResult.ProjectFile) then
+  if (not Success) or (CurrentProject.FileName <> ProjectFile) then
     Exit;
-  if DiffResult.ChangedLines <= 0 then
+  if ChangedLines <= 0 then
     Exit;
-  if not DiffResult.LocalIsMoreRecent then
+  if not LocalIsMoreRecent then
     Exit;
 
   MarkGitHubChangesUncommitted(CurrentProject, False);
-  if DiffResult.RemoteExists then
+  if RemoteExists then
     PromptMsg := Format(
       'The Bible Maker found newer local data in the active destination compared to GitHub:' + LineEnding + LineEnding +
       'Book: %s (%s on branch %s)' + LineEnding +
       'Differences: %d verse line(s) differ from the repository.' + LineEnding + LineEnding +
       'Recommendation: Commit all newer changes in %s on your next commit (not just the current verse).' + LineEnding + LineEnding +
       'Include all newer changes in %s on your next commit?',
-      [DiffResult.BookName, DiffResult.RepoPath, DiffResult.BranchName,
-       DiffResult.ChangedLines, DiffResult.BookName, DiffResult.BookName])
+      [BookName, RepoPath, BranchName, ChangedLines, BookName, BookName])
   else
     PromptMsg := Format(
       'The active destination has %d verse(s) in %s that do not exist yet on GitHub (%s on branch %s).' + LineEnding + LineEnding +
       'Recommendation: Commit the full book on your next commit (not just the current verse).' + LineEnding + LineEnding +
       'Include the full book (%s) on your next commit?',
-      [DiffResult.ChangedLines, DiffResult.BookName, DiffResult.RepoPath,
-       DiffResult.BranchName, DiffResult.BookName]);
+      [ChangedLines, BookName, RepoPath, BranchName, BookName]);
 
   if MessageDlg('GitHub Sync Check - Newer Local Data Found', PromptMsg,
        mtConfirmation, [mbYes, mbNo], 0, mbYes) = mrYes then
   begin
-    FPendingFullBookCommitBookID := DiffResult.BookID;
+    FPendingFullBookCommitBookID := BookID;
     SetStatusMessage(Format(
       'GitHub: next commit will include all %d newer verse(s) in %s.',
-      [DiffResult.ChangedLines, DiffResult.BookName]));
+      [ChangedLines, BookName]));
   end;
 end;
 
