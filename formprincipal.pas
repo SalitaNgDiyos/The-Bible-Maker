@@ -11,7 +11,7 @@ uses
   windows, fileassociation, ShellApi,
   {$ENDIF}
   twAutomate, twSyncThread, tanglaw_sync,
-  Classes, SysUtils, FileUtil, LazFileUtils, Forms, Controls, Graphics, Dialogs, Menus, LCLIntf,
+  Classes, SysUtils, DateUtils, FileUtil, LazFileUtils, Forms, Controls, Graphics, Dialogs, Menus, LCLIntf,
   ActnList, ComCtrls, ExtCtrls, StdCtrls, BibleScope, Project, IniFiles, Math,
   Syntagm, LCLTranslator, unitabout, unitupdate, app_updater, PCRE, Verse, LCLProc, LazLogger,
   LCLType, LMessages, LazUTF8, ChapterView, UnitPleaseWait, CommentsView, ONTTokenizer,
@@ -324,6 +324,9 @@ type
     FDest2SwitchItem: TMenuItem;
     FPublishGitHubItem: TMenuItem;
     FCommitBookGitHubItem: TMenuItem;
+    FAutoCommitVerseGitHubItem: TMenuItem;
+    FPendingFullBookCommitBookID: Integer;
+    FStartupGitHubCheckTriggeredFor: string;
     FCrashLogsItem: TMenuItem;
     FHardCrashChecked: Boolean;
     FPreferencesMenuItem: TMenuItem;
@@ -586,6 +589,14 @@ type
     procedure UpdateDestination2Menu;
     procedure PublishGitHubClick(Sender: TObject);
     procedure CommitBookGitHubClick(Sender: TObject);
+    procedure AutoCommitVerseGitHubClick(Sender: TObject);
+    procedure RefreshAutoCommitVerseGitHubMenu;
+    procedure ProjectVerseDestinationSavedOnScroll(Sender: TProject;
+      BookID, Chapter, VerseNum: Integer; const NewDestinationText: string);
+    procedure HandleGitHubAutoVerseCommitStatus(const StatusText: string;
+      Succeeded: Boolean);
+    procedure TriggerStartupGitHubDiffCheck;
+    procedure HandleStartupGitHubDiffResult(const DiffResult: TGitHubStartupDiffResult);
     procedure CrashLogsClick(Sender: TObject);
   protected
     procedure DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
@@ -1849,6 +1860,19 @@ begin
     FCommitBookGitHubItem.Parent.Remove(FCommitBookGitHubItem);
   FCommitBookGitHubItem.Enabled := Assigned(CurrentProject);
   MenuItem1.Insert(FPublishGitHubItem.MenuIndex + 1, FCommitBookGitHubItem);
+
+  if FAutoCommitVerseGitHubItem = nil then
+  begin
+    FAutoCommitVerseGitHubItem := TMenuItem.Create(MainMenu1);
+    FAutoCommitVerseGitHubItem.Caption := 'Auto-commit &verse to GitHub on verse change';
+    FAutoCommitVerseGitHubItem.AutoCheck := False;
+    FAutoCommitVerseGitHubItem.OnClick := @AutoCommitVerseGitHubClick;
+  end
+  else if Assigned(FAutoCommitVerseGitHubItem.Parent) then
+    FAutoCommitVerseGitHubItem.Parent.Remove(FAutoCommitVerseGitHubItem);
+  FAutoCommitVerseGitHubItem.Enabled := Assigned(CurrentProject);
+  MenuItem1.Insert(FCommitBookGitHubItem.MenuIndex + 1, FAutoCommitVerseGitHubItem);
+  RefreshAutoCommitVerseGitHubMenu;
 
   if FProjectChangeLogItem = nil then
   begin
@@ -5258,6 +5282,13 @@ begin
   ActionExportProject.Enabled := false;
   if Assigned(FPublishGitHubItem) then FPublishGitHubItem.Enabled := false;
   if Assigned(FCommitBookGitHubItem) then FCommitBookGitHubItem.Enabled := false;
+  if Assigned(FAutoCommitVerseGitHubItem) then
+  begin
+    FAutoCommitVerseGitHubItem.Enabled := false;
+    FAutoCommitVerseGitHubItem.Checked := false;
+  end;
+  FPendingFullBookCommitBookID := 0;
+  FStartupGitHubCheckTriggeredFor := '';
   if Assigned(FCommitBookToolButton) then FCommitBookToolButton.Enabled := false;
   ActionRebuildSuggestionDatabase.Enabled := false;
   ActionExportPatch.Enabled := false;
@@ -5410,6 +5441,7 @@ begin
         CurrentProject.AutoSave := FAutoSaveEnabled;
         CurrentProject.OnNewVerseSubscribe(@ProjectNewVerse);
         CurrentProject.OnAlterarVersiculo := @VerseChanged;
+        CurrentProject.OnVerseDestinationSavedOnScroll := @ProjectVerseDestinationSavedOnScroll;
         CurrentProject.OnSintagmaClick := @SyntagmClick;
         CurrentProject.CreateProject(Staging.StagingFileName,
           Draft.ProjectName, Draft.TokenizerVersion);
@@ -6503,6 +6535,7 @@ begin
   if Assigned(TTSManager) then
     TTSManager.SaveToIni(opts);
   FreeTTS;
+  ShutdownGitHubAutoVerseCommitWorker;
   StopTheWordSyncThread;
   SaveRecentProjects(MenuItemRecent);
   opts.WriteBool('leiaute', 'principal.maximized', WindowState = wsMaximized);
@@ -6706,6 +6739,167 @@ begin
   UpdateStateHeader;
   RecordCrashBreadcrumb('Opened Publish to GitHub');
   ShowGitHubPublishDialog(Self, CurrentProject, opts);
+  RefreshAutoCommitVerseGitHubMenu;
+end;
+
+procedure TMainForm.RefreshAutoCommitVerseGitHubMenu;
+var
+  Link: TGitHubProjectLink;
+begin
+  if not Assigned(FAutoCommitVerseGitHubItem) then
+    Exit;
+  if not Assigned(CurrentProject) then
+  begin
+    FAutoCommitVerseGitHubItem.Enabled := False;
+    FAutoCommitVerseGitHubItem.Checked := False;
+    Exit;
+  end;
+  FAutoCommitVerseGitHubItem.Enabled := True;
+  Link := LoadGitHubProjectLink(CurrentProject, False);
+  FAutoCommitVerseGitHubItem.Checked := Link.AutoCommitOnVerseChange;
+end;
+
+procedure TMainForm.AutoCommitVerseGitHubClick(Sender: TObject);
+var
+  Link: TGitHubProjectLink;
+  RepoOwner, Repo: string;
+begin
+  if not Assigned(CurrentProject) then
+    Exit;
+  Link := LoadGitHubProjectLink(CurrentProject, False);
+  if (not Link.AutoCommitOnVerseChange) and
+     (not ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo)) then
+  begin
+    if MessageDlg('Auto-Commit Verse to GitHub',
+         'This project is not linked to a GitHub repository yet. Open Publish to GitHub to link a repository now?',
+         mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+      PublishGitHubClick(Sender);
+    Exit;
+  end;
+  Link.AutoCommitOnVerseChange := not Link.AutoCommitOnVerseChange;
+  SaveGitHubProjectLink(CurrentProject, Link, False);
+  RefreshAutoCommitVerseGitHubMenu;
+  if Link.AutoCommitOnVerseChange then
+    SetStatusMessage('GitHub: auto-commit on verse change enabled (commits only the newly saved verse when online).')
+  else
+    SetStatusMessage('GitHub: auto-commit on verse change disabled.');
+end;
+
+procedure TMainForm.ProjectVerseDestinationSavedOnScroll(Sender: TProject;
+  BookID, Chapter, VerseNum: Integer; const NewDestinationText: string);
+var
+  Link: TGitHubProjectLink;
+  RepoOwner, Repo, Tok, SourceLbl, BookName, FullBookText, BuildErr: string;
+  VerseCnt: Integer;
+begin
+  if (Sender = nil) or ApplicationShuttingDown or (Trim(NewDestinationText) = '') then
+    Exit;
+  Link := LoadGitHubProjectLink(Sender, False);
+  if not Link.AutoCommitOnVerseChange then
+    Exit;
+  if not ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo) then
+    Exit;
+  Tok := ResolveGitHubToken(opts, SourceLbl);
+  if Trim(Tok) = '' then
+    Exit;
+  BookName := ResolveProjectBookName(Sender, BookID);
+  if (FPendingFullBookCommitBookID > 0) and (FPendingFullBookCommitBookID = BookID) then
+  begin
+    FPendingFullBookCommitBookID := 0;
+    FullBookText := BuildBookPlainDestinationText(Sender, BookID, BookName,
+      VerseCnt, BuildErr, False);
+    EnqueueGitHubAutoVerseCommit(Tok, Link, BookID, BookName, Chapter, VerseNum,
+      NewDestinationText, ProjectVersificationOrDefault(Sender),
+      @HandleGitHubAutoVerseCommitStatus, FullBookText);
+    Exit;
+  end;
+  EnqueueGitHubAutoVerseCommit(Tok, Link, BookID, BookName, Chapter, VerseNum,
+    NewDestinationText, ProjectVersificationOrDefault(Sender),
+    @HandleGitHubAutoVerseCommitStatus);
+end;
+
+procedure TMainForm.HandleGitHubAutoVerseCommitStatus(const StatusText: string;
+  Succeeded: Boolean);
+begin
+  if ApplicationShuttingDown then
+    Exit;
+  SetStatusMessage(StatusText);
+end;
+
+procedure TMainForm.TriggerStartupGitHubDiffCheck;
+var
+  Link: TGitHubProjectLink;
+  RepoOwner, Repo, Tok, SourceLbl, BookName, LocalBookText, ErrMsg, ProjPath: string;
+  BookID, VerseCnt: Integer;
+  LocalDt, LocalUtc: TDateTime;
+begin
+  if (CurrentProject = nil) or ApplicationShuttingDown then
+    Exit;
+  ProjPath := CurrentProject.FileName;
+  if (ProjPath = '') or (FStartupGitHubCheckTriggeredFor = ProjPath) then
+    Exit;
+  Link := LoadGitHubProjectLink(CurrentProject, False);
+  if not ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo) then
+    Exit;
+  Tok := ResolveGitHubToken(opts, SourceLbl);
+  if Trim(Tok) = '' then
+    Exit;
+  BookID := CurrentProject.BookID;
+  if BookID <= 0 then
+    Exit;
+  BookName := ResolveProjectBookName(CurrentProject, BookID);
+  LocalBookText := BuildBookPlainDestinationText(CurrentProject, BookID, BookName,
+    VerseCnt, ErrMsg, False);
+  if (VerseCnt <= 0) or (Trim(LocalBookText) = '') then
+    Exit;
+  LocalUtc := 0;
+  if FileAge(ProjPath, LocalDt) then
+    LocalUtc := LocalTimeToUniversal(LocalDt);
+  FStartupGitHubCheckTriggeredFor := ProjPath;
+  StartGitHubStartupDiffCheck(ProjPath, Tok, Link, BookID, BookName,
+    LocalBookText, LocalUtc, ProjectVersificationOrDefault(CurrentProject),
+    @HandleStartupGitHubDiffResult);
+end;
+
+procedure TMainForm.HandleStartupGitHubDiffResult(const DiffResult: TGitHubStartupDiffResult);
+var
+  PromptMsg: string;
+begin
+  if ApplicationShuttingDown or (CurrentProject = nil) then
+    Exit;
+  if (not DiffResult.Success) or (CurrentProject.FileName <> DiffResult.ProjectFile) then
+    Exit;
+  if DiffResult.ChangedLines <= 0 then
+    Exit;
+  if not DiffResult.LocalIsMoreRecent then
+    Exit;
+
+  MarkGitHubChangesUncommitted(CurrentProject, False);
+  if DiffResult.RemoteExists then
+    PromptMsg := Format(
+      'The Bible Maker found newer local data in the active destination compared to GitHub:' + LineEnding + LineEnding +
+      'Book: %s (%s on branch %s)' + LineEnding +
+      'Differences: %d verse line(s) differ from the repository.' + LineEnding + LineEnding +
+      'Recommendation: Commit all newer changes in %s on your next commit (not just the current verse).' + LineEnding + LineEnding +
+      'Include all newer changes in %s on your next commit?',
+      [DiffResult.BookName, DiffResult.RepoPath, DiffResult.BranchName,
+       DiffResult.ChangedLines, DiffResult.BookName, DiffResult.BookName])
+  else
+    PromptMsg := Format(
+      'The active destination has %d verse(s) in %s that do not exist yet on GitHub (%s on branch %s).' + LineEnding + LineEnding +
+      'Recommendation: Commit the full book on your next commit (not just the current verse).' + LineEnding + LineEnding +
+      'Include the full book (%s) on your next commit?',
+      [DiffResult.ChangedLines, DiffResult.BookName, DiffResult.RepoPath,
+       DiffResult.BranchName, DiffResult.BookName]);
+
+  if MessageDlg('GitHub Sync Check - Newer Local Data Found', PromptMsg,
+       mtConfirmation, [mbYes, mbNo], 0, mbYes) = mrYes then
+  begin
+    FPendingFullBookCommitBookID := DiffResult.BookID;
+    SetStatusMessage(Format(
+      'GitHub: next commit will include all %d newer verse(s) in %s.',
+      [DiffResult.ChangedLines, DiffResult.BookName]));
+  end;
 end;
 
 procedure TMainForm.CommitBookGitHubClick(Sender: TObject);
@@ -6802,6 +6996,7 @@ begin
   Link.LastBookCommitAt := FormatDateTime('yyyy-mm-dd hh:nn', Now);
   SaveGitHubProjectLink(CurrentProject, Link);
   MarkGitHubChangesCommitted(CurrentProject);
+  FPendingFullBookCommitBookID := 0;
   RecordProjectChange(CurrentProject.FileName, 'GitHub',
     Format('Committed %s (%s) to %s/%s (%s)', [RepoPath, DestLabel, RepoOwner, Repo, FinalBranch]),
     Format('%d verse(s), %d changed line(s): %s', [VerseCount, ChangedLines, CommitUrl]));
@@ -8602,6 +8797,7 @@ begin
   CurrentProject.OnDeleteTreeItem := @ProjectDeleteTreeItem;
   CurrentProject.OnNewVerseSubscribe(@ProjectNewVerse);
   CurrentProject.OnAlterarVersiculo := @VerseChanged;
+  CurrentProject.OnVerseDestinationSavedOnScroll := @ProjectVerseDestinationSavedOnScroll;
   CurrentProject.OnSintagmaClick := @SyntagmClick;
   CurrentProject.PalavrasComStrongEmNegrito := FBoldStrongsEnabled;
   CurrentProject.MostrarQtdStrongs := FStrongsCountMode;
@@ -8671,6 +8867,8 @@ begin
   ActionExportProject.Enabled := true;
   if Assigned(FPublishGitHubItem) then FPublishGitHubItem.Enabled := true;
   if Assigned(FCommitBookGitHubItem) then FCommitBookGitHubItem.Enabled := true;
+  RefreshAutoCommitVerseGitHubMenu;
+  TriggerStartupGitHubDiffCheck;
   if Assigned(FCommitBookToolButton) then FCommitBookToolButton.Enabled := true;
   ActionRebuildSuggestionDatabase.Enabled := true;
   ActionExportPatch.Enabled := true;

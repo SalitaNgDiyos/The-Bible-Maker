@@ -39,7 +39,7 @@ const
 
   { per-destination GitHub publishing and book code commit settings;
     the inactive destination keeps its own copy under key + DEST_INACTIVE_SUFFIX }
-  DEST_GITHUB_OPTION_KEYS: array[0..22] of string = (
+  DEST_GITHUB_OPTION_KEYS: array[0..23] of string = (
     'github.repo_url',
     'github.text_kind',
     'github.base_filename',
@@ -62,7 +62,8 @@ const
     'github.timotheos.skip_ci',
     'github.last_published_at',
     'github.last_publish_summary',
-    'github.has_uncommitted_changes');
+    'github.has_uncommitted_changes',
+    'github.auto_commit_on_verse_change');
 
 { The settings that belong to a destination slot: each pair is
   (active slot key, inactive slot key). }

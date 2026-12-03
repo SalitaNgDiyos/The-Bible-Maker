@@ -22,6 +22,7 @@ type
     procedure TestDescribeCustomRefsTargetBookPathsAutoRouting;
     procedure TestLXXRahlfsVersificationCommitFormattingParsingAndMerge;
     procedure TestCloseUncommittedGitHubPromptFormatting;
+    procedure TestSingleVersePatchMergesOnlyEditedVerse;
   end;
 
 implementation
@@ -211,6 +212,28 @@ begin
   AssertTrue(Pos('SalitaNgDiyos/Ang-Malayang-Biblia-Translation', Prompt) > 0);
   AssertTrue(Pos('Push to GitHub now', Prompt) > 0);
   AssertTrue(Pos('Close without pushing', Prompt) > 0);
+end;
+
+procedure TGitHubBookCommitTest.TestSingleVersePatchMergesOnlyEditedVerse;
+var
+  RemoteText, PatchText, Merged: string;
+  ParsedDt: TDateTime;
+begin
+  RemoteText :=
+    'Gen 10:26 At si Joktan ay nagsilang kina Elmodad.' + #10 +
+    'Gen 10:27 at Odorra, Aibel, at Dekla,' + #10 +
+    'Gen 10:28 at Abimael, at Saba,' + #10;
+  PatchText := BuildSingleVersePatchText(1, 'Genesis', 10, 27,
+    'at Odorra, Aibel, Dekla, at Eval,', bvLXXBrenton);
+  Merged := MergePlainDestinationText(RemoteText, PatchText, bvLXXBrenton);
+  AssertEquals(
+    'Gen 10:26 At si Joktan ay nagsilang kina Elmodad.' + #10 +
+    'Gen 10:27 at Odorra, Aibel, Dekla, at Eval,' + #10 +
+    'Gen 10:28 at Abimael, at Saba,' + #10,
+    Merged);
+  AssertEquals('', BuildSingleVersePatchText(1, 'Genesis', 10, 27, '   ', bvLXXBrenton));
+  AssertTrue(TryParseIsoUtcDateTime('2026-12-03T05:12:34Z', ParsedDt));
+  AssertFalse(TryParseIsoUtcDateTime('invalid-date', ParsedDt));
 end;
 
 initialization

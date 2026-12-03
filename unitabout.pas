@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.053 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Added: Optional auto-commit to GitHub on verse change (Project -> Auto-commit verse to GitHub on verse change, and in Publish to GitHub). When enabled and online, moving away from an edited verse commits only that newly saved verse line into its book file in the background without touching any other verse.' + LineEnding +
+  '- Added: Non-blocking GitHub sync check on project startup that compares the active destination text with the repository file and recommends including all newer local book changes on the next commit (not just the current verse) when local TBM data is more recent.' + LineEnding + LineEnding +
   'Version 2.0.0.052 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Fixed: Batch verse replacement (Add/Replace Books, Find & Replace) no longer reverts the currently open verse back to its old text on Save while showing the new text in the Change Log diff.' + LineEnding +
   '- Fixed: Build error in v2.0.0.051 when tracking uncommitted GitHub changes during Save.' + LineEnding + LineEnding +

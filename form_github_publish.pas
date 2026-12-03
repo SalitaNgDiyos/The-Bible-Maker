@@ -125,6 +125,7 @@ type
     FEditBookCommitBranch: TEdit;
     FLblBookCommitFolder: TLabel;
     FEditBookCommitFolder: TEdit;
+    FCbAutoCommitOnVerseChange: TCheckBox;
     FLblBookCommitSummary: TLabel;
 
     // Footer
@@ -593,6 +594,10 @@ begin
   FEditBookCommitFolder.TextHint := '(blank = repo root)';
   FEditBookCommitFolder.OnChange := @RefreshPreviews;
 
+  FCbAutoCommitOnVerseChange := TCheckBox.Create(Self);
+  FCbAutoCommitOnVerseChange.Parent := FGrpBookCommitCfg;
+  FCbAutoCommitOnVerseChange.Caption := 'Auto-commit edited verse to GitHub on verse change (if online; only the newly saved verse)';
+
   FLblBookCommitSummary := TLabel.Create(Self);
   FLblBookCommitSummary.Parent := FGrpBookCommitCfg;
   FLblBookCommitSummary.AutoSize := False;
@@ -751,7 +756,7 @@ begin
   FCbTimSkipCI.SetBounds(M, UIScale(Self, 106),
     Max(UIScale(Self, 200), IW - M * 2), UIScale(Self, 24));
 
-  FGrpBookCommitCfg.SetBounds(M, FGrpTimotheosCfg.Top + FGrpTimotheosCfg.Height + UIScale(Self, 10), GW, UIScale(Self, 118));
+  FGrpBookCommitCfg.SetBounds(M, FGrpTimotheosCfg.Top + FGrpTimotheosCfg.Height + UIScale(Self, 10), GW, UIScale(Self, 144));
   IW := FGrpBookCommitCfg.ClientWidth;
   if IW <= 0 then IW := GW - UIScale(Self, 12);
   FLblBookCommitBranch.SetBounds(M, UIScale(Self, 16), UIScale(Self, 110), UIScale(Self, 20));
@@ -759,8 +764,10 @@ begin
   FLblBookCommitFolder.SetBounds(UIScale(Self, 308), UIScale(Self, 16), UIScale(Self, 54), UIScale(Self, 20));
   FEditBookCommitFolder.SetBounds(UIScale(Self, 366), UIScale(Self, 12),
     Max(UIScale(Self, 140), IW - M - UIScale(Self, 366)), UIScale(Self, 26));
-  FLblBookCommitSummary.SetBounds(M, UIScale(Self, 48),
-    Max(UIScale(Self, 200), IW - M * 2), UIScale(Self, 38));
+  FCbAutoCommitOnVerseChange.SetBounds(M, UIScale(Self, 44),
+    Max(UIScale(Self, 200), IW - M * 2), UIScale(Self, 24));
+  FLblBookCommitSummary.SetBounds(M, UIScale(Self, 72),
+    Max(UIScale(Self, 200), IW - M * 2), UIScale(Self, 40));
 end;
 
 procedure TGitHubPublishForm.ApplyTheme;
@@ -856,6 +863,7 @@ begin
   FCbTimSkipCI.Checked := NewLink.TimotheosSkipCI;
   FEditBookCommitBranch.Text := NewLink.BookCommitBranch;
   FEditBookCommitFolder.Text := NewLink.BookCommitFolder;
+  FCbAutoCommitOnVerseChange.Checked := NewLink.AutoCommitOnVerseChange;
 
   if NewLink.LastPublishedAt <> '' then
     FLblLastPublished.Caption := SelectedDestLabel + ' last published: ' + NewLink.LastPublishedAt
@@ -902,6 +910,7 @@ begin
   FCbTimSkipCI.Checked := Link.TimotheosSkipCI;
   FEditBookCommitBranch.Text := Link.BookCommitBranch;
   FEditBookCommitFolder.Text := Link.BookCommitFolder;
+  FCbAutoCommitOnVerseChange.Checked := Link.AutoCommitOnVerseChange;
 
   SavedTok := LoadSavedGitHubToken(FIni);
   if SavedTok <> '' then
@@ -950,6 +959,7 @@ begin
   Result.TimotheosSkipCI := FCbTimSkipCI.Checked;
   Result.BookCommitBranch := Trim(FEditBookCommitBranch.Text);
   Result.BookCommitFolder := Trim(FEditBookCommitFolder.Text);
+  Result.AutoCommitOnVerseChange := FCbAutoCommitOnVerseChange.Checked;
 end;
 
 procedure TGitHubPublishForm.RefreshTokenStatusBadge;
