@@ -102,6 +102,7 @@ begin
   Exec('insert into info values (''opcoes.exportar.morfologia'', ''1'')');
   Exec('insert into info values (''github.repo_url'', ''https://github.com/SalitaNgDiyos/Dest1Repo'')');
   Exec('insert into info values (''github.book_commit_folder'', ''dest1'')');
+  Exec('insert into info values (''github.has_uncommitted_changes'', ''1'')');
   Exec('insert into info values (''association.memory.built_revision'', ''7'')');
 end;
 
@@ -218,6 +219,8 @@ begin
     Value('select valor from info where id = ''github.repo_url'''));
   AssertEquals('dest2',
     Value('select valor from info where id = ''github.book_commit_folder'''));
+  AssertEquals('1',
+    Value('select valor from info where id = ''github.has_uncommitted_changes.inactive'''));
   AssertEquals('https://github.com/SalitaNgDiyos/Dest1Repo',
     Value('select valor from info where id = ''github.repo_url.inactive'''));
 

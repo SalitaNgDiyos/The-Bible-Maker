@@ -78,6 +78,13 @@ function LoadGitHubProjectLink(Project: TProject;
   UseInactiveDestination: Boolean = False): TGitHubProjectLink;
 procedure SaveGitHubProjectLink(Project: TProject; const Link: TGitHubProjectLink;
   UseInactiveDestination: Boolean = False);
+procedure MarkGitHubChangesUncommitted(Project: TProject;
+  UseInactiveDestination: Boolean = False);
+procedure MarkGitHubChangesCommitted(Project: TProject;
+  UseInactiveDestination: Boolean = False);
+function HasPendingGitHubCommit(Project: TProject; out RepoSummary: string;
+  UseInactiveDestination: Boolean = False): Boolean;
+function BuildCloseUncommittedGitHubPrompt(const RepoSummary: string): string;
 
 function ParseGitHubOwnerRepo(const Input: string; out Owner, Repo: string): Boolean;
 function NormalizeGitHubRepoUrl(const Input: string): string;
@@ -205,6 +212,7 @@ const
   KEY_TIM_SKIP_CI = 'github.timotheos.skip_ci';
   KEY_LAST_PUB_AT = 'github.last_published_at';
   KEY_LAST_PUB_SUMMARY = 'github.last_publish_summary';
+  KEY_HAS_UNCOMMITTED_CHANGES = 'github.has_uncommitted_changes';
 
 function BoolStr(Value: Boolean): string;
 begin
@@ -389,6 +397,75 @@ begin
     Project.SetInfo(K(KEY_LAST_PUB_AT), Link.LastPublishedAt);
   if Link.LastPublishSummary <> '' then
     Project.SetInfo(K(KEY_LAST_PUB_SUMMARY), Link.LastPublishSummary);
+end;
+
+procedure MarkGitHubChangesUncommitted(Project: TProject;
+  UseInactiveDestination: Boolean);
+var
+  Link: TGitHubProjectLink;
+  RepoOwner, Repo: string;
+begin
+  if not Assigned(Project) then
+    Exit;
+  Link := LoadGitHubProjectLink(Project, UseInactiveDestination);
+  if ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo) then
+    Project.SetInfo(GitHubSlotKey(KEY_HAS_UNCOMMITTED_CHANGES, UseInactiveDestination), '1');
+end;
+
+procedure MarkGitHubChangesCommitted(Project: TProject;
+  UseInactiveDestination: Boolean);
+begin
+  if not Assigned(Project) then
+    Exit;
+  Project.SetInfo(GitHubSlotKey(KEY_HAS_UNCOMMITTED_CHANGES, UseInactiveDestination), '0');
+end;
+
+function HasPendingGitHubCommit(Project: TProject; out RepoSummary: string;
+  UseInactiveDestination: Boolean): Boolean;
+var
+  Link: TGitHubProjectLink;
+  RepoOwner, Repo, DirtyFlag: string;
+  SlotNum: Integer;
+begin
+  Result := False;
+  RepoSummary := '';
+  if not Assigned(Project) then
+    Exit;
+  if UseInactiveDestination and (not Project.Destination2Enabled) then
+    Exit;
+
+  Link := LoadGitHubProjectLink(Project, UseInactiveDestination);
+  if not ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo) then
+    Exit;
+
+  DirtyFlag := Trim(Project.GetInfo(GitHubSlotKey(KEY_HAS_UNCOMMITTED_CHANGES, UseInactiveDestination)));
+  if (DirtyFlag <> '1') and (UseInactiveDestination or (not Project.Modificado)) then
+    Exit;
+
+  if Project.Destination2Enabled then
+  begin
+    if UseInactiveDestination then
+    begin
+      if Project.ActiveDestination = 1 then SlotNum := 2 else SlotNum := 1;
+    end
+    else
+      SlotNum := Project.ActiveDestination;
+    RepoSummary := Format('Destination %d (%s/%s)', [SlotNum, RepoOwner, Repo]);
+  end
+  else
+    RepoSummary := RepoOwner + '/' + Repo;
+  Result := True;
+end;
+
+function BuildCloseUncommittedGitHubPrompt(const RepoSummary: string): string;
+begin
+  Result := Format(
+    'This project has changes that have not been pushed to GitHub yet (%s).' + LineEnding + LineEnding +
+    'Would you like to push your changes to GitHub before closing The Bible Maker?' + LineEnding + LineEnding +
+    'Yes = Push to GitHub now' + LineEnding +
+    'No = Close without pushing' + LineEnding +
+    'Cancel = Keep The Bible Maker open',
+    [RepoSummary]);
 end;
 
 function ParseGitHubOwnerRepo(const Input: string; out Owner, Repo: string): Boolean;

@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.051 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Added a confirmation prompt before closing The Bible Maker when a project linked to GitHub has uncommitted changes since the last GitHub commit or publish (Yes pushes to GitHub now, No closes without pushing, Cancel keeps TBM open; tracked independently for Destination 1 and Destination 2).' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.050 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Improved the Show/Hide Chapter Panel toggle so hiding or showing the chapter panel shrinks or expands the main window from its right edge to the edge of the 4 verse panels without resizing them (when not maximized).' + LineEnding +
   '- Added a versification mismatch warning when importing a Brenton-numbered USFM/USFX file (lettered verse labels such as 50a/5a, Brenton \rem header, or verses exceeding a chapter''s row count) into a non-Brenton project such as LXX (Rahlfs) or KJV, defaulting to Cancel (No) so verses are not accidentally shifted.' + LineEnding +

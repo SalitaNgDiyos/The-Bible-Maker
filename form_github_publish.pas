@@ -1299,6 +1299,7 @@ begin
     UpdatedLink.LastPublishedAt := Stamp;
     UpdatedLink.LastPublishSummary := Trim(ASummary);
     SaveGitHubProjectLink(FProject, UpdatedLink, FCurrentSlotUseInactive);
+    MarkGitHubChangesCommitted(FProject, FCurrentSlotUseInactive);
     FLblLastPublished.Caption := 'Last published: ' + Stamp;
     RecordProjectChange(FProject.FileName, 'GitHub',
       'Published module to GitHub', Trim(ASummary));

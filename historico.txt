@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.051 (64-bit Edition) - 2026-12-03
+- Added: Confirmation prompt before closing The Bible Maker when a GitHub-linked project has uncommitted changes since the last GitHub commit or publish (Yes = Push to GitHub now, No = Close without pushing, Cancel = Stay open; tracked separately for Destination 1 and Destination 2).
+
 Version 2.0.0.050 (64-bit Edition) - 2026-12-03
 - Improved: Hiding or showing the chapter panel now shrinks or expands the main window from its right edge to the edge of the 4 verse panels without resizing them (in normal window state).
 - Added: Versification mismatch warning when importing a Brenton-numbered USFM/USFX file (lettered verse labels like 50a/5a, Brenton \rem header, or verses above a chapter's row count) into a non-Brenton project (such as LXX Rahlfs or KJV), defaulting to No so verses are not shifted.
