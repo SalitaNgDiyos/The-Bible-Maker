@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.056 (2026-12-03) - Zoomable User Guide & Top-Level Help Menu Placement
+### 0. Version 2.0.0.057 (2026-12-03) - Fix v2.0.0.056 Build Error on User Guide Memo Mouse Wheel
+* **Build fix (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Exposed `OnMouseWheel` via a `TMemo` subclass (`TGuideMemo` / `TSimpleGuideMemo`) and added `Types` to `uses` so Ctrl+Mouse Wheel zooming compiles cleanly on Linux and Windows.
+
+### 0a. Version 2.0.0.056 (2026-12-03) - Zoomable User Guide & Top-Level Help Menu Placement
 * **Zoomable User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Added zoom controls (70% to 220%) via `Ctrl + Mouse Wheel`, `Ctrl + +` / `Ctrl + -` / `Ctrl + 0`, and footer `-` / `100%` / `+` buttons, scaling both the guide text and the visual illustration canvas cleanly.
 * **Main Help Menu (`formprincipal.pas`, `FormNewFeaturesGuide.pas`):** Moved the User Guide to the top of the main **Help** menu as **Help -> User Guide** (`Shift+F1`).
 

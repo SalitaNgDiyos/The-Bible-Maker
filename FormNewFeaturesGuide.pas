@@ -23,7 +23,7 @@ resourcestring
 implementation
 
 uses
-  LCLType, Math, ui_style;
+  Types, LCLType, Math, ui_style;
 
 const
   TOPIC_COUNT = 18;
@@ -273,10 +273,16 @@ const
     'window from its right edge without shrinking the 4 verse panels.' + LineEnding +
     '  - Association Memory self-heals drifted deltas on Save, and batch replaces reload the active verse before saving.');
 
+type
+  TSimpleGuideMemo = class(TMemo)
+  published
+    property OnMouseWheel;
+  end;
+
 var
   GuideForm: TForm = nil;
   GuideList: TListBox;
-  GuideText: TMemo;
+  GuideText: TSimpleGuideMemo;
 
 procedure ShowTopic(Index: Integer);
 begin
@@ -349,7 +355,7 @@ begin
       GuideText.Font.Size := Max(7, CurSize - 1);
       Key := 0;
     end
-    else if (Key = VK_0) or (Key = VK_NUMPAD0) then
+    else if (Key = Ord('0')) or (Key = VK_NUMPAD0) then
     begin
       GuideText.Font.Size := 10;
       Key := 0;
@@ -407,7 +413,7 @@ begin
   Splitter.Align := alLeft;
   Splitter.Left := GuideList.Width + 1;
 
-  GuideText := TMemo.Create(GuideForm);
+  GuideText := TSimpleGuideMemo.Create(GuideForm);
   GuideText.Parent := GuideForm;
   GuideText.Align := alClient;
   GuideText.ReadOnly := True;

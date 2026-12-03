@@ -5,7 +5,7 @@ unit unitabout;
 interface
 
 uses
-  Classes, SysUtils, FileUtil, Forms, Controls, Graphics, Dialogs,
+  Classes, SysUtils, Types, FileUtil, Forms, Controls, Graphics, Dialogs,
   StdCtrls, ExtCtrls, Clipbrd, Math, fileinfo, LCLIntf, LCLType, unitskins;
 
 type
@@ -50,6 +50,13 @@ type
     procedure ApplySkin(const ASkin: TSkinColors);
   end;
 
+  { TGuideMemo }
+
+  TGuideMemo = class(TMemo)
+  published
+    property OnMouseWheel;
+  end;
+
   { TFormUserGuide }
 
   TFormUserGuide = class(TForm)
@@ -62,7 +69,7 @@ type
     pnlContent: TPanel;
     pnlIllust: TPanel;
     pbIllust: TPaintBox;
-    memoGuide: TMemo;
+    memoGuide: TGuideMemo;
     pnlFooter: TPanel;
     btnPrev: TButton;
     btnNext: TButton;
@@ -127,6 +134,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.057 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Fixed: Build error in v2.0.0.056 exposing OnMouseWheel on the User Guide TMemo controls.' + LineEnding + LineEnding +
   'Version 2.0.0.056 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Added: Zoomable User Guide pages (70% to 220%) via Ctrl+Mouse Wheel, Ctrl++ / Ctrl+- / Ctrl+0, and footer - / 100% / + buttons, scaling both the guide text and visual illustrations smoothly.' + LineEnding +
   '- Changed: Moved User Guide (Shift+F1) to the top of the main Help menu as Help -> User Guide.' + LineEnding + LineEnding +
@@ -1658,7 +1667,7 @@ begin
   pbIllust.OnPaint := @PbIllustPaint;
   pbIllust.OnMouseWheel := @GuideMouseWheel;
 
-  memoGuide := TMemo.Create(pnlContent);
+  memoGuide := TGuideMemo.Create(pnlContent);
   memoGuide.Parent := pnlContent;
   memoGuide.Align := alClient;
   memoGuide.ReadOnly := True;
@@ -1718,7 +1727,7 @@ begin
       Key := 0;
       ApplyZoom(FZoomPercent - 10);
     end
-    else if (Key = VK_0) or (Key = VK_NUMPAD0) then
+    else if (Key = Ord('0')) or (Key = VK_NUMPAD0) then
     begin
       Key := 0;
       ApplyZoom(100);
