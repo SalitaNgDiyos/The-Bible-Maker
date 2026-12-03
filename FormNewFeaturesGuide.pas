@@ -166,7 +166,7 @@ const
     'saved, with confirmation prompts and Project Change Log tracking.',
     // 9
     'THEWORD' + LineEnding + LineEnding +
-    'iBiblia and theWord follow each other''s verse, in both directions. This works in ' +
+    'The Bible Maker and theWord follow each other''s verse, in both directions. This works in ' +
     'the 64-bit build too, and a verse that is sent is not echoed back.' + LineEnding + LineEnding +
     'TIMOTHEOS (TANGLAW)' + LineEnding +
     'Tools > Synchronization with Timotheos (Tanglaw) sends the verse you are on to ' +
@@ -222,10 +222,10 @@ const
     // 14
     'AUTOMATIC UPDATES & UPDATE BRANCH' + LineEnding + LineEnding +
     '  - Help > Check for updates... checks GitHub Releases, verifies SHA256SUMS.txt, ' +
-    'swaps files in-place with rollback, and restarts iBiblia.' + LineEnding +
-    '  - Help > Check for updates when iBiblia starts toggles automatic startup checks.' + LineEnding +
+    'swaps files in-place with rollback, and restarts The Bible Maker.' + LineEnding +
+    '  - Help > Check for updates when The Bible Maker starts toggles automatic startup checks.' + LineEnding +
     '  - Help > Update branch switches between Stable (linux-port) and Neon (Neon branch), ' +
-    'persisted in iBiblia.ini (update.channel).' + LineEnding + LineEnding +
+    'persisted in TheBibleMaker.ini (update.channel).' + LineEnding + LineEnding +
     'PROJECT BACKUP & RESTORE' + LineEnding +
     'In Project > Settings > Project, use "Back up this project" (.tbm.zip with optional ' +
     'note) and "Restore project..." (automatically backs up the current project first). ' +

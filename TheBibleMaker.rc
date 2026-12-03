@@ -1,6 +1,6 @@
 1 VERSIONINFO
-FILEVERSION 2,0,0,49
-PRODUCTVERSION 2,0,0,49
+FILEVERSION 2,0,0,65
+PRODUCTVERSION 2,0,0,65
 {
  BLOCK "StringFileInfo"
  {
@@ -9,13 +9,13 @@ PRODUCTVERSION 2,0,0,49
    VALUE "Comments", "Independent offshoot originally derived from iBiblia\000"
    VALUE "CompanyName", "SalitaNgDiyos (Edmund P. Valdez)\000"
    VALUE "FileDescription", "The Bible Maker — Bible translation, alignment, and publishing workstation\000"
-   VALUE "FileVersion", "2.0.0.049\000"
+   VALUE "FileVersion", "2.0.0.065\000"
    VALUE "InternalName", "TheBibleMaker\000"
    VALUE "LegalCopyright", "Copyright (c) 2026 Edmund P. Valdez (SalitaNgDiyos); derived from iBiblia\000"
    VALUE "LegalTrademarks", "\000"
    VALUE "OriginalFilename", "iBiblia.exe\000"
    VALUE "ProductName", "The Bible Maker\000"
-   VALUE "ProductVersion", "2.0.0.049\000"
+   VALUE "ProductVersion", "2.0.0.065\000"
   }
  }
  BLOCK "VarFileInfo"
@@ -30,4 +30,4 @@ PRODUCTVERSION 2,0,0,49
 #define ISOLATIONAWARE_NOSTATICIMPORT_MANIFEST_RESOURCE_ID 3
 
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "iBiblia.manifest"
-MAINICON ICON "iBiblia.ico"
+MAINICON ICON "TheBibleMaker.ico"

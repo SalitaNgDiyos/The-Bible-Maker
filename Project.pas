@@ -858,12 +858,12 @@ resourcestring
   SEncryptedDictionary = 'Encrypted dictionary';
   SInvalidEncryptedDictionary = 'The Bible Maker does not and will not support encrypted modules.'#13#10'Please choose an unencrypted module.';
   SNonRTFDictionary = 'Non-RTF module';
-  SInvalidNonRTFDictionary = 'iBiblia only suppports RTF modules.'#13#10'Please choose another module or convert this module to RTF in theWord.';
+  SInvalidNonRTFDictionary = 'The Bible Maker only supports RTF modules.'#13#10'Please choose another module or convert this module to RTF in theWord.';
   SOpenProject = 'Open project';
   SProjectDoesntExist = 'The selected project doesn''t exist: %s';
   SInvalidLineCount = 'Invalid file, it must have at least %d lines';
   SPotentialNonUTF8ModuleWarning = 'This module is not valid UTF-8 (invalid byte at offset %d). ' +
-                                   'iBiblia was not designed to import legacy or malformed encodings. ' +
+                                   'The Bible Maker was not designed to import legacy or malformed encodings. ' +
                                    'Choose ''Ignore'' to continue at your own risk, or ''Abort'' to choose another module.';
   SModuleImportCancelled = 'The module import was cancelled.';
   SModuleImportRulesCancelled = 'The module import was cancelled while choosing verse rules.';
@@ -876,11 +876,11 @@ resourcestring
   SModuleImportExceptionError = 'The module could not be imported after %d of %d verses. Last imported reference: %s.'#13#10'%s';
   SInvalidModuleImportLayout = 'Invalid module import layout.';
   SFailedToCreateFile = 'Failed to create file: %s';
-  SExportToFileError = 'iBiblia found an error while exporting the Bible module file.';
+  SExportToFileError = 'The Bible Maker found an error while exporting the Bible module file.';
   SExportErrorReportCreated = 'Some verses could not be exported correctly. Review the error report:'#13#10'%s';
   STranslationMemory = 'Translation memory';
   SExportTextSaveDlgTitle = 'Please choose a destination file';
-  SIBibliaPatchFiles = 'iBiblia patch files';
+  SIBibliaPatchFiles = 'The Bible Maker patch files';
   SPatchSuccessfullyExported = 'Patch successfully exported';
   SReferenceNotFound = 'Reference not found';
   SReferenceNotFoundWarning = 'The reference %s is not a valid reference in this project and will be ignored.'#13#10'Press Ignore to ignore all subsequent warnings.';
@@ -901,7 +901,7 @@ resourcestring
   SVacuumProgressMessage = 'Optimizing project database...';
   SAssociationMemoryProgressTitle = 'Association memory';
   SAssociationMemoryProgressMessage =
-    'Updating after an iBiblia or project change...';
+    'Updating after a The Bible Maker or project change...';
   SAssociationMemoryProgressDetailFmt = '%s (%d of %d)';
   SAssociationMemoryWriting = 'Writing association memory...';
   SAssociationMemoryValidating = 'Validating association memory...';

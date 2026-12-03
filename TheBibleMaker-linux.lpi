@@ -7,7 +7,7 @@
       <Flags>
         <CompatibilityMode Value="True"/>
       </Flags>
-      <Title Value="iBiblia"/>
+      <Title Value="The Bible Maker"/>
       <UseXPManifest Value="True"/>
       <XPManifest>
         <DpiAware Value="True"/>
@@ -21,8 +21,8 @@
     <VersionInfo>
       <UseVersionInfo Value="True"/>
       <MajorVersionNr Value="2"/>
-      <BuildNr Value="64"/>
-      <StringTable CompanyName="SalitaNgDiyos (Edmund P. Valdez)" FileDescription="The Bible Maker — Bible translation, alignment, and publishing workstation" ProductName="The Bible Maker" ProductVersion="2.0.0.064"/>
+      <BuildNr Value="65"/>
+      <StringTable CompanyName="SalitaNgDiyos (Edmund P. Valdez)" FileDescription="The Bible Maker — Bible translation, alignment, and publishing workstation" ProductName="The Bible Maker" ProductVersion="2.0.0.065"/>
     </VersionInfo>
     <BuildModes Count="6" Active="Debug">
       <Item1 Name="Debug" Default="True"/>
@@ -203,30 +203,27 @@
         </Mode0>
       </Modes>
     </RunParams>
-    <RequiredPackages Count="6">
+    <RequiredPackages Count="5">
       <Item1>
         <PackageName Value="KControlsLaz"/>
       </Item1>
       <Item2>
-        <PackageName Value="lazrichview"/>
+        <PackageName Value="richmemopackage"/>
       </Item2>
       <Item3>
-        <PackageName Value="richmemopackage"/>
-      </Item3>
-      <Item4>
         <PackageName Value="LCLBase"/>
         <MinVersion Major="1" Release="1" Valid="True"/>
+      </Item3>
+      <Item4>
+        <PackageName Value="LCL"/>
       </Item4>
       <Item5>
-        <PackageName Value="LCL"/>
-      </Item5>
-      <Item6>
         <PackageName Value="SynEdit"/>
-      </Item6>
+      </Item5>
     </RequiredPackages>
     <Units Count="106">
       <Unit0>
-        <Filename Value="iBiblia.lpr"/>
+        <Filename Value="TheBibleMaker.lpr"/>
         <IsPartOfProject Value="True"/>
         <TopLine Value="95"/>
         <CursorPos Y="110"/>

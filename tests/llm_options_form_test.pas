@@ -367,9 +367,9 @@ var LanguagesDir: string;
 begin
   LanguagesDir := ExpandFileName(ExtractFilePath(ParamStr(0)) + '..\languages');
   FreeAndNil(FForm);
-  SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+  SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   try
-    SetDefaultLang('pt', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('pt', LanguagesDir, 'TheBibleMaker', False);
     CreateOptionsForm;
     AssertEquals('Padrões deste computador', FForm.tsGlobal.Caption);
     AssertEquals('Configuração deste projeto', FForm.tsProject.Caption);
@@ -392,7 +392,7 @@ begin
     AssertTrue('Autosave label must be translated',
       Pos('conclu', FForm.leGlobalAutoSave.EditLabel.Caption) > 0);
     CaptureIfRequested('global-pt');
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', True);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', True);
     FForm.SetProject(nil, FSettingsFile, FStore);
     AssertEquals('Machine defaults', FForm.tsGlobal.Caption);
     AssertEquals('This project', FForm.tsProject.Caption);
@@ -405,7 +405,7 @@ begin
     AssertFalse(FileExists(FSettingsFile));
   finally
     FreeAndNil(FForm);
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   end;
 end;
 
@@ -415,9 +415,9 @@ begin
   LanguagesDir := ExpandFileName(ExtractFilePath(ParamStr(0)) + '..\languages');
   CreateTemporaryProject;
   FreeAndNil(FForm);
-  SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+  SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   try
-    SetDefaultLang('pt', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('pt', LanguagesDir, 'TheBibleMaker', False);
     CreateOptionsForm;
     FForm.SetProject(FProject, FSettingsFile, FStore);
     AssertEquals('Usar padrão global', FForm.chkInheritModel.Caption);
@@ -439,7 +439,7 @@ begin
     FForm.leGlobalOpenAI.Text := SyntheticGlobalKey;
     AssertEquals('Origem: padrões deste computador (OpenAI)', FForm.lblKeySource.Caption);
     CaptureIfRequested('project-pt');
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', True);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', True);
     FForm.SetProject(FProject, FSettingsFile, FStore);
     AssertEquals('Use global', FForm.chkInheritModel.Caption);
     AssertEquals('Source: application default', FForm.lblParallelSource.Caption);
@@ -455,7 +455,7 @@ begin
     AssertFalse(FileExists(FSettingsFile));
   finally
     FreeAndNil(FForm);
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   end;
 end;
 
@@ -481,11 +481,11 @@ begin
   Draft := Default(TAIProjectAISettings);
   for Setting in TAICommonSetting do Draft.Inherit[Setting] := True;
   Draft.InheritApiKey := True;
-  SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+  SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   try
     for LanguageIndex := Low(Languages) to High(Languages) do
     begin
-      SetDefaultLang(Languages[LanguageIndex], LanguagesDir, 'iBiblia', False);
+      SetDefaultLang(Languages[LanguageIndex], LanguagesDir, 'TheBibleMaker', False);
       ErrorMessage := '';
       try
         ResolveAIConnection(Draft, Settings);
@@ -506,7 +506,7 @@ begin
     AssertFalse(FileExists(FSettingsFile));
   finally
     Settings.Free;
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   end;
 end;
 

@@ -135,7 +135,7 @@ begin
       DirectoryName + TLS_CA_FILE_NAME] do
       if not FileExists(RequiredFile) then
         raise ETLSRuntimeError.CreateFmt(
-          'The HTTPS runtime file %s is missing. Extract the complete iBiblia package.',
+          'The HTTPS runtime file %s is missing. Extract the complete The Bible Maker package.',
           [ExtractFileName(RequiredFile)]);
     {$ELSE}
     SSLFileName := TLS_SSL_FILE_NAME;
@@ -147,7 +147,7 @@ begin
 
     if IsSSLLoaded then
       raise ETLSRuntimeError.Create(
-        'TLS was initialized outside the bundled iBiblia runtime.');
+        'TLS was initialized outside the bundled The Bible Maker runtime.');
     if not InitSSLInterface(SSLFileName, CryptoFileName) then
       raise ETLSRuntimeError.Create(
         {$IFDEF WINDOWS}

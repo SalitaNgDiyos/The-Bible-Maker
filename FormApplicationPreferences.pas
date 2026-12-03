@@ -77,11 +77,11 @@ type
 implementation
 
 resourcestring
-  SPreferencesTitle = 'iBiblia preferences';
+  SPreferencesTitle = 'The Bible Maker preferences';
   SPreferencesScope = 'These preferences apply to all projects on this computer.';
   SInterfaceLanguage = '&Interface language';
   SIconFamily = 'Icon &family';
-  SIconFamilyBrand = 'The iBiblia application icon is the same in every icon family.';
+  SIconFamilyBrand = 'The Bible Maker application icon is the same in every icon family.';
   SToolbarIconSize = '&Toolbar icon size';
   SToolbarIconSizeSmall = 'Small (16 px)';
   SToolbarIconSizeMedium = 'Medium (22 px)';

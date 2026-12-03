@@ -139,6 +139,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.065 (64-bit Edition) - 2026-12-04' + LineEnding +
+  '- Updated: Renamed remaining user-facing UI labels, sync menus, dialogs, User Guide strings, and English/Portuguese translation catalogs from iBiblia to The Bible Maker while preserving full upstream attribution to Rubio R. C. Terra (rubiot/ibiblia) in Help -> About, NOTICE.md, and README.md.' + LineEnding +
+  '- Updated: Renamed only the project, resource, icon, and catalog files created or modified by The Bible Maker (TheBibleMaker.lpi, TheBibleMaker-linux.lpi, TheBibleMaker.lpr, TheBibleMaker.ico, TheBibleMaker.rc, TheBibleMaker.res, languages/TheBibleMaker.*), leaving all 50 untouched upstream iBiblia files under their original names.' + LineEnding + LineEnding +
   'Version 2.0.0.064 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Fixed: Tools -> Rearrange books, chapters and verses now always starts unchecked/disabled by default on every restart.' + LineEnding +
   '- Added: Option to toggle the confirmation prompt before closing with uncommitted GitHub changes (Project -> Confirm GitHub push before closing and Publish to GitHub -> Book Code Commit; enabled by default).' + LineEnding +
@@ -1819,10 +1822,10 @@ begin
     5: Result := '6. Dark Mode UI (Night Default), 7 Skins & Activate Window on Mouse Hover';
     6: Result := '7. Multi-Format Import/Export (.ont, e-Sword, USFM 3.0, USFX, SWORD), Apocrypha & Sync';
     7: Result := '8. Status Filter (F8) & Notepad++-Style Find & Replace (Ctrl+F / Ctrl+H)';
-    8: Result := '9. iBiblia 1.1.0: Visual WYSIWYG & Raw ONT Editor, Semantic Markup & Translator Notes';
-    9: Result := '10. iBiblia 1.1.0: Bidirectional DirectWrite Rendering, Edit Safety & Translation Memory';
-    10: Result := '11. iBiblia 1.1.0: Guided Project Wizard, Custom Statuses, AI Workflows & Toolbar Sizes';
-    11: Result := '12. iBiblia 1.1.0: Arrange, Delete and Add Books in the Tree';
+    8: Result := '9. Visual WYSIWYG & Raw ONT Editor, Semantic Markup & Translator Notes';
+    9: Result := '10. Bidirectional DirectWrite Rendering, Edit Safety & Translation Memory';
+    10: Result := '11. Guided Project Wizard, Custom Statuses, AI Workflows & Toolbar Sizes';
+    11: Result := '12. Arrange, Delete and Add Books in the Tree';
     12: Result := '13. The Bible Maker: Updates, Change Log Diffs, Crash Logs, Safe Restore & Linux';
     13: Result := '14. Dual Destinations (Destination 1 & 2), Linked Association Memory & Copy Links';
     14: Result := '15. Versification Profiles: KJV, LXX (Rahlfs/Swete/Brenton), Catholic & Orthodox';
@@ -1852,7 +1855,7 @@ begin
         '  2. Multi-Word Association & Auto-Advance (Ctrl + Shift):' + sLineBreak +
         '     • Select one word (via Mouse Wheel or Left-Click) or multiple words (Hold Ctrl + Left-Click) in the Source text.' + sLineBreak +
         '     • Hold down CTRL + SHIFT and Left-Click one or more target words in the Destination text to associate them together as a phrase.' + sLineBreak +
-        '     • Release the CTRL + SHIFT keys: iBiblia automatically clears the current selection and highlights the NEXT unassociated word in the Source text!' + sLineBreak + sLineBreak +
+        '     • Release the CTRL + SHIFT keys: The Bible Maker automatically clears the current selection and highlights the NEXT unassociated word in the Source text!' + sLineBreak + sLineBreak +
         '  3. Instant Single-Word Association (Right-Click):' + sLineBreak +
         '     • With a Source word selected, simply Right-Click a single target word in the Destination text to associate it and immediately jump to the next unassociated Source word.' + sLineBreak + sLineBreak +
         'SHORTCUT SUMMARY:' + sLineBreak +
@@ -1948,7 +1951,7 @@ begin
         '     • High Contrast Dark:     Pure black & stark white with vivid cyan/yellow accents.' + sLineBreak + sLineBreak +
         '  2. Instant Keyboard Toggle (Ctrl + Shift + D):' + sLineBreak +
         '     • Press CTRL + SHIFT + D at any time to toggle between Dark Mode (Night) and Classic (Light).' + sLineBreak +
-        '     • Your active theme is automatically saved in iBiblia.ini and restored on startup.';
+        '     • Your active theme is automatically saved in TheBibleMaker.ini and restored on startup.';
 
     6:
       Result :=
@@ -1992,7 +1995,7 @@ begin
 
     8:
       Result :=
-        'FEATURE OVERVIEW (iBiblia 1.1.0.0)' + sLineBreak +
+        'FEATURE OVERVIEW (v1.1.0.0)' + sLineBreak +
         'Write and format verses visually in WYSIWYG mode—including section titles, added words, Words of Jesus, Old Testament quotations, custom colors, relative font sizes, HTML/inline formatting, and rich translator notes with hover previews—or toggle Raw mode for direct theWord ONT markup editing.' + sLineBreak + sLineBreak +
         'HOW TO USE:' + sLineBreak +
         '  1. Visual WYSIWYG & Raw ONT Modes:' + sLineBreak +
@@ -2003,11 +2006,11 @@ begin
         '     • Click the Translator Note button (N) on the editor toolbar to insert or edit a footnote at the cursor with automatic sequential numbering (q=1, 2, 3...) or a custom marker.' + sLineBreak +
         '     • Hover over any footnote marker in the Bible panels to preview the formatted translator note in a themed popup card, or click the marker to edit that note directly.' + sLineBreak + sLineBreak +
         '  3. Association-Preserving Text Edits:' + sLineBreak +
-        '     • When you edit Source or Destination text, unaffected word associations are automatically preserved, and iBiblia shows an impact confirmation dialog before any linked words are disconnected.';
+        '     • When you edit Source or Destination text, unaffected word associations are automatically preserved, and The Bible Maker shows an impact confirmation dialog before any linked words are disconnected.';
 
     9:
       Result :=
-        'FEATURE OVERVIEW (iBiblia 1.1.0.0)' + sLineBreak +
+        'FEATURE OVERVIEW (v1.1.0.0)' + sLineBreak +
         'High-DPI DirectWrite bidirectional rendering for mixed Hebrew (RTL), Greek (LTR), and translated text, combined with an interactive Translation Memory tab in the Context Panel that compares past translation choices and previews occurrences without leaving the current verse.' + sLineBreak + sLineBreak +
         'HOW TO USE:' + sLineBreak +
         '  1. Bidirectional (RTL / LTR) DirectWrite Rendering & Unicode Selection:' + sLineBreak +
@@ -2021,7 +2024,7 @@ begin
 
     10:
       Result :=
-        'FEATURE OVERVIEW (iBiblia 1.1.0.0 – 1.1.0.019)' + sLineBreak +
+        'FEATURE OVERVIEW (v1.1.0.0 - v1.1.0.019)' + sLineBreak +
         'Create projects with the Guided New Project Wizard, customize project status catalogs, run experimental AI translation and association flows with batch review, save independent .tbm copies via Save As, and customize interface language, icon families, and 3 toolbar icon sizes.' + sLineBreak + sLineBreak +
         'HOW TO USE:' + sLineBreak +
         '  1. Guided Project Creation Wizard & Custom Statuses:' + sLineBreak +
@@ -2036,7 +2039,7 @@ begin
 
     11:
       Result :=
-        'FEATURE OVERVIEW (iBiblia 1.1.0.053 – v1.1.0.065)' + sLineBreak +
+        'FEATURE OVERVIEW (v1.1.0.053 - v1.1.0.065)' + sLineBreak +
         'Arrange the books, chapters and verses of the Bible tree by dragging, delete a book, chapter or verse you do not want, and add books from one or several files. The arrangement also shows in Timotheos and in Create patch.' + sLineBreak + sLineBreak +
         'HOW TO USE:' + sLineBreak +
         '  1. Rearranging the Bible Tree (Drag the Grip):' + sLineBreak +
@@ -2059,7 +2062,7 @@ begin
 
     12:
       Result :=
-        'FEATURE OVERVIEW (iBiblia 1.1.0.048 – v1.1.0.068)' + sLineBreak +
+        'FEATURE OVERVIEW (v1.1.0.048 - v1.1.0.068)' + sLineBreak +
         'Keep The Bible Maker up to date automatically on both Windows and Linux with selectable Stable / Neon update channels, protect your work with verified .tbm.zip backups before major edits, and run the native 64-bit Linux edition with full feature parity.' + sLineBreak + sLineBreak +
         'HOW TO USE:' + sLineBreak +
         '  1. Automatic Self-Updates & Update Branch (Help > Check for updates... / Help > Update branch):' + sLineBreak +
@@ -2720,7 +2723,7 @@ var
     C.Font.Style := [fsBold];
     C.Font.Color := hdrCol;
     C.TextOut(W div 2 + 16, 126, 'BIDIRECTIONAL THEWORD 7 & TANGLAW BIBLE SYNC');
-    DrawBadge(C, W div 2 + 16, 146, 'iBiblia  <==>  theWord 7 & Tanglaw Bible', ptBg, ptTxt, borderCol, True);
+    DrawBadge(C, W div 2 + 16, 146, 'The Bible Maker  <==>  theWord 7 & Timotheos', ptBg, ptTxt, borderCol, True);
     C.Brush.Style := bsClear;
     C.Font.Style := [];
     C.Font.Color := dimCol;
@@ -2750,7 +2753,7 @@ var
     C.TextOut(26, 124, '• Filters TreeView by: All / Not assoc. / Associating /');
     C.TextOut(26, 140, '  Needs review / Associated! with live counts.');
     C.Font.Color := dimCol;
-    C.TextOut(26, 160, '• Automatically saved per-project (.ibb) & in iBiblia.ini.');
+    C.TextOut(26, 160, '• Automatically saved per-project (.tbm) & in TheBibleMaker.ini.');
 
     // Right: Find in Project (Ctrl+F)
     DrawBox(C, W div 2 + 4, 36, W - 16, 198, pnlBg, borderCol, 6);

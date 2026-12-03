@@ -277,7 +277,7 @@ begin
   Lines := TStringList.Create;
   DetailLines := TStringList.Create;
   try
-    Lines.Add('iBiblia Project Change Log');
+    Lines.Add('The Bible Maker Project Change Log');
     if Trim(ProjectTitle) <> '' then
       Lines.Add('Project: ' + ProjectTitle);
     if Trim(ProjectFile) <> '' then

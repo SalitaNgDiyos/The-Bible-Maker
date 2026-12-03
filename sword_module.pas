@@ -40,7 +40,7 @@ function ConvertSwordDictionary(const ConfFile, OutFile: string;
 function SwordDictionaryTarget(const ConfFile: string): string;
 
 resourcestring
-  SSwordLocked = 'This SWORD module is locked (CipherKey). iBiblia does not open locked modules.';
+  SSwordLocked = 'This SWORD module is locked (CipherKey). The Bible Maker does not open locked modules.';
   SSwordUnsupported = 'This kind of SWORD module (%s) is not supported.';
   SSwordNoDriver = 'This .conf names no module type (ModDrv).';
   SSwordFilesMissing = 'The data files of this SWORD module are missing (looked in %s).';

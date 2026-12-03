@@ -1,4 +1,4 @@
-program iBiblia;
+program TheBibleMaker;
 
 {$mode objfpc}{$H+}
 

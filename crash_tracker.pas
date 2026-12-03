@@ -297,11 +297,11 @@ begin
 
   Lines := TStringList.Create;
   try
-    Lines.Add('iBiblia Crash Report (Recovered Hard Crash)');
+    Lines.Add('The Bible Maker Crash Report (Recovered Hard Crash)');
     Lines.Add(StringOfChar('=', 60));
     Lines.Add('Detected at startup: ' + FormatDateTime('yyyy-mm-dd hh:nn:ss', Now));
     Lines.Add('Kind:                Recovered crash');
-    Lines.Add('Summary:             Previous iBiblia session did not close cleanly');
+    Lines.Add('Summary:             Previous The Bible Maker session did not close cleanly');
     Lines.Add('App version:         ' + SafeAppVersion);
     Lines.Add('Target OS / CPU:     ' + {$I %FPCTARGETOS%} + ' / ' + {$I %FPCTARGETCPU%});
     Lines.Add('');
@@ -312,8 +312,8 @@ begin
       Lines.Add('(empty session marker)');
     Lines.Add('');
     Lines.Add('Explanation:');
-    Lines.Add('  iBiblia found an active session marker left behind by a previous run.');
-    Lines.Add('  This usually means iBiblia crashed immediately, lost power, or was');
+    Lines.Add('  The Bible Maker found an active session marker left behind by a previous run.');
+    Lines.Add('  This usually means The Bible Maker crashed immediately, lost power, or was');
     Lines.Add('  terminated by the operating system before saving shutdown state.');
 
     RecoveredPath := MakeUniqueLogFileName(LogsDir, 'ibiblia_crash_', '_recovered');
@@ -469,7 +469,7 @@ var
 begin
   Lines := TStringList.Create;
   try
-    Lines.Add('iBiblia Error & Diagnostic Report');
+    Lines.Add('The Bible Maker Error & Diagnostic Report');
     Lines.Add(StringOfChar('=', 60));
     Lines.Add('Timestamp:           ' + FormatDateTime('yyyy-mm-dd hh:nn:ss', Now));
     Lines.Add('Kind:                ' + Kind);

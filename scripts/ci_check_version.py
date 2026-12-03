@@ -17,11 +17,11 @@ def version_of(lpi):
                  for k in ("MajorVersionNr", "MinorVersionNr", "RevisionNr", "BuildNr"))
 
 
-found = {lpi: version_of(lpi) for lpi in ("iBiblia.lpi", "iBiblia-linux.lpi") if os.path.exists(lpi)}
+found = {lpi: version_of(lpi) for lpi in ("TheBibleMaker.lpi", "TheBibleMaker-linux.lpi") if os.path.exists(lpi)}
 want = next(iter(found.values()))
 for lpi, got in found.items():
     if got != want:
-        raise SystemExit("%s says %s but iBiblia.lpi says %s" % (lpi, got, want))
+        raise SystemExit("%s says %s but TheBibleMaker.lpi says %s" % (lpi, got, want))
 if len(sys.argv) > 1:
     tag = tuple(int(x) for x in re.findall(r"\d+", sys.argv[1])[:4])
     if tag != want:

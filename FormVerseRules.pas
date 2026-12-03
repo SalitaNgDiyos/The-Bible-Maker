@@ -51,7 +51,7 @@ implementation
 resourcestring
   SVerseRulesTitle = 'theWord verse rules';
   SVerseRulesModule = 'Module: %s';
-  SVerseRulesDescription = 'This module defines verse rules: regular-expression replacements that theWord applies while displaying verses. iBiblia imports fixed text, so selected rules are applied now. Keep them selected unless the module uses them only as optional display toggles.';
+  SVerseRulesDescription = 'This module defines verse rules: regular-expression replacements that theWord applies while displaying verses. The Bible Maker imports fixed text, so selected rules are applied now. Keep them selected unless the module uses them only as optional display toggles.';
   SVerseRulesCount = '%d rules found. Uncheck any rule that should not be applied to the imported text.';
   SVerseRulesUnknownModule = '(module not available)';
 

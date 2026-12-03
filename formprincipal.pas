@@ -825,11 +825,11 @@ resourcestring
   SToolsMenu = '&Tools';
   STreeRearrangeMenu = 'Rearrange books, chapters and verses (drag grips in the Bible tree)';
   STheWordSynchronizationMenu = '&Synchronization with theWord';
-  SSyncIBibliaToTheWord = 'iBiblia → theWord';
-  SSyncTheWordToIBiblia = 'theWord → iBiblia';
+  SSyncIBibliaToTheWord = 'The Bible Maker → theWord';
+  SSyncTheWordToIBiblia = 'theWord → The Bible Maker';
   SDisableBothSyncDirections = 'Disable both';
   STheWordEditorAppearance = 'theWord editor appearance...';
-  SPreferencesMenu = 'iBiblia &preferences...';
+  SPreferencesMenu = 'The Bible Maker &preferences...';
   SFindInProjectMenu = '&Find in project...';
   SReplaceInProjectMenu = '&Replace in project...';
   SGoToVerseMenu = '&Go to verse...';
@@ -843,8 +843,8 @@ resourcestring
   SReadOnHoverMenu = '&Read word on hover (text-to-speech)';
   SVoiceSettingsMenu = '&Voice settings...';
   STanglawSynchronizationMenu = 'Synchronization with Ti&motheos (Tanglaw)';
-  SSyncIBibliaToTanglaw = 'iBiblia → Timotheos';
-  SSyncTanglawToIBiblia = 'Timotheos → iBiblia';
+  SSyncIBibliaToTanglaw = 'The Bible Maker → Timotheos';
+  SSyncTanglawToIBiblia = 'Timotheos → The Bible Maker';
   SShortcutNextFilteredVerse = 'Next verse with a shown status (or not finished)';
   SShortcutPreviousFilteredVerse = 'Previous verse with a shown status (or not finished)';
   SShortcutFindInProject = 'Find in project';
@@ -852,8 +852,8 @@ resourcestring
   SShortcutGoToVerse = 'Go to verse: type a reference such as jn 3 16 (or just start typing a book name while the Bible tree has the focus)';
   SGoToVerseNotFoundFmt = 'That verse was not found in this project (%s).';
   STheWordStateOff = 'theWord synchronization: off';
-  STheWordStateOutbound = 'theWord synchronization: iBiblia → theWord';
-  STheWordStateInbound = 'theWord synchronization: theWord → iBiblia';
+  STheWordStateOutbound = 'theWord synchronization: The Bible Maker → theWord';
+  STheWordStateInbound = 'theWord synchronization: theWord → The Bible Maker';
   STheWordStateBidirectional = 'theWord synchronization: bidirectional';
   SSuggestionToolbarStatistical = 'Statistical';
   SSuggestionToolbarAI = 'AI';
@@ -1437,7 +1437,7 @@ begin
   begin
     language := Preferences.Language;
     PersistGlobalPreference('language', language);
-    SetDefaultLang(language);
+    SetDefaultLang(language, '', 'TheBibleMaker');
     Translate;
   end;
   SetPopupTrigger(Preferences.PopupTrigger);
@@ -6682,7 +6682,7 @@ begin
   FMemoryOrderPanel.BringToFront;
 
   language := opts.ReadString('opcoes', 'language', GetDefaultLang);
-  SetDefaultLang(language);
+  SetDefaultLang(language, '', 'TheBibleMaker');
   if language = 'en' then
     MenuItemLangEn.Checked:=true
   else if language = 'pt' then
@@ -8267,7 +8267,7 @@ begin
 
   language := 'en';
   PersistGlobalPreference('language', language);
-  SetDefaultLang('en');
+  SetDefaultLang('en', '', 'TheBibleMaker');
   TMenuItem(Sender).Checked:=true;
   MenuItemLangPt.Checked:=false;
   Translate;
@@ -8280,7 +8280,7 @@ begin
 
   language := 'pt';
   PersistGlobalPreference('language', language);
-  SetDefaultLang('pt');
+  SetDefaultLang('pt', '', 'TheBibleMaker');
   TMenuItem(Sender).Checked:=true;
   MenuItemLangEn.Checked:=false;
   Translate;

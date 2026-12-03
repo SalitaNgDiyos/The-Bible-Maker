@@ -70,7 +70,7 @@ type
 
 resourcestring
   SCreateMySwordBibleError = 'Unable to create new MySword module file';
-  SEncryptedESwordModuleError = 'This e-Sword Bible module is encrypted or locked. iBiblia only supports non-encrypted e-Sword Bible files (.bblx, .bbli).';
+  SEncryptedESwordModuleError = 'This e-Sword Bible module is encrypted or locked. The Bible Maker only supports non-encrypted e-Sword Bible files (.bblx, .bbli).';
   SLegacyJetESwordModuleError = 'This .bbl file uses the legacy e-Sword 7/8 MS Access (Jet) format. Please convert it to .bblx or .bbli using the e-Sword Module Converter first.';
   SInvalidESwordDatabaseError = 'The selected file is not a valid non-encrypted e-Sword SQLite Bible module.';
 

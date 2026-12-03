@@ -725,7 +725,7 @@ var
   LanguagesDir: string;
   procedure CheckLanguage(const Language: string; const Captions: array of string);
   begin
-    SetDefaultLang(Language, LanguagesDir, 'iBiblia', False);
+    SetDefaultLang(Language, LanguagesDir, 'TheBibleMaker', False);
     FForm.SetProject(FProject);
     AssertEquals(Captions[0], FForm.TaggedDestinationTab.Caption);
     AssertEquals(Captions[1], FForm.InterlinearSourceTab.Caption);
@@ -748,7 +748,7 @@ begin
     CheckLanguage('en', English);
     CheckLanguage('pt', Portuguese);
   finally
-    SetDefaultLang('en', LanguagesDir, 'iBiblia', False);
+    SetDefaultLang('en', LanguagesDir, 'TheBibleMaker', False);
   end;
 end;
 

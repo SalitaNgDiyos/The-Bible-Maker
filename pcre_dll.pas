@@ -761,7 +761,7 @@ begin
     end;
   end;
   if PcreLib = NilHandle then
-    raise Exception.Create('Could not load libpcre (install libpcre3 or keep libpcre.so next to iBiblia).');
+    raise Exception.Create('Could not load libpcre (install libpcre3 or keep libpcre.so next to The Bible Maker).');
 
   @fn_pcre_compile := GetProcedureAddress(PcreLib, 'pcre_compile');
   @fn_pcre_compile2 := GetProcedureAddress(PcreLib, 'pcre_compile2');
