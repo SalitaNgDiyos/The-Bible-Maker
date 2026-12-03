@@ -2107,12 +2107,13 @@ begin
     FRawEditor.Text := ARaw;
     RefreshDirectDocument;
     if not FRawMode then
-      FDirectEditor.SetSelection(Length(FDirectEditor.Text), 0);
+      FDirectEditor.SetSelection(0, 0);
   finally
     FUpdating := False;
   end;
   Result := True;
-  NotifyChanged;
+  if Assigned(FOnChanged) then
+    FOnChanged(Self);
 end;
 
 function TTheWordWysiwygEditorControl.RejectLastChange: Boolean;

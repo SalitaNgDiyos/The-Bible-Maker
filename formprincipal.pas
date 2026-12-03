@@ -380,6 +380,12 @@ type
     FChapterPanelMenuItem: TMenuItem;
     FChapterPanelSeparator: TToolButton;
     FChapterPanelToolButton: TToolButton;
+    FActionTogglePanelEditMode: TAction;
+    FPanelEditModeMenuItem: TMenuItem;
+    FPanelEditModeToolButton: TToolButton;
+    FPanelEditMode: Boolean;
+    FPanelOrder: array[0..3] of Integer;
+    FPanelDragOverlays: array[0..3] of TPanel;
     FChapterPanelWidth: Integer;
     FTreeDragNode: TTreeNode;
     FTreeDropNode: TTreeNode;
@@ -586,6 +592,17 @@ type
     procedure UpdateImportLinksMenu;
     function ReopenProjectAround(const Step: string): Boolean;
     procedure ApplyDestinationPanelOrder;
+    procedure LoadSavedPanelOrder;
+    procedure SavePanelOrder;
+    function GetVerseScrollBoxBySlotId(SlotId: Integer): TScrollBox;
+    function GetPanelDisplayTitle(SlotId: Integer): string;
+    procedure ActionTogglePanelEditModeExecute(Sender: TObject);
+    procedure SetPanelEditMode(Enabled: Boolean);
+    procedure EnsurePanelDragOverlays;
+    procedure LayoutPanelDragOverlays;
+    procedure PanelOverlayDragOver(Sender, Source: TObject; X, Y: Integer;
+      State: TDragState; var Accept: Boolean);
+    procedure PanelOverlayDragDrop(Sender, Source: TObject; X, Y: Integer);
     procedure UpdateDestination2Menu;
     procedure PublishGitHubClick(Sender: TObject);
     procedure CommitBookGitHubClick(Sender: TObject);
@@ -765,6 +782,8 @@ resourcestring
   SResetLayoutHint = 'Restore the default panel layout';
   SToggleChapterPanelMenu = 'Show &chapter panel';
   SToggleChapterPanelHint = 'Show or hide the chapter panel (Source, Destination, Reference)';
+  STogglePanelEditModeMenu = 'Rearrange Bible &panels (drag && drop)';
+  STogglePanelEditModeHint = 'Toggle Edit Panel Mode to drag and drop Bible panels between the 4 positions';
   SProjectMenu = '&Project';
   SEditMenu = '&Edit';
   SNavigationMenu = '&Navigation';
@@ -1615,6 +1634,14 @@ begin
   FChapterPanelToolButton.Action := FActionToggleChapterPanel;
   FChapterPanelToolButton.ShowHint := True;
 
+  FPanelEditModeToolButton := TToolButton.Create(ToolBar1);
+  FPanelEditModeToolButton.Parent := ToolBar1;
+  FPanelEditModeToolButton.Left := FChapterPanelToolButton.Left + FChapterPanelToolButton.Width;
+  FPanelEditModeToolButton.Top := FChapterPanelToolButton.Top;
+  FPanelEditModeToolButton.Style := tbsCheck;
+  FPanelEditModeToolButton.Action := FActionTogglePanelEditMode;
+  FPanelEditModeToolButton.ShowHint := True;
+
   ToolBar1.List := False;
   ToolBar1.ShowCaptions := False;
   for ButtonIndex := 0 to ToolBar1.ButtonCount - 1 do
@@ -1704,6 +1731,7 @@ begin
   AssignIcon(ActionKeyboardShortcuts, aiKeyboardShortcuts);
   AssignIcon(ActionResetLayout, aiLayoutReset);
   AssignIcon(FActionToggleChapterPanel, aiTabReference);
+  AssignIcon(FActionTogglePanelEditMode, aiLayoutReset);
   AssignIcon(ActionGuideMode, aiGuideMode);
   AssignIcon(ActionLlmOptions, aiLlmOptions);
   AssignIcon(FActionPreferences, aiPreferences);
@@ -1790,6 +1818,7 @@ begin
   FDockPopupLeftMenuItem.OnClick := @DockPopupLeftMenuItemClick;
   MenuItem20.Add(FDockPopupLeftMenuItem);
   MenuItem20.Add(FChapterPanelMenuItem);
+  MenuItem20.Add(FPanelEditModeMenuItem);
   FViewMenuSeparator := TMenuItem.Create(MainMenu1);
   FViewMenuSeparator.Caption := '-';
   MenuItem20.Add(FViewMenuSeparator);
@@ -2517,43 +2546,275 @@ end;
 { The Destination panel always holds the destination being worked on. While
   Destination 2 is active it changes places with the Reference 1 panel, so
   Destination 1 stays second and Destination 2 stays third on screen. }
+function TMainForm.GetVerseScrollBoxBySlotId(SlotId: Integer): TScrollBox;
+begin
+  case SlotId of
+    0: Result := ScrollBoxSrcVerse;
+    1: Result := ScrollBoxDstVerse;
+    2: Result := ScrollBoxRef1Verse;
+    3: Result := ScrollBoxRef2Verse;
+  else
+    Result := ScrollBoxSrcVerse;
+  end;
+end;
+
+function TMainForm.GetPanelDisplayTitle(SlotId: Integer): string;
+var
+  Dest2: Boolean;
+  ActiveDest: Integer;
+begin
+  Dest2 := Assigned(CurrentProject) and CurrentProject.Destination2Enabled;
+  if Dest2 then
+    ActiveDest := CurrentProject.ActiveDestination
+  else
+    ActiveDest := 1;
+  case SlotId of
+    0: Result := SSourceText;
+    1:
+      if Dest2 then
+        Result := Format('%s %d', [SDestinationText, ActiveDest])
+      else
+        Result := SDestinationText;
+    2:
+      if Dest2 then
+      begin
+        if ActiveDest = 1 then
+          Result := Format('%s 2', [SDestinationText])
+        else
+          Result := Format('%s 1', [SDestinationText]);
+      end
+      else
+        Result := SReference1Text;
+    3: Result := SReference2Text;
+  else
+    Result := SSourceText;
+  end;
+end;
+
+procedure TMainForm.LoadSavedPanelOrder;
+var
+  Raw: string;
+  Parts: TStringArray;
+  Parsed: array[0..3] of Integer;
+  Seen: array[0..3] of Boolean;
+  I, V: Integer;
+  Valid: Boolean;
+begin
+  for I := 0 to 3 do
+  begin
+    FPanelOrder[I] := I;
+    Seen[I] := False;
+  end;
+  if not Assigned(opts) then
+    Exit;
+  Raw := Trim(opts.ReadString('leiaute', 'principal.panel_order', '0,1,2,3'));
+  Parts := Raw.Split(',');
+  if Length(Parts) <> 4 then
+    Exit;
+  Valid := True;
+  for I := 0 to 3 do
+  begin
+    if (not TryStrToInt(Trim(Parts[I]), V)) or (V < 0) or (V > 3) or Seen[V] then
+    begin
+      Valid := False;
+      Break;
+    end;
+    Seen[V] := True;
+    Parsed[I] := V;
+  end;
+  if Valid then
+    for I := 0 to 3 do
+      FPanelOrder[I] := Parsed[I];
+end;
+
+procedure TMainForm.SavePanelOrder;
+begin
+  if not Assigned(opts) then
+    Exit;
+  opts.WriteString('leiaute', 'principal.panel_order',
+    Format('%d,%d,%d,%d', [FPanelOrder[0], FPanelOrder[1], FPanelOrder[2], FPanelOrder[3]]));
+  opts.UpdateFile;
+end;
+
 procedure TMainForm.ApplyDestinationPanelOrder;
 var
   Swapped: Boolean;
-  Upper, Lower: TScrollBox;
+  Eff: array[0..3] of Integer;
+  B: array[0..3] of TScrollBox;
+  I: Integer;
 begin
   Swapped := Assigned(CurrentProject) and CurrentProject.Destination2Enabled and
     (CurrentProject.ActiveDestination = 2);
-  if Swapped then
+  for I := 0 to 3 do
   begin
-    Upper := ScrollBoxRef1Verse;
-    Lower := ScrollBoxDstVerse;
-  end
-  else
-  begin
-    Upper := ScrollBoxDstVerse;
-    Lower := ScrollBoxRef1Verse;
+    Eff[I] := FPanelOrder[I];
+    if Swapped then
+    begin
+      if Eff[I] = 1 then Eff[I] := 2
+      else if Eff[I] = 2 then Eff[I] := 1;
+    end;
+    B[I] := GetVerseScrollBoxBySlotId(Eff[I]);
   end;
-  if (Upper.AnchorSideTop.Control = Splitter2) and
-     (Lower.AnchorSideTop.Control = Splitter3) then
+
+  if (B[0].AnchorSideTop.Control = CenterPanel) and
+     (B[0].AnchorSideBottom.Control = Splitter2) and
+     (B[1].AnchorSideTop.Control = Splitter2) and
+     (B[1].AnchorSideBottom.Control = Splitter3) and
+     (B[2].AnchorSideTop.Control = Splitter3) and
+     (B[2].AnchorSideBottom.Control = Splitter4) and
+     (B[3].AnchorSideTop.Control = Splitter4) and
+     (B[3].AnchorSideBottom.Control = CenterPanel) then
   begin
     LayoutVersePanelLabels;
+    LayoutPanelDragOverlays;
     Exit;
   end;
 
   CenterPanel.DisableAutoSizing;
   try
-    Splitter2.AnchorSideBottom.Control := Upper;
-    Upper.AnchorSideTop.Control := Splitter2;
-    Upper.AnchorSideTop.Side := asrBottom;
-    Upper.AnchorSideBottom.Control := Splitter3;
-    Lower.AnchorSideTop.Control := Splitter3;
-    Lower.AnchorSideTop.Side := asrBottom;
-    Lower.AnchorSideBottom.Control := Splitter4;
+    B[0].AnchorSideTop.Control := CenterPanel;
+    B[0].AnchorSideTop.Side := asrTop;
+    B[0].AnchorSideBottom.Control := Splitter2;
+    B[0].AnchorSideBottom.Side := asrTop;
+    Splitter2.AnchorSideTop.Control := nil;
+    Splitter2.AnchorSideBottom.Control := B[1];
+
+    B[1].AnchorSideTop.Control := Splitter2;
+    B[1].AnchorSideTop.Side := asrBottom;
+    B[1].AnchorSideBottom.Control := Splitter3;
+    B[1].AnchorSideBottom.Side := asrTop;
+    Splitter3.AnchorSideTop.Control := nil;
+    Splitter3.AnchorSideBottom.Control := B[2];
+
+    B[2].AnchorSideTop.Control := Splitter3;
+    B[2].AnchorSideTop.Side := asrBottom;
+    B[2].AnchorSideBottom.Control := Splitter4;
+    B[2].AnchorSideBottom.Side := asrTop;
+    Splitter4.AnchorSideTop.Control := nil;
+    Splitter4.AnchorSideBottom.Control := B[3];
+
+    B[3].AnchorSideTop.Control := Splitter4;
+    B[3].AnchorSideTop.Side := asrBottom;
+    B[3].AnchorSideBottom.Control := CenterPanel;
+    B[3].AnchorSideBottom.Side := asrBottom;
   finally
     CenterPanel.EnableAutoSizing;
   end;
   LayoutVersePanelLabels;
+  LayoutPanelDragOverlays;
+end;
+
+procedure TMainForm.EnsurePanelDragOverlays;
+var
+  I: Integer;
+begin
+  for I := 0 to 3 do
+  begin
+    if Assigned(FPanelDragOverlays[I]) then
+      Continue;
+    FPanelDragOverlays[I] := TPanel.Create(Self);
+    FPanelDragOverlays[I].Parent := CenterPanel;
+    FPanelDragOverlays[I].Tag := I;
+    FPanelDragOverlays[I].BevelOuter := bvLowered;
+    FPanelDragOverlays[I].BevelInner := bvNone;
+    FPanelDragOverlays[I].BorderStyle := bsSingle;
+    FPanelDragOverlays[I].ParentColor := False;
+    FPanelDragOverlays[I].ParentFont := False;
+    FPanelDragOverlays[I].Font.Style := [fsBold];
+    FPanelDragOverlays[I].Font.Size := 10;
+    FPanelDragOverlays[I].Cursor := crSizeAll;
+    FPanelDragOverlays[I].DragMode := dmAutomatic;
+    FPanelDragOverlays[I].OnDragOver := @PanelOverlayDragOver;
+    FPanelDragOverlays[I].OnDragDrop := @PanelOverlayDragDrop;
+    FPanelDragOverlays[I].Visible := False;
+  end;
+end;
+
+procedure TMainForm.LayoutPanelDragOverlays;
+var
+  I: Integer;
+  Box: TScrollBox;
+begin
+  for I := 0 to 3 do
+  begin
+    if not Assigned(FPanelDragOverlays[I]) then
+      Continue;
+    FPanelDragOverlays[I].Visible := FPanelEditMode;
+    if not FPanelEditMode then
+      Continue;
+    Box := GetVerseScrollBoxBySlotId(I);
+    FPanelDragOverlays[I].Color := CurrentSkin.HighlightBg;
+    FPanelDragOverlays[I].Font.Color := CurrentSkin.HighlightText;
+    FPanelDragOverlays[I].Caption := Format(':::  %s  :::   (Drag onto another panel to swap)',
+      [GetPanelDisplayTitle(I)]);
+    FPanelDragOverlays[I].SetBounds(Box.Left + 2, Box.Top + 2,
+      Max(40, Box.Width - 4), Max(28, Box.Height - 4));
+    FPanelDragOverlays[I].BringToFront;
+  end;
+end;
+
+procedure TMainForm.SetPanelEditMode(Enabled: Boolean);
+begin
+  FPanelEditMode := Enabled;
+  if FPanelEditMode then
+    EnsurePanelDragOverlays;
+  if Assigned(FActionTogglePanelEditMode) then
+    FActionTogglePanelEditMode.Checked := FPanelEditMode;
+  LayoutPanelDragOverlays;
+  if FPanelEditMode then
+    SetStatusMessage('Edit Panel Mode: drag any Bible panel onto another to swap positions. Click the toggle again when done.')
+  else
+    SetStatusMessage('');
+end;
+
+procedure TMainForm.ActionTogglePanelEditModeExecute(Sender: TObject);
+begin
+  SetPanelEditMode(not FPanelEditMode);
+end;
+
+procedure TMainForm.PanelOverlayDragOver(Sender, Source: TObject; X, Y: Integer;
+  State: TDragState; var Accept: Boolean);
+begin
+  if (X = 0) and (Y = 0) then ;
+  if State = dsDragMove then ;
+  Accept := FPanelEditMode and (Source is TPanel) and (Sender is TPanel) and
+    (Source <> Sender) and (TPanel(Source).Parent = CenterPanel) and
+    (TPanel(Sender).Parent = CenterPanel);
+end;
+
+procedure TMainForm.PanelOverlayDragDrop(Sender, Source: TObject; X, Y: Integer);
+var
+  SrcSlot, DstSlot, SrcPos, DstPos, I, Tmp: Integer;
+  Swapped: Boolean;
+begin
+  if (X = 0) and (Y = 0) then ;
+  if not (FPanelEditMode and (Source is TPanel) and (Sender is TPanel) and (Source <> Sender)) then
+    Exit;
+  SrcSlot := TPanel(Source).Tag;
+  DstSlot := TPanel(Sender).Tag;
+  Swapped := Assigned(CurrentProject) and CurrentProject.Destination2Enabled and
+    (CurrentProject.ActiveDestination = 2);
+  if Swapped then
+  begin
+    if SrcSlot = 1 then SrcSlot := 2 else if SrcSlot = 2 then SrcSlot := 1;
+    if DstSlot = 1 then DstSlot := 2 else if DstSlot = 2 then DstSlot := 1;
+  end;
+  SrcPos := -1;
+  DstPos := -1;
+  for I := 0 to 3 do
+  begin
+    if FPanelOrder[I] = SrcSlot then SrcPos := I;
+    if FPanelOrder[I] = DstSlot then DstPos := I;
+  end;
+  if (SrcPos < 0) or (DstPos < 0) or (SrcPos = DstPos) then
+    Exit;
+  Tmp := FPanelOrder[SrcPos];
+  FPanelOrder[SrcPos] := FPanelOrder[DstPos];
+  FPanelOrder[DstPos] := Tmp;
+  SavePanelOrder;
+  ApplyDestinationPanelOrder;
+  SetStatusMessage(Format('Swapped %s and %s panels.',
+    [GetPanelDisplayTitle(TPanel(Source).Tag), GetPanelDisplayTitle(TPanel(Sender).Tag)]));
 end;
 
 procedure TMainForm.ActionGuideModeExecute(Sender: TObject);
@@ -4859,6 +5120,14 @@ begin
   ExtraHeight := Max(0, AvailableHeight - (BaseHeight * 4));
   TextWidth := CenterPanel.ClientWidth - 2;
 
+  FPanelOrder[0] := 0;
+  FPanelOrder[1] := 1;
+  FPanelOrder[2] := 2;
+  FPanelOrder[3] := 3;
+  SavePanelOrder;
+  if FPanelEditMode then
+    SetPanelEditMode(False);
+  ApplyDestinationPanelOrder;
   ScrollBoxSrcVerse.SetBounds(1, TextTop, TextWidth, BaseHeight + ExtraHeight);
   Splitter2.SetBounds(1, ScrollBoxSrcVerse.Top + ScrollBoxSrcVerse.Height,
     TextWidth, Splitter2.Height);
@@ -4891,6 +5160,7 @@ end;
 procedure TMainForm.SplitterMoved(Sender: TObject);
 begin
   LayoutVersePanelLabels;
+  LayoutPanelDragOverlays;
 end;
 
 procedure TMainForm.ActionOpenProjectExecute(Sender: TObject);
@@ -6452,6 +6722,15 @@ begin
   FChapterPanelMenuItem := TMenuItem.Create(MainMenu1);
   FChapterPanelMenuItem.Action := FActionToggleChapterPanel;
 
+  FActionTogglePanelEditMode := TAction.Create(ActionList1);
+  FActionTogglePanelEditMode.Caption := STogglePanelEditModeMenu;
+  FActionTogglePanelEditMode.Hint := STogglePanelEditModeHint;
+  FActionTogglePanelEditMode.Checked := False;
+  FActionTogglePanelEditMode.OnExecute := @ActionTogglePanelEditModeExecute;
+  FPanelEditModeMenuItem := TMenuItem.Create(MainMenu1);
+  FPanelEditModeMenuItem.Action := FActionTogglePanelEditMode;
+  LoadSavedPanelOrder;
+
   ActionGuideMode := TAction.Create(ActionList1);
   ActionGuideMode.Caption := SGuideModeMenu;
   ActionGuideMode.Hint := SGuideModeHint;
@@ -6505,6 +6784,7 @@ begin
   FActualCommentsMemo.TabOrder := CommentsMemo.TabOrder;
   FActualCommentsMemo.FontName := opts.ReadString('leiaute', 'principal.commentsmemo.font.name', DefFontData.Name);
   FActualCommentsMemo.FontSize := opts.ReadInteger('leiaute', 'principal.commentsmemo.font.size', 10);
+  ApplyDestinationPanelOrder;
   FActualCommentsMemo.ScrollBars := ssVertical;
   CommentsMemo.Visible := False;
   BottomPanel.Visible := False;
@@ -8661,6 +8941,11 @@ begin
   begin
     FActionToggleChapterPanel.Caption := SToggleChapterPanelMenu;
     FActionToggleChapterPanel.Hint := SToggleChapterPanelHint;
+  end;
+  if Assigned(FActionTogglePanelEditMode) then
+  begin
+    FActionTogglePanelEditMode.Caption := STogglePanelEditModeMenu;
+    FActionTogglePanelEditMode.Hint := STogglePanelEditModeHint;
   end;
   if Assigned(ActionTheWordHighlighterColors) then
     ActionTheWordHighlighterColors.Caption := STheWordEditorAppearance;
