@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.052 (2026-12-03) - Fix Active-Verse Revert After Batch Replace & v2.0.0.051 Build Fix
+### 0. Version 2.0.0.053 (2026-12-03) - Optional Auto-Commit Single Verse to GitHub on Verse Change
+* **Auto-commit on verse change (`github_publisher.pas`, `Project.pas`, `formprincipal.pas`, `form_github_publish.pas`, `destination_slots.pas`):** Added a per-destination toggle (`github.auto_commit_on_verse_change`, available in **Project -> Auto-commit verse to GitHub on verse change** and in **Publish to GitHub -> Book Code Commit**). When enabled and online, navigating away from a verse whose Destination text was just saved enqueues a background single-verse merge commit that updates only that newly saved verse line in its book file and leaves all other verses untouched; offline/network failures are skipped non-intrusively in the status bar.
+* **Startup GitHub diff check (`github_publisher.pas`, `formprincipal.pas`):** On project open/startup, runs a background check comparing the active destination's book text against the GitHub repo file and its latest commit timestamp; when TBM holds newer local data, recommends including all newer book changes on the next commit (including the next auto-commit on verse change) rather than only the current verse.
+* **Tests (`tests/github_book_commit_test.pas`, `tests/destination_slots_test.pas`):** Added unit tests verifying single-verse patch merging, ISO UTC timestamp parsing, and Destination 1/2 slot swapping of `github.auto_commit_on_verse_change`.
+
+### 0a. Version 2.0.0.052 (2026-12-03) - Fix Active-Verse Revert After Batch Replace & v2.0.0.051 Build Fix
 * **Batch verse replace / import (`Project.pas`):** `ApplyVerseTexts` (and `ClearText`) now invalidate the cached chapter snapshot and reload the active verse views (`AfterVerseScroll`) immediately after returning to the current verse. Previously, the active verse view kept its stale pre-replace text until `SaveProject` ran `BeforeVerseScroll`, which silently wrote the old text back over the newly replaced verse even though the Change Log diff recorded the replacement.
 * **GitHub close-confirmation build fix (`Project.pas`):** Fixed `SaveProjectCore` to read the `Modificado` property instead of an undeclared `FModificado` field.
 * **Tests (`tests/project_apply_verse_texts_log_test.pas`):** Added regression test `ActiveVerseRetainsReplacedTextAfterSave` verifying that replacing the active verse and saving preserves the new text.

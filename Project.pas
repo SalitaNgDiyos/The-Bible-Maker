@@ -141,6 +141,8 @@ type
   TOnNovoVersiculoEvents = specialize TFPGList<TOnNovoVersiculoEvent>;
   TOnSintagmaClickEvent = procedure (Sender: TSyntagm) of object;
   TOnProjectVerseChangedEvent = procedure () of object;
+  TOnVerseDestinationSavedOnScrollEvent = procedure(Sender: TProject;
+    BookID, Chapter, VerseNum: Integer; const NewDestinationText: string) of object;
   TOnProjectNavigateVerseEvent = procedure (Delta: Integer) of object;
   TOnProjectExportModuleEvent = procedure (Sender: TObject; ATextKind: TTipoTextoBiblico) of object;
   { Chapter = 0: the whole book; Verse = 0: the whole chapter }
@@ -165,6 +167,8 @@ type
     FExportando: boolean;
     FExportSelection: TStringList;
     FOnAlterarVersiculo: TOnProjectVerseChangedEvent;
+    FOnVerseDestinationSavedOnScroll: TOnVerseDestinationSavedOnScrollEvent;
+    FPendingAutoCommitRefID: string;
     FOnNavigateVerse: TOnProjectNavigateVerseEvent;
     FOnTextPropertiesChanged: TNotifyEvent;
     FOnExportBibleModule: TOnProjectExportModuleEvent;
@@ -682,6 +686,8 @@ type
     property Modificado: boolean read GetModificado;
     property Arvore: TTreeView read FArvore write FArvore;
     property OnAlterarVersiculo: TOnProjectVerseChangedEvent read FOnAlterarVersiculo write SetOnAlterarVersiculo;
+    property OnVerseDestinationSavedOnScroll: TOnVerseDestinationSavedOnScrollEvent
+      read FOnVerseDestinationSavedOnScroll write FOnVerseDestinationSavedOnScroll;
     property OnNavigateVerse: TOnProjectNavigateVerseEvent read FOnNavigateVerse write SetOnNavigateVerse;
     property OnTextPropertiesChanged: TNotifyEvent read FOnTextPropertiesChanged write FOnTextPropertiesChanged;
     property OnExportBibleModule: TOnProjectExportModuleEvent read FOnExportBibleModule write FOnExportBibleModule;
@@ -3995,11 +4001,33 @@ procedure TProject.BeforeVerseScroll(DataSet: TDataSet);
 var
   CacheWasCurrent: Boolean;
   MemoryInputsChanged: Boolean;
+  WasVerseScroll, DestChangedOnSave: Boolean;
+  PrevRefID, PrevDestText, NewDestText: string;
+  PrevBookID, PrevChapter, PrevVerse: Integer;
 begin
   if not FScrollEventsEnabled or not Assigned(FAVersiculo[tbOrigem]) then
     exit;
   RequireCurrentViews;
   IBibliaPerfIncrement(ipcSaveBeforeScrollCalls);
+
+  WasVerseScroll := (DataSet <> nil) and (not FExportando) and
+    (not FClosing) and (not FSaveAsInProgress);
+  if Assigned(FPersistence) then
+  begin
+    PrevRefID := FPersistence.CurrentPairId;
+    PrevDestText := FPersistence.CurrentText(FACamposTexto[tbDestino]);
+    PrevBookID := FReference.BookID;
+    PrevChapter := FReference.Chapter;
+    PrevVerse := FReference.Verse;
+  end
+  else
+  begin
+    PrevRefID := '';
+    PrevDestText := '';
+    PrevBookID := 0;
+    PrevChapter := 0;
+    PrevVerse := 0;
+  end;
 
   //starttime := getTickCount;
 
@@ -4028,6 +4056,22 @@ begin
     raise;
   end;
   SyncChapterSnapshotCurrentVerse;
+  if Assigned(FPersistence) then
+    NewDestText := FPersistence.CurrentText(FACamposTexto[tbDestino])
+  else
+    NewDestText := '';
+  DestChangedOnSave := (PrevRefID <> '') and (NewDestText <> PrevDestText);
+  if DestChangedOnSave and (not WasVerseScroll) and
+     (not FExportando) and (not FClosing) and (not FSaveAsInProgress) then
+    FPendingAutoCommitRefID := PrevRefID
+  else if WasVerseScroll and (PrevRefID <> '') and
+          (DestChangedOnSave or (FPendingAutoCommitRefID = PrevRefID)) then
+  begin
+    FPendingAutoCommitRefID := '';
+    if Assigned(FOnVerseDestinationSavedOnScroll) then
+      FOnVerseDestinationSavedOnScroll(Self, PrevBookID, PrevChapter, PrevVerse,
+        NewDestText);
+  end;
   if MemoryInputsChanged and Assigned(FAssociationMemory) then
   begin
     FAssociationMemory.MarkSourceDirty;
@@ -5532,6 +5576,8 @@ begin
   FOnNovoVersiculo    := TOnNovoVersiculoEvents.Create;
   FNewVerseNotificationQueued := False;
   FOnAlterarVersiculo := nil;
+  FOnVerseDestinationSavedOnScroll := nil;
+  FPendingAutoCommitRefID := '';
   FSuggestionManager  := nil;
   FAIManager          := nil;
   FAIProcessingNodes  := TAINodeInfoList.Create(True); // owns objects

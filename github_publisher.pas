@@ -61,6 +61,7 @@ type
     BranchFolder: string;
     BookCommitBranch: string;
     BookCommitFolder: string;
+    AutoCommitOnVerseChange: Boolean;
     LastBookCommitAt: string;
     TimotheosEnabled: Boolean;
     TimotheosRepoUrl: string;
@@ -72,6 +73,24 @@ type
   end;
 
   TGitHubPublishProgressProc = procedure(const Msg: string) of object;
+  TGitHubAutoVerseCommitNotify = procedure(const StatusText: string;
+    Succeeded: Boolean) of object;
+
+  TGitHubStartupDiffResult = record
+    Success: Boolean;
+    ProjectFile: string;
+    BookID: Integer;
+    BookName: string;
+    RepoPath: string;
+    BranchName: string;
+    RemoteExists: Boolean;
+    ChangedLines: Integer;
+    LocalIsMoreRecent: Boolean;
+    RemoteCommitDateIso: string;
+    ErrMsg: string;
+  end;
+
+  TGitHubStartupDiffNotify = procedure(const DiffResult: TGitHubStartupDiffResult) of object;
 
 function DefaultGitHubProjectLink(Project: TProject): TGitHubProjectLink;
 function LoadGitHubProjectLink(Project: TProject;
@@ -177,11 +196,36 @@ function CommitBookCodeToGitHub(Project: TProject; const Token: string;
   out RepoPath, FinalBranch, CommitUrl: string;
   out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
   out ErrMsg: string; UseInactiveDestination: Boolean = False): Boolean;
+function BuildSingleVersePatchText(BookID: Integer; const BookName: string;
+  Chapter, VerseNum: Integer; const RawDestinationText: string;
+  Versification: TBibleVersification = bvKJV): string;
+function CommitSingleVerseToGitHub(const Token: string;
+  const Link: TGitHubProjectLink; BookID: Integer; const BookName: string;
+  Chapter, VerseNum: Integer; const RawDestinationText: string;
+  Versification: TBibleVersification;
+  out RepoPath, FinalBranch, CommitUrl: string;
+  out NoChanges: Boolean; out ErrMsg: string): Boolean;
+function TryParseIsoUtcDateTime(const IsoStr: string; out UtcDt: TDateTime): Boolean;
+function CommitFullBookSnapshotToGitHub(const Token: string;
+  const Link: TGitHubProjectLink; BookID: Integer; const BookName: string;
+  const FullBookPlainText: string; Versification: TBibleVersification;
+  const CommitMessage: string; out RepoPath, FinalBranch, CommitUrl: string;
+  out ChangedLines: Integer; out NoChanges: Boolean; out ErrMsg: string): Boolean;
+procedure EnqueueGitHubAutoVerseCommit(const Token: string;
+  const Link: TGitHubProjectLink; BookID: Integer; const BookName: string;
+  Chapter, VerseNum: Integer; const RawDestinationText: string;
+  Versification: TBibleVersification; OnNotify: TGitHubAutoVerseCommitNotify;
+  const OverrideFullBookText: string = '');
+procedure StartGitHubStartupDiffCheck(const ProjectFile, Token: string;
+  const Link: TGitHubProjectLink; BookID: Integer; const BookName: string;
+  const LocalBookPlainText: string; LocalModTimeUtc: TDateTime;
+  Versification: TBibleVersification; OnNotify: TGitHubStartupDiffNotify);
+procedure ShutdownGitHubAutoVerseCommitWorker;
 
 implementation
 
 uses
-  StrUtils, DateUtils, Process, fpjson, jsonparser, base64, fphttpclient,
+  StrUtils, DateUtils, Process, SyncObjs, fpjson, jsonparser, base64, fphttpclient,
   tls_runtime, ai_credential_store, destination_slots, FileUtil, LazFileUtils;
 
 const
@@ -213,6 +257,7 @@ const
   KEY_LAST_PUB_AT = 'github.last_published_at';
   KEY_LAST_PUB_SUMMARY = 'github.last_publish_summary';
   KEY_HAS_UNCOMMITTED_CHANGES = 'github.has_uncommitted_changes';
+  KEY_AUTO_COMMIT_ON_VERSE_CHANGE = 'github.auto_commit_on_verse_change';
 
 function BoolStr(Value: Boolean): string;
 begin
@@ -294,6 +339,7 @@ begin
   Result.BranchFolder := '';
   Result.BookCommitBranch := '';
   Result.BookCommitFolder := '';
+  Result.AutoCommitOnVerseChange := False;
   Result.LastBookCommitAt := '';
   Result.TimotheosEnabled := False;
   Result.TimotheosRepoUrl := GITHUB_DEFAULT_TIMOTHEOS_REPO;
@@ -348,6 +394,8 @@ begin
   Result.BranchFolder := Trim(Project.GetInfo(K(KEY_BRANCH_FOLDER)));
   Result.BookCommitBranch := Trim(Project.GetInfo(K(KEY_BOOK_COMMIT_BRANCH)));
   Result.BookCommitFolder := Trim(Project.GetInfo(K(KEY_BOOK_COMMIT_FOLDER)));
+  Result.AutoCommitOnVerseChange := StrToBoolDefault(
+    Project.GetInfo(K(KEY_AUTO_COMMIT_ON_VERSE_CHANGE)), False);
   Result.LastBookCommitAt := Trim(Project.GetInfo(K(KEY_LAST_BOOK_COMMIT_AT)));
   Result.TimotheosEnabled := StrToBoolDefault(Project.GetInfo(K(KEY_TIM_ENABLED)), False);
 
@@ -386,6 +434,7 @@ begin
   Project.SetInfo(K(KEY_BRANCH_FOLDER), Trim(Link.BranchFolder));
   Project.SetInfo(K(KEY_BOOK_COMMIT_BRANCH), Trim(Link.BookCommitBranch));
   Project.SetInfo(K(KEY_BOOK_COMMIT_FOLDER), Trim(Link.BookCommitFolder));
+  Project.SetInfo(K(KEY_AUTO_COMMIT_ON_VERSE_CHANGE), BoolStr(Link.AutoCommitOnVerseChange));
   if Link.LastBookCommitAt <> '' then
     Project.SetInfo(K(KEY_LAST_BOOK_COMMIT_AT), Link.LastBookCommitAt);
   Project.SetInfo(K(KEY_TIM_ENABLED), BoolStr(Link.TimotheosEnabled));
@@ -3398,5 +3447,762 @@ begin
     BookName, 0, 0, '', CommitMessage, Progress, RepoPath, FinalBranch,
     CommitUrl, VerseCount, ChangedLines, NoChanges, ErrMsg, UseInactiveDestination);
 end;
+
+function BuildSingleVersePatchText(BookID: Integer; const BookName: string;
+  Chapter, VerseNum: Integer; const RawDestinationText: string;
+  Versification: TBibleVersification): string;
+begin
+  Result := '';
+  if (BookID <= 0) or (VerseNum <= 0) or (Trim(RawDestinationText) = '') then
+    Exit;
+  Result := FormatBookVerseLineForVersification(BookID, Chapter, VerseNum,
+    BookName, RawDestinationText, Versification) + #10;
+end;
+
+function CommitSingleVerseToGitHub(const Token: string;
+  const Link: TGitHubProjectLink; BookID: Integer; const BookName: string;
+  Chapter, VerseNum: Integer; const RawDestinationText: string;
+  Versification: TBibleVersification;
+  out RepoPath, FinalBranch, CommitUrl: string;
+  out NoChanges: Boolean; out ErrMsg: string): Boolean;
+var
+  Owner, Repo, TargetBranch, PatchText, RemoteText, FinalText: string;
+  CommitSha, MsgToUse, ChapLbl, VerseLbl, DisplayBook: string;
+  TempDir, TempFile: string;
+  RemoteExists: Boolean;
+  LocalPaths, RepoPaths: TStringList;
+  FS: TFileStream;
+  RawBytes: RawByteString;
+  Code: Integer;
+  Data: TJSONData;
+begin
+  Result := False;
+  RepoPath := '';
+  FinalBranch := '';
+  CommitUrl := '';
+  NoChanges := False;
+  ErrMsg := '';
+
+  if Trim(Token) = '' then
+  begin
+    ErrMsg := 'No GitHub token is configured.';
+    Exit;
+  end;
+  if not ParseGitHubOwnerRepo(Link.RepoUrl, Owner, Repo) then
+  begin
+    ErrMsg := 'No valid GitHub repository URL is configured.';
+    Exit;
+  end;
+  PatchText := BuildSingleVersePatchText(BookID, BookName, Chapter, VerseNum,
+    RawDestinationText, Versification);
+  if PatchText = '' then
+  begin
+    NoChanges := True;
+    Result := True;
+    Exit;
+  end;
+
+  TargetBranch := Trim(Link.BookCommitBranch);
+  if TargetBranch = '' then
+    TargetBranch := Trim(Link.BranchName);
+  if TargetBranch = '' then
+  begin
+    if not GitHubJsonRequest('GET', '/repos/' + Owner + '/' + Repo,
+         Token, nil, Code, Data, ErrMsg) then
+    begin
+      Data.Free;
+      Exit;
+    end;
+    try
+      if Assigned(Data) and (Data.JSONType = jtObject) then
+        TargetBranch := TJSONObject(Data).Get('default_branch', 'main')
+      else
+        TargetBranch := 'main';
+    finally
+      Data.Free;
+    end;
+  end;
+  FinalBranch := TargetBranch;
+
+  RepoPath := ResolveBookCodeRepoPath(Link.BookCommitFolder, BookID, BookName,
+    Versification);
+  if not FetchGitHubRepoFileText(Token, Owner, Repo, FinalBranch, RepoPath,
+       RemoteExists, RemoteText, ErrMsg) then
+    Exit;
+
+  if RemoteExists then
+    FinalText := MergePlainDestinationText(RemoteText, PatchText, Versification)
+  else
+    FinalText := PatchText;
+
+  if RemoteExists and (NormalizeLFText(RemoteText) = NormalizeLFText(FinalText)) then
+  begin
+    NoChanges := True;
+    Result := True;
+    Exit;
+  end;
+
+  DisplayBook := Trim(BookName);
+  if DisplayBook = '' then
+    DisplayBook := DefaultBookNameByID(BookID, Versification);
+  ChapLbl := FormatProjectChapterLabel(BookID, Chapter, Versification);
+  VerseLbl := FormatProjectVerseLabel(BookID, Chapter, VerseNum, Versification);
+  MsgToUse := Format('Update %s %s:%s', [DisplayBook, ChapLbl, VerseLbl]);
+
+  TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'tbm-verse-commit-' + IntToStr(GetTickCount64) + '-' +
+    IntToStr(PtrUInt(GetCurrentThreadId));
+  ForceDirectories(TempDir);
+  TempFile := IncludeTrailingPathDelimiter(TempDir) + 'payload.txt';
+  LocalPaths := TStringList.Create;
+  RepoPaths := TStringList.Create;
+  try
+    RawBytes := NormalizeLFText(FinalText);
+    FS := TFileStream.Create(TempFile, fmCreate);
+    try
+      if Length(RawBytes) > 0 then
+        FS.WriteBuffer(RawBytes[1], Length(RawBytes));
+    finally
+      FS.Free;
+    end;
+
+    LocalPaths.Add(TempFile);
+    RepoPaths.Add(RepoPath);
+    if not CommitFilesToBranch(Token, Owner, Repo, TargetBranch, MsgToUse,
+         LocalPaths, RepoPaths, nil, FinalBranch, CommitSha, CommitUrl, ErrMsg) then
+      Exit;
+    Result := True;
+  finally
+    RepoPaths.Free;
+    LocalPaths.Free;
+    if DirectoryExists(TempDir) then
+      DeleteDirectory(TempDir, False);
+  end;
+end;
+
+function TryParseIsoUtcDateTime(const IsoStr: string; out UtcDt: TDateTime): Boolean;
+var
+  S: string;
+  Yr, Mo, Dy, Hr, Mn, Sc: Integer;
+begin
+  Result := False;
+  UtcDt := 0;
+  S := Trim(IsoStr);
+  if Length(S) < 19 then
+    Exit;
+  if (S[5] <> '-') or (S[8] <> '-') or ((S[11] <> 'T') and (S[11] <> ' ')) or
+     (S[14] <> ':') or (S[17] <> ':') then
+    Exit;
+  if not (TryStrToInt(Copy(S, 1, 4), Yr) and
+          TryStrToInt(Copy(S, 6, 2), Mo) and
+          TryStrToInt(Copy(S, 9, 2), Dy) and
+          TryStrToInt(Copy(S, 12, 2), Hr) and
+          TryStrToInt(Copy(S, 15, 2), Mn) and
+          TryStrToInt(Copy(S, 18, 2), Sc)) then
+    Exit;
+  Result := TryEncodeDateTime(Yr, Mo, Dy, Hr, Mn, Sc, 0, UtcDt);
+end;
+
+function FetchGitHubFileLastCommitIso(const Token, Owner, Repo, Branch,
+  RepoPath: string; out CommitIso: string): Boolean;
+var
+  Code: Integer;
+  Data: TJSONData;
+  Arr: TJSONArray;
+  FirstObj, CommitObj, SubObj: TJSONObject;
+  ErrIgnore, Endpoint: string;
+begin
+  Result := False;
+  CommitIso := '';
+  Endpoint := '/repos/' + Owner + '/' + Repo + '/commits?path=' +
+    EncodeURLElement(NormalizeRepoRelativePath(RepoPath)) +
+    '&sha=' + EncodeURLElement(Branch) + '&per_page=1';
+  if not GitHubJsonRequest('GET', Endpoint, Token, nil, Code, Data, ErrIgnore) then
+  begin
+    Data.Free;
+    Exit;
+  end;
+  try
+    if Assigned(Data) and (Data.JSONType = jtArray) then
+    begin
+      Arr := TJSONArray(Data);
+      if (Arr.Count > 0) and (Arr.Items[0].JSONType = jtObject) then
+      begin
+        FirstObj := TJSONObject(Arr.Items[0]);
+        CommitObj := FirstObj.Find('commit', jtObject) as TJSONObject;
+        if Assigned(CommitObj) then
+        begin
+          SubObj := CommitObj.Find('committer', jtObject) as TJSONObject;
+          if Assigned(SubObj) then
+            CommitIso := Trim(SubObj.Get('date', ''));
+          if CommitIso = '' then
+          begin
+            SubObj := CommitObj.Find('author', jtObject) as TJSONObject;
+            if Assigned(SubObj) then
+              CommitIso := Trim(SubObj.Get('date', ''));
+          end;
+          Result := CommitIso <> '';
+        end;
+      end;
+    end;
+  finally
+    Data.Free;
+  end;
+end;
+
+function CommitFullBookSnapshotToGitHub(const Token: string;
+  const Link: TGitHubProjectLink; BookID: Integer; const BookName: string;
+  const FullBookPlainText: string; Versification: TBibleVersification;
+  const CommitMessage: string; out RepoPath, FinalBranch, CommitUrl: string;
+  out ChangedLines: Integer; out NoChanges: Boolean; out ErrMsg: string): Boolean;
+var
+  Owner, Repo, TargetBranch, RemoteText, CommitSha, MsgToUse, DisplayBook: string;
+  TempDir, TempFile: string;
+  RemoteExists: Boolean;
+  LocalPaths, RepoPaths: TStringList;
+  FS: TFileStream;
+  RawBytes: RawByteString;
+  Code: Integer;
+  Data: TJSONData;
+begin
+  Result := False;
+  RepoPath := '';
+  FinalBranch := '';
+  CommitUrl := '';
+  ChangedLines := 0;
+  NoChanges := False;
+  ErrMsg := '';
+
+  if Trim(Token) = '' then
+  begin
+    ErrMsg := 'No GitHub token is configured.';
+    Exit;
+  end;
+  if not ParseGitHubOwnerRepo(Link.RepoUrl, Owner, Repo) then
+  begin
+    ErrMsg := 'No valid GitHub repository URL is configured.';
+    Exit;
+  end;
+  if Trim(FullBookPlainText) = '' then
+  begin
+    NoChanges := True;
+    Result := True;
+    Exit;
+  end;
+
+  TargetBranch := Trim(Link.BookCommitBranch);
+  if TargetBranch = '' then
+    TargetBranch := Trim(Link.BranchName);
+  if TargetBranch = '' then
+  begin
+    if not GitHubJsonRequest('GET', '/repos/' + Owner + '/' + Repo,
+         Token, nil, Code, Data, ErrMsg) then
+    begin
+      Data.Free;
+      Exit;
+    end;
+    try
+      if Assigned(Data) and (Data.JSONType = jtObject) then
+        TargetBranch := TJSONObject(Data).Get('default_branch', 'main')
+      else
+        TargetBranch := 'main';
+    finally
+      Data.Free;
+    end;
+  end;
+  FinalBranch := TargetBranch;
+
+  RepoPath := ResolveBookCodeRepoPath(Link.BookCommitFolder, BookID, BookName,
+    Versification);
+  if not FetchGitHubRepoFileText(Token, Owner, Repo, FinalBranch, RepoPath,
+       RemoteExists, RemoteText, ErrMsg) then
+    Exit;
+
+  if RemoteExists and (NormalizeLFText(RemoteText) = NormalizeLFText(FullBookPlainText)) then
+  begin
+    NoChanges := True;
+    Result := True;
+    Exit;
+  end;
+
+  if RemoteExists then
+    ChangedLines := CountBookTextChangedLines(RemoteText, FullBookPlainText)
+  else
+    ChangedLines := CountBookTextChangedLines('', FullBookPlainText);
+
+  DisplayBook := Trim(BookName);
+  if DisplayBook = '' then
+    DisplayBook := DefaultBookNameByID(BookID, Versification);
+  MsgToUse := Trim(CommitMessage);
+  if MsgToUse = '' then
+    MsgToUse := Format('Sync %s (%d line(s) updated from The Bible Maker)',
+      [DisplayBook, ChangedLines]);
+
+  TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'tbm-book-sync-' + IntToStr(GetTickCount64) + '-' +
+    IntToStr(PtrUInt(GetCurrentThreadId));
+  ForceDirectories(TempDir);
+  TempFile := IncludeTrailingPathDelimiter(TempDir) + 'payload.txt';
+  LocalPaths := TStringList.Create;
+  RepoPaths := TStringList.Create;
+  try
+    RawBytes := NormalizeLFText(FullBookPlainText);
+    FS := TFileStream.Create(TempFile, fmCreate);
+    try
+      if Length(RawBytes) > 0 then
+        FS.WriteBuffer(RawBytes[1], Length(RawBytes));
+    finally
+      FS.Free;
+    end;
+
+    LocalPaths.Add(TempFile);
+    RepoPaths.Add(RepoPath);
+    if not CommitFilesToBranch(Token, Owner, Repo, TargetBranch, MsgToUse,
+         LocalPaths, RepoPaths, nil, FinalBranch, CommitSha, CommitUrl, ErrMsg) then
+      Exit;
+    Result := True;
+  finally
+    RepoPaths.Free;
+    LocalPaths.Free;
+    if DirectoryExists(TempDir) then
+      DeleteDirectory(TempDir, False);
+  end;
+end;
+
+type
+  TGitHubAutoVerseCommitJob = record
+    Token: string;
+    Link: TGitHubProjectLink;
+    BookID: Integer;
+    BookName: string;
+    Chapter: Integer;
+    VerseNum: Integer;
+    RawDestinationText: string;
+    OverrideFullBookText: string;
+    Versification: TBibleVersification;
+  end;
+
+  TGitHubAutoVerseCommitWorker = class(TThread)
+  private
+    FLock: TCriticalSection;
+    FWakeEvent: TEvent;
+    FJobs: array of TGitHubAutoVerseCommitJob;
+    FNotifyMsgs: TStringList;
+    FNotifyFlags: array of Boolean;
+    FOnNotify: TGitHubAutoVerseCommitNotify;
+    procedure PostStatus(const Msg: string; Succeeded: Boolean);
+    procedure DispatchNotify;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    procedure Enqueue(const Job: TGitHubAutoVerseCommitJob;
+      OnNotify: TGitHubAutoVerseCommitNotify);
+    procedure ClearNotify;
+  end;
+
+var
+  GAutoVerseCommitWorker: TGitHubAutoVerseCommitWorker = nil;
+  GAutoVerseCommitLock: TCriticalSection = nil;
+
+constructor TGitHubAutoVerseCommitWorker.Create;
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  FLock := TCriticalSection.Create;
+  FWakeEvent := TEvent.Create(nil, False, False, '');
+  FNotifyMsgs := TStringList.Create;
+  SetLength(FJobs, 0);
+  SetLength(FNotifyFlags, 0);
+  FOnNotify := nil;
+  Start;
+end;
+
+destructor TGitHubAutoVerseCommitWorker.Destroy;
+begin
+  FNotifyMsgs.Free;
+  FWakeEvent.Free;
+  FLock.Free;
+  inherited Destroy;
+end;
+
+procedure TGitHubAutoVerseCommitWorker.ClearNotify;
+begin
+  FLock.Enter;
+  try
+    FOnNotify := nil;
+    FNotifyMsgs.Clear;
+    SetLength(FNotifyFlags, 0);
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TGitHubAutoVerseCommitWorker.Enqueue(const Job: TGitHubAutoVerseCommitJob;
+  OnNotify: TGitHubAutoVerseCommitNotify);
+var
+  N: Integer;
+begin
+  FLock.Enter;
+  try
+    if Assigned(OnNotify) then
+      FOnNotify := OnNotify;
+    N := Length(FJobs);
+    SetLength(FJobs, N + 1);
+    FJobs[N] := Job;
+  finally
+    FLock.Leave;
+  end;
+  FWakeEvent.SetEvent;
+end;
+
+procedure TGitHubAutoVerseCommitWorker.PostStatus(const Msg: string; Succeeded: Boolean);
+var
+  N: Integer;
+begin
+  if Terminated then Exit;
+  FLock.Enter;
+  try
+    if not Assigned(FOnNotify) then Exit;
+    N := Length(FNotifyFlags);
+    SetLength(FNotifyFlags, N + 1);
+    FNotifyFlags[N] := Succeeded;
+    FNotifyMsgs.Add(Msg);
+  finally
+    FLock.Leave;
+  end;
+  TThread.Queue(Self, @DispatchNotify);
+end;
+
+procedure TGitHubAutoVerseCommitWorker.DispatchNotify;
+var
+  Msgs: TStringList;
+  Flags: array of Boolean;
+  Callback: TGitHubAutoVerseCommitNotify;
+  I: Integer;
+begin
+  Msgs := TStringList.Create;
+  try
+    SetLength(Flags, 0);
+    Callback := nil;
+    FLock.Enter;
+    try
+      Callback := FOnNotify;
+      Msgs.Assign(FNotifyMsgs);
+      Flags := Copy(FNotifyFlags);
+      FNotifyMsgs.Clear;
+      SetLength(FNotifyFlags, 0);
+    finally
+      FLock.Leave;
+    end;
+    if Assigned(Callback) then
+      for I := 0 to Msgs.Count - 1 do
+        if I < Length(Flags) then
+          Callback(Msgs[I], Flags[I]);
+  finally
+    Msgs.Free;
+  end;
+end;
+
+procedure TGitHubAutoVerseCommitWorker.Execute;
+var
+  Job: TGitHubAutoVerseCommitJob;
+  HasJob, NoChanges, Ok: Boolean;
+  RepoPath, FinalBranch, CommitUrl, ErrMsg, RefLbl, DisplayBook: string;
+  I, ChangedLines: Integer;
+begin
+  while not Terminated do
+  begin
+    HasJob := False;
+    FLock.Enter;
+    try
+      if Length(FJobs) > 0 then
+      begin
+        Job := FJobs[0];
+        for I := 0 to High(FJobs) - 1 do
+          FJobs[I] := FJobs[I + 1];
+        SetLength(FJobs, Length(FJobs) - 1);
+        HasJob := True;
+      end;
+    finally
+      FLock.Leave;
+    end;
+
+    if not HasJob then
+    begin
+      FWakeEvent.WaitFor(500);
+      Continue;
+    end;
+
+    DisplayBook := Trim(Job.BookName);
+    if DisplayBook = '' then
+      DisplayBook := DefaultBookNameByID(Job.BookID, Job.Versification);
+    RefLbl := Format('%s %s:%s', [DisplayBook,
+      FormatProjectChapterLabel(Job.BookID, Job.Chapter, Job.Versification),
+      FormatProjectVerseLabel(Job.BookID, Job.Chapter, Job.VerseNum, Job.Versification)]);
+
+    try
+      if Trim(Job.OverrideFullBookText) <> '' then
+      begin
+        Ok := CommitFullBookSnapshotToGitHub(Job.Token, Job.Link, Job.BookID,
+          DisplayBook, Job.OverrideFullBookText, Job.Versification, '',
+          RepoPath, FinalBranch, CommitUrl, ChangedLines, NoChanges, ErrMsg);
+        if Ok then
+        begin
+          if not NoChanges then
+            PostStatus(Format('GitHub: synced %s (%d line(s) updated in %s)',
+              [DisplayBook, ChangedLines, RepoPath]), True);
+        end
+        else
+          PostStatus(Format('GitHub auto-commit skipped for %s (offline/error)', [DisplayBook]), False);
+      end
+      else
+      begin
+        Ok := CommitSingleVerseToGitHub(Job.Token, Job.Link, Job.BookID,
+          DisplayBook, Job.Chapter, Job.VerseNum, Job.RawDestinationText,
+          Job.Versification, RepoPath, FinalBranch, CommitUrl, NoChanges, ErrMsg);
+        if Ok then
+        begin
+          if not NoChanges then
+            PostStatus(Format('GitHub: committed %s (%s)', [RefLbl, RepoPath]), True);
+        end
+        else
+          PostStatus(Format('GitHub auto-commit skipped for %s (offline/error)', [RefLbl]), False);
+      end;
+    except
+      PostStatus(Format('GitHub auto-commit skipped for %s (offline/error)', [RefLbl]), False);
+    end;
+  end;
+end;
+
+procedure EnqueueGitHubAutoVerseCommit(const Token: string;
+  const Link: TGitHubProjectLink; BookID: Integer; const BookName: string;
+  Chapter, VerseNum: Integer; const RawDestinationText: string;
+  Versification: TBibleVersification; OnNotify: TGitHubAutoVerseCommitNotify;
+  const OverrideFullBookText: string);
+var
+  Job: TGitHubAutoVerseCommitJob;
+begin
+  Job.Token := Token;
+  Job.Link := Link;
+  Job.BookID := BookID;
+  Job.BookName := BookName;
+  Job.Chapter := Chapter;
+  Job.VerseNum := VerseNum;
+  Job.RawDestinationText := RawDestinationText;
+  Job.OverrideFullBookText := OverrideFullBookText;
+  Job.Versification := Versification;
+  GAutoVerseCommitLock.Enter;
+  try
+    if GAutoVerseCommitWorker = nil then
+      GAutoVerseCommitWorker := TGitHubAutoVerseCommitWorker.Create;
+    GAutoVerseCommitWorker.Enqueue(Job, OnNotify);
+  finally
+    GAutoVerseCommitLock.Leave;
+  end;
+end;
+
+type
+  TGitHubStartupDiffThread = class(TThread)
+  private
+    FProjectFile: string;
+    FToken: string;
+    FLink: TGitHubProjectLink;
+    FBookID: Integer;
+    FBookName: string;
+    FLocalBookPlainText: string;
+    FLocalModTimeUtc: TDateTime;
+    FVersification: TBibleVersification;
+    FOnNotify: TGitHubStartupDiffNotify;
+    FResult: TGitHubStartupDiffResult;
+    procedure DispatchResult;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(const AProjectFile, AToken: string;
+      const ALink: TGitHubProjectLink; ABookID: Integer; const ABookName: string;
+      const ALocalBookPlainText: string; ALocalModTimeUtc: TDateTime;
+      AVersification: TBibleVersification; AOnNotify: TGitHubStartupDiffNotify);
+  end;
+
+var
+  GStartupDiffActiveNotify: TGitHubStartupDiffNotify = nil;
+
+constructor TGitHubStartupDiffThread.Create(const AProjectFile, AToken: string;
+  const ALink: TGitHubProjectLink; ABookID: Integer; const ABookName: string;
+  const ALocalBookPlainText: string; ALocalModTimeUtc: TDateTime;
+  AVersification: TBibleVersification; AOnNotify: TGitHubStartupDiffNotify);
+begin
+  inherited Create(True);
+  FreeOnTerminate := True;
+  FProjectFile := AProjectFile;
+  FToken := AToken;
+  FLink := ALink;
+  FBookID := ABookID;
+  FBookName := ABookName;
+  FLocalBookPlainText := ALocalBookPlainText;
+  FLocalModTimeUtc := ALocalModTimeUtc;
+  FVersification := AVersification;
+  FOnNotify := AOnNotify;
+  Start;
+end;
+
+procedure TGitHubStartupDiffThread.DispatchResult;
+var
+  Callback: TGitHubStartupDiffNotify;
+begin
+  Callback := nil;
+  if Assigned(GAutoVerseCommitLock) then
+  begin
+    GAutoVerseCommitLock.Enter;
+    try
+      if Assigned(GStartupDiffActiveNotify) then
+        Callback := FOnNotify;
+    finally
+      GAutoVerseCommitLock.Leave;
+    end;
+  end;
+  if Assigned(Callback) then
+    Callback(FResult);
+end;
+
+procedure TGitHubStartupDiffThread.Execute;
+var
+  Owner, Repo, TargetBranch, RemoteText, ErrMsg, CommitIso: string;
+  RemoteExists: Boolean;
+  Code: Integer;
+  Data: TJSONData;
+  RemoteUtc: TDateTime;
+begin
+  FillChar(FResult, SizeOf(FResult), 0);
+  FResult.ProjectFile := FProjectFile;
+  FResult.BookID := FBookID;
+  FResult.BookName := FBookName;
+  try
+    if (Trim(FToken) = '') or (Trim(FLocalBookPlainText) = '') or
+       (not ParseGitHubOwnerRepo(FLink.RepoUrl, Owner, Repo)) then
+      Exit;
+
+    TargetBranch := Trim(FLink.BookCommitBranch);
+    if TargetBranch = '' then
+      TargetBranch := Trim(FLink.BranchName);
+    if TargetBranch = '' then
+    begin
+      if not GitHubJsonRequest('GET', '/repos/' + Owner + '/' + Repo,
+           FToken, nil, Code, Data, ErrMsg) then
+      begin
+        Data.Free;
+        FResult.ErrMsg := ErrMsg;
+        Exit;
+      end;
+      try
+        if Assigned(Data) and (Data.JSONType = jtObject) then
+          TargetBranch := TJSONObject(Data).Get('default_branch', 'main')
+        else
+          TargetBranch := 'main';
+      finally
+        Data.Free;
+      end;
+    end;
+    FResult.BranchName := TargetBranch;
+    FResult.RepoPath := ResolveBookCodeRepoPath(FLink.BookCommitFolder,
+      FBookID, FBookName, FVersification);
+
+    if not FetchGitHubRepoFileText(FToken, Owner, Repo, TargetBranch,
+         FResult.RepoPath, RemoteExists, RemoteText, ErrMsg) then
+    begin
+      FResult.ErrMsg := ErrMsg;
+      Exit;
+    end;
+
+    FResult.RemoteExists := RemoteExists;
+    if RemoteExists then
+    begin
+      if NormalizeLFText(RemoteText) = NormalizeLFText(FLocalBookPlainText) then
+        FResult.ChangedLines := 0
+      else
+        FResult.ChangedLines := CountBookTextChangedLines(RemoteText, FLocalBookPlainText);
+      if (FResult.ChangedLines > 0) and
+         FetchGitHubFileLastCommitIso(FToken, Owner, Repo, TargetBranch,
+           FResult.RepoPath, CommitIso) then
+      begin
+        FResult.RemoteCommitDateIso := CommitIso;
+        if TryParseIsoUtcDateTime(CommitIso, RemoteUtc) and (FLocalModTimeUtc > 0) then
+          FResult.LocalIsMoreRecent := FLocalModTimeUtc > RemoteUtc
+        else
+          FResult.LocalIsMoreRecent := True;
+      end
+      else
+        FResult.LocalIsMoreRecent := FResult.ChangedLines > 0;
+    end
+    else
+    begin
+      FResult.ChangedLines := CountBookTextChangedLines('', FLocalBookPlainText);
+      FResult.LocalIsMoreRecent := FResult.ChangedLines > 0;
+    end;
+
+    FResult.Success := True;
+    if not Terminated then
+      TThread.Queue(Self, @DispatchResult);
+  except
+    on E: Exception do
+      FResult.ErrMsg := E.Message;
+  end;
+end;
+
+procedure StartGitHubStartupDiffCheck(const ProjectFile, Token: string;
+  const Link: TGitHubProjectLink; BookID: Integer; const BookName: string;
+  const LocalBookPlainText: string; LocalModTimeUtc: TDateTime;
+  Versification: TBibleVersification; OnNotify: TGitHubStartupDiffNotify);
+begin
+  if (GAutoVerseCommitLock = nil) or (Trim(Token) = '') or
+     (Trim(LocalBookPlainText) = '') then
+    Exit;
+  GAutoVerseCommitLock.Enter;
+  try
+    GStartupDiffActiveNotify := OnNotify;
+  finally
+    GAutoVerseCommitLock.Leave;
+  end;
+  TGitHubStartupDiffThread.Create(ProjectFile, Token, Link, BookID, BookName,
+    LocalBookPlainText, LocalModTimeUtc, Versification, OnNotify);
+end;
+
+procedure ShutdownGitHubAutoVerseCommitWorker;
+var
+  W: TGitHubAutoVerseCommitWorker;
+begin
+  if GAutoVerseCommitLock = nil then Exit;
+  GAutoVerseCommitLock.Enter;
+  try
+    GStartupDiffActiveNotify := nil;
+  finally
+    GAutoVerseCommitLock.Leave;
+  end;
+  W := nil;
+  GAutoVerseCommitLock.Enter;
+  try
+    W := GAutoVerseCommitWorker;
+    GAutoVerseCommitWorker := nil;
+  finally
+    GAutoVerseCommitLock.Leave;
+  end;
+  if Assigned(W) then
+  begin
+    W.ClearNotify;
+    W.Terminate;
+    W.FWakeEvent.SetEvent;
+    W.WaitFor;
+    W.Free;
+  end;
+end;
+
+initialization
+  GAutoVerseCommitLock := TCriticalSection.Create;
+
+finalization
+  ShutdownGitHubAutoVerseCommitWorker;
+  FreeAndNil(GAutoVerseCommitLock);
 
 end.
