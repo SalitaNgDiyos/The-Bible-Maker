@@ -90,7 +90,9 @@ type
     ErrMsg: string;
   end;
 
-  TGitHubStartupDiffNotify = procedure(const DiffResult: TGitHubStartupDiffResult) of object;
+  TGitHubStartupDiffNotify = procedure(Success, RemoteExists, LocalIsMoreRecent: Boolean;
+    BookID, ChangedLines: Integer;
+    const ProjectFile, BookName, RepoPath, BranchName: string) of object;
 
 function DefaultGitHubProjectLink(Project: TProject): TGitHubProjectLink;
 function LoadGitHubProjectLink(Project: TProject;
@@ -258,6 +260,9 @@ const
   KEY_LAST_PUB_SUMMARY = 'github.last_publish_summary';
   KEY_HAS_UNCOMMITTED_CHANGES = 'github.has_uncommitted_changes';
   KEY_AUTO_COMMIT_ON_VERSE_CHANGE = 'github.auto_commit_on_verse_change';
+
+var
+  GTempCommitDirSeq: LongInt = 0;
 
 function BoolStr(Value: Boolean): string;
 begin
@@ -3551,7 +3556,7 @@ begin
 
   TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
     'tbm-verse-commit-' + IntToStr(GetTickCount64) + '-' +
-    IntToStr(PtrUInt(GetCurrentThreadId));
+    IntToStr(InterlockedIncrement(GTempCommitDirSeq));
   ForceDirectories(TempDir);
   TempFile := IncludeTrailingPathDelimiter(TempDir) + 'payload.txt';
   LocalPaths := TStringList.Create;
@@ -3740,7 +3745,7 @@ begin
 
   TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
     'tbm-book-sync-' + IntToStr(GetTickCount64) + '-' +
-    IntToStr(PtrUInt(GetCurrentThreadId));
+    IntToStr(InterlockedIncrement(GTempCommitDirSeq));
   ForceDirectories(TempDir);
   TempFile := IncludeTrailingPathDelimiter(TempDir) + 'payload.txt';
   LocalPaths := TStringList.Create;
@@ -4064,7 +4069,9 @@ begin
     end;
   end;
   if Assigned(Callback) then
-    Callback(FResult);
+    Callback(FResult.Success, FResult.RemoteExists, FResult.LocalIsMoreRecent,
+      FResult.BookID, FResult.ChangedLines, FResult.ProjectFile,
+      FResult.BookName, FResult.RepoPath, FResult.BranchName);
 end;
 
 procedure TGitHubStartupDiffThread.Execute;
@@ -4075,7 +4082,7 @@ var
   Data: TJSONData;
   RemoteUtc: TDateTime;
 begin
-  FillChar(FResult, SizeOf(FResult), 0);
+  FResult := Default(TGitHubStartupDiffResult);
   FResult.ProjectFile := FProjectFile;
   FResult.BookID := FBookID;
   FResult.BookName := FBookName;

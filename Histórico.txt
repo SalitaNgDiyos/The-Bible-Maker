@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.054 (64-bit Edition) - 2026-12-03
+- Fixed: Build errors in v2.0.0.053 on Linux and Windows (startup GitHub diff callback scope, cross-platform temp folder sequence, and FileAge overload).
+
 Version 2.0.0.053 (64-bit Edition) - 2026-12-03
 - Added: Optional auto-commit to GitHub on verse change (Project -> Auto-commit verse to GitHub on verse change, and Publish to GitHub). When enabled and online, commits only the newly saved verse line into its book file in the background without touching any other verse.
 - Added: Non-blocking startup GitHub diff check comparing active destination text with the repo file and recommending committing all newer local data on the next commit when TBM is more recent.

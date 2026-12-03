@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.053 (2026-12-03) - Optional Auto-Commit Single Verse to GitHub on Verse Change
+### 0. Version 2.0.0.054 (2026-12-03) - Fix v2.0.0.053 Build Errors
+* **Build fix (`formprincipal.pas`, `github_publisher.pas`):** Changed `TGitHubStartupDiffNotify` to pass primitive parameters (avoiding an unresolved type reference in `formprincipal.pas`'s interface section), replaced `GetCurrentThreadId` with `InterlockedIncrement` for temp directory naming, used `Default(TGitHubStartupDiffResult)` instead of `FillChar`, and used the 1-argument `FileAge` + `FileDateToDateTime` call.
+
+### 0a. Version 2.0.0.053 (2026-12-03) - Optional Auto-Commit Single Verse to GitHub on Verse Change
 * **Auto-commit on verse change (`github_publisher.pas`, `Project.pas`, `formprincipal.pas`, `form_github_publish.pas`, `destination_slots.pas`):** Added a per-destination toggle (`github.auto_commit_on_verse_change`, available in **Project -> Auto-commit verse to GitHub on verse change** and in **Publish to GitHub -> Book Code Commit**). When enabled and online, navigating away from a verse whose Destination text was just saved enqueues a background single-verse merge commit that updates only that newly saved verse line in its book file and leaves all other verses untouched; offline/network failures are skipped non-intrusively in the status bar.
 * **Startup GitHub diff check (`github_publisher.pas`, `formprincipal.pas`):** On project open/startup, runs a background check comparing the active destination's book text against the GitHub repo file and its latest commit timestamp; when TBM holds newer local data, recommends including all newer book changes on the next commit (including the next auto-commit on verse change) rather than only the current verse.
 * **Tests (`tests/github_book_commit_test.pas`, `tests/destination_slots_test.pas`):** Added unit tests verifying single-verse patch merging, ISO UTC timestamp parsing, and Destination 1/2 slot swapping of `github.auto_commit_on_verse_change`.
