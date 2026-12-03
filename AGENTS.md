@@ -92,3 +92,17 @@ AI debug logging is centralized in `ai_debug.pas`. Set `IBIBLIA_AI_DEBUG=1` befo
 - Batch AI processing: `ai_processing_manager.pas`, `ai_batch_orchestrator.pas`, `formaiprocessing.pas`, `Project.pas`.
 - Persistence/export changes: `project_persistence.pas`, `project_config.pas`, `project_exporter.pas`, `Project.pas`.
 - Main UI/menu behavior: `formprincipal.pas`, `Project.pas`, relevant `.lfm` file.
+
+## AMB-OT Brenton Greek project: the no-empty-verse rule (decided by Edmund, 2026-12-03)
+
+Goal: the AMB Old Testament is a Bible faithful to the Greek LXX, independent of the Masoretic Text and of KJV versification, with **no empty verses on the page**.
+
+Rule: **one Greek text is the master, and everything else is cut to fit it.** Empty verses appear only when the verse list comes from one edition and the text from another, so the verse list must come from the Greek text itself.
+
+1. **Master text:** eBible.org's public-domain Brenton Greek (`grcbrent`, USFM: https://eBible.org/Scriptures/grcbrent_usfm.zip), in Brenton's own book, chapter and verse numbers, lettered verses (2a, 2b...) included. 52 books, 28,597 verses, 0 empty. Example: Gen 8:4 is "Καὶ ἐκάθισεν ἡ κιβωτὸς" (the ark rested), as in the Greek.
+2. **Verse list in TBM:** a layout generated directly from that master ("LXX (Brenton Greek)"). Do not use the older "LXX (Brenton)" layout for this project: it copies eBible's Brenton *English* verse breaks (Gen 8:3 holds "the ark rested"), which leaves Greek rows empty or joined. KJV verses are kept only as a hidden cross-reference, never as the frame.
+3. **Greek column:** the repo's tagged Brenton Greek (SalitaNgDiyos/LXX-Strongs-and-Morph-Codes, `modules/LXX_Brenton_*.ot`, and the deuterocanon repo's tagged Brenton Greek), cut at the master's verse breaks. Words and tags are not changed; only where a verse begins and ends moves. (Checked 2026-12-03: 21,515 canonical verses match a whole KJV slot word for word; most others differ only in where the verse breaks; Ezra-Nehemiah and Daniel need their own book mapping.)
+4. **Translation:** one Greek verse = one Tagalog verse. The AMB-OT translator numbers USFM `\v` with Brenton's own Greek verse number (no position numbers, no `\vp`). Book import must place each `\v` on that row and list any verse with no row.
+5. **Reference columns** (English etc.) only help the translator and are never printed; fill them only where the reference verse is the same verse as the Greek.
+6. **Exports:** USFM, TBM, Timotheos and print keep Brenton's numbering with no gaps. theWord/e-Sword force KJV slots: a Greek verse with no KJV slot is joined onto its neighbour (never left empty); a KJV slot the Greek lacks stays blank, because those formats require one line per KJV verse.
+7. Edmund's existing Rahlfs-layout project stays untouched; the new project is built beside it. Genesis Tagalog and word links carry over where the verse is the same; verses whose break moved go back to the translator to re-cut.
