@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.048 (2026-12-03) - A Project That Cannot Be Opened Shows a Message Instead of Crashing
+### 0. Version 2.0.0.049 (2026-12-03) - A Button Shows or Hides the Chapter Panel
+
+* New: a toolbar button (and View > Show chapter panel) shows or hides the chapter panel on the right, the one with the Source, Destination and Reference tabs. When you hide it, the middle panels use the whole width. The width you dragged the panel to is remembered while it is hidden, so it comes back the same size, and the program also remembers after a restart whether the panel was shown or hidden. Restore panel arrangement shows it again at the default width.
+
+### 0a. Version 2.0.0.048 (2026-12-03) - A Project That Cannot Be Opened Shows a Message Instead of Crashing
 
 * Fixed: when a project could not be opened, or the open project could not be saved and closed first, The Bible Maker stopped with the crash report "unable to open database file". It now says which file could not be opened and why. The project might still be zipped, its folder might not be writable, or its USB or external drive might be disconnected. The program keeps running.
 
