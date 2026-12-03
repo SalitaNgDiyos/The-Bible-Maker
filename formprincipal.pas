@@ -1012,6 +1012,13 @@ end;
 resourcestring
   SOpenProject = 'Open project';
   SProjectFileDoesNotExist = 'The selected project file doesn''t exist:'#13#10'%s';
+  SProjectOpenFailed = 'The project could not be opened:'#13#10'%s'#13#10#13#10'%s'#13#10#13#10 +
+    'Check that the file is unzipped (open the .tbm, or the .tbm.zip through File > Open), ' +
+    'that its folder can be written to (The Bible Maker writes a small journal file next to it), ' +
+    'and that the drive it is on is still connected.';
+  SProjectCloseFailed = 'The current project could not be saved and closed:'#13#10'%s'#13#10#13#10'%s'#13#10#13#10 +
+    'If it is on a USB or external drive, check that the drive is still connected and can be written to. ' +
+    'The other project was not opened.';
   SCloseProject = 'Close project';
   SSaveChanges = 'Would you like to save your changes?';
   SSource = 'source';
@@ -4842,7 +4849,16 @@ begin
     exit;
 
   if CurrentProject <> nil then
+  try
     ActionCloseProjectExecute(nil);
+  except
+    on E: Exception do
+    begin
+      MessageDlg(SOpenProject, Format(SProjectCloseFailed,
+        [CurrentProject.FileName, E.Message]), mtError, [mbOK], 0);
+      exit;
+    end;
+  end;
 
   if (CurrentProject <> nil) or (OpenDialog1.FileName = '(-)') then
     exit;
@@ -8416,8 +8432,19 @@ begin
   CurrentProject.MostrarQtdStrongs := FStrongsCountMode;
   CurrentProject.AutoSave := FAutoSaveEnabled;
 
-  ArrangeApocryphaRows(filename);
-  CurrentProject.OpenProject(filename);
+  try
+    ArrangeApocryphaRows(filename);
+    CurrentProject.OpenProject(filename);
+  except
+    on E: Exception do
+    begin
+      RecordCrashBreadcrumb('Could not open project: ' + filename + ': ' + E.Message);
+      FreeAndNil(CurrentProject);
+      MessageDlg(SOpenProject, Format(SProjectOpenFailed, [filename, E.Message]),
+        mtError, [mbOK], 0);
+      Exit;
+    end;
+  end;
   SetCrashContextProject(filename);
   RecordCrashBreadcrumb('Opened project: ' + ExtractFileName(filename));
   begin

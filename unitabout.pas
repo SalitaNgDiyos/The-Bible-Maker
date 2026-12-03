@@ -117,6 +117,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.048 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Fixed: when a project could not be opened, or the open project could not be saved and closed first, The Bible Maker stopped with the crash report "unable to open database file". It now says which file could not be opened and why. The project might still be zipped, its folder might not be writable, or its USB or external drive might be disconnected. The program keeps running.' + LineEnding +
+  '' + LineEnding +
   'Version 2.0.0.047 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Changed: the LXX (Brenton) verse layout is rebuilt from Brenton''s Greek text (eBible.org''s public-domain Brenton Greek) instead of Brenton''s English. Its 53 books and 28,597 verses are the verses of the Greek, with Brenton''s own numbers and lettered verses, so a project in this layout has no empty Greek verse. For example, Gen 8:4 is now the ark resting, as in the Greek, and 1 Kingdoms 18 has 18:6-8 and 18:12-16, because the Greek has no 18:1-5 or 18:9-11. Each verse''s KJV verse is now found word by word in the tagged LXX Brenton+ module.' + LineEnding +
   '- New: in an LXX (Brenton) project, book import reads USFM and USFX verse numbers as Brenton''s printed labels. So \v 35a and \v 12 land on their own rows. Rahlfs projects keep reading \v as the row position.' + LineEnding +
