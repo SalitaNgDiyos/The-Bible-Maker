@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.059 (2026-12-03) - Drag-and-Drop 4-Panel Rearrangement with Edit Panel Mode Toggle
+### 0. Version 2.0.0.060 (2026-12-03) - Fix VerseMemo Implementation Uses Ordering
+* **Build fix (`VerseMemo.pas`):** Moved `uses unitskins, ui_style, performance_debug;` immediately after `implementation` before `type TVerseEditHistoryBucket` so Linux and Windows builds compile cleanly.
+
+### 0a. Version 2.0.0.059 (2026-12-03) - Drag-and-Drop 4-Panel Rearrangement with Edit Panel Mode Toggle
 * **Edit Panel Mode & Drag-and-Drop Panel Swapping (`formprincipal.pas`):** Added a toggleable Edit Panel Mode (**View -> Rearrange Bible panels (drag & drop)** and a matching toolbar toggle button beside the Chapter Panel button). While enabled, high-contrast drag overlays appear on all 4 Bible panels (Source, Destination, Reference 1, Reference 2) so you can drag any panel onto another to swap their positions cleanly without interfering with normal word-clicking. Custom panel order is saved in `TheBibleMaker.ini` (`leiaute.panel_order`) across restarts and restored to default by **View -> Restore panel arrangement**.
 
 ### 0a. Version 2.0.0.058 (2026-12-03) - Unlimited Edit Mode Undo/Redo (Even After Saving)

@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.060 (64-bit Edition) - 2026-12-03
+- Fixed: Build error in VerseMemo.pas moving implementation uses clause before TVerseEditHistoryBucket.
+
 Version 2.0.0.059 (64-bit Edition) - 2026-12-03
 - Added: Edit Panel Mode toggle (View -> Rearrange Bible panels and toolbar button) for drag-and-drop swapping of the 4 Bible panels between their 4 positions, persisted across restarts.
 
