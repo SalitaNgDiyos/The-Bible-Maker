@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.051 (2026-12-03) - Confirm Pushing Uncommitted GitHub Changes Before Closing
+### 0. Version 2.0.0.052 (2026-12-03) - Fix Active-Verse Revert After Batch Replace & v2.0.0.051 Build Fix
+* **Batch verse replace / import (`Project.pas`):** `ApplyVerseTexts` (and `ClearText`) now invalidate the cached chapter snapshot and reload the active verse views (`AfterVerseScroll`) immediately after returning to the current verse. Previously, the active verse view kept its stale pre-replace text until `SaveProject` ran `BeforeVerseScroll`, which silently wrote the old text back over the newly replaced verse even though the Change Log diff recorded the replacement.
+* **GitHub close-confirmation build fix (`Project.pas`):** Fixed `SaveProjectCore` to read the `Modificado` property instead of an undeclared `FModificado` field.
+* **Tests (`tests/project_apply_verse_texts_log_test.pas`):** Added regression test `ActiveVerseRetainsReplacedTextAfterSave` verifying that replacing the active verse and saving preserves the new text.
+
+### 0a. Version 2.0.0.051 (2026-12-03) - Confirm Pushing Uncommitted GitHub Changes Before Closing
 
 * **Close confirmation for GitHub-linked projects (`formprincipal.pas`, `github_publisher.pas`, `form_github_publish.pas`, `Project.pas`, `destination_slots.pas`):** Tracks per-destination uncommitted changes (`github.has_uncommitted_changes`, swapped automatically between Destination 1 and Destination 2) whenever a linked project is modified or saved, and clears the flag after a successful GitHub commit/publish (or when already up to date). When closing The Bible Maker with uncommitted GitHub changes, a confirmation dialog asks whether to push now (**Yes**), close without pushing (**No**), or cancel closing (**Cancel**).
 * **Tests (`tests/github_book_commit_test.pas`, `tests/destination_slots_test.pas`):** Added regression tests for the close prompt and Destination 1/2 slot swapping of `github.has_uncommitted_changes`.
