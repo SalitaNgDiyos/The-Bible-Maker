@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.061 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Fixed: Linux/Windows build error in VerseMemo.pas ApplySkinColors on the new Undo/Redo toolbar buttons.' + LineEnding + LineEnding +
   'Version 2.0.0.060 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Fixed: Build error in VerseMemo.pas where the implementation uses clause followed the local TVerseEditHistoryBucket type declaration.' + LineEnding + LineEnding +
   'Version 2.0.0.059 (64-bit Edition) - 2026-12-03' + LineEnding +
