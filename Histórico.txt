@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.057 (64-bit Edition) - 2026-12-03
+- Fixed: Build error in v2.0.0.056 exposing OnMouseWheel on the User Guide TMemo controls.
+
 Version 2.0.0.056 (64-bit Edition) - 2026-12-03
 - Added: Zoomable User Guide pages (70% to 220%) via Ctrl+Mouse Wheel, Ctrl++ / Ctrl+- / Ctrl+0, and footer - / 100% / + buttons.
 - Changed: Moved User Guide (Shift+F1) to the top of the main Help menu as Help -> User Guide.
