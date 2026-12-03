@@ -217,6 +217,9 @@ resourcestring
 
 implementation
 
+uses
+  unitskins, ui_style, performance_debug;
+
 type
   TVerseEditHistoryBucket = class
   public
@@ -238,9 +241,6 @@ begin
   States.Free;
   inherited Destroy;
 end;
-
-uses
-  unitskins, ui_style, performance_debug;
 
 function TVerseMemo.GetText: TCaption;
 begin
