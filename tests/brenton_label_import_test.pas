@@ -20,6 +20,7 @@ type
   published
     procedure LabelsResolveToTheirRows;
     procedure LetteredAndSkippedVersesImportOnTheirRows;
+    procedure LastVersesOfGenesis31And35ImportOnTheirRows;
   end;
 
 implementation
@@ -82,6 +83,55 @@ begin
     AssertTrue(Pos('Lettered', T) > 0);
     AssertTrue('2:35 on row 35', S.TryGetText('11,2,35', T));
     AssertEquals(0, Pos('Lettered', T));
+  finally
+    USFMKeepOverflowVerses := OldKeep;
+    USFMVerseLabelResolver := OldResolver;
+    S.Free;
+    L.Free;
+    DeleteFile(FileName);
+  end;
+end;
+
+procedure TBrentonLabelImportTests.LastVersesOfGenesis31And35ImportOnTheirRows;
+var
+  L: TStringList;
+  FileName, Err, T: string;
+  S: TBibleImportSource;
+  OldKeep: Boolean;
+  OldResolver: TUSFMVerseLabelResolver;
+  V: Integer;
+begin
+  FileName := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    Format('brenton_gen_%x.usfm', [GetTickCount64]);
+  L := TStringList.Create;
+  S := TBibleImportSource.Create;
+  OldKeep := USFMKeepOverflowVerses;
+  OldResolver := USFMVerseLabelResolver;
+  try
+    L.Add('\id GEN');
+    L.Add('\c 31');
+    L.Add('\p');
+    for V := 1 to 50 do
+      L.Add(Format('\v %d Talata %d.', [V, V]));
+    L.Add('\v 50a Talata 50a.');
+    L.Add('\v 52 Talata 52.');
+    L.Add('\v 53 Talata 53.');
+    L.Add('\v 54 Huling talata 31.');
+    L.Add('\c 35');
+    L.Add('\p');
+    for V := 1 to 20 do
+      L.Add(Format('\v %d Talata %d.', [V, V]));
+    for V := 22 to 28 do
+      L.Add(Format('\v %d Talata %d.', [V, V]));
+    L.Add('\v 29 Huling talata 35.');
+    L.SaveToFile(FileName);
+    USFMKeepOverflowVerses := True;
+    USFMVerseLabelResolver := @ResolveBrenton;
+    AssertTrue(Err, S.LoadFromFile(FileName, Err));
+    AssertTrue('Gen 31:54 on row 54', S.TryGetText('1,31,54', T));
+    AssertTrue(T, Pos('Huling talata 31', T) > 0);
+    AssertTrue('Gen 35:29 on row 28', S.TryGetText('1,35,28', T));
+    AssertTrue(T, Pos('Huling talata 35', T) > 0);
   finally
     USFMKeepOverflowVerses := OldKeep;
     USFMVerseLabelResolver := OldResolver;
