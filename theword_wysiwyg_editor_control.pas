@@ -157,6 +157,7 @@ type
     function EditTranslatorNote(ANoteId: QWord): Boolean;
     function Undo: Boolean;
     function Redo: Boolean;
+    function ApplyHistoryText(const ARaw: string): Boolean;
     function RejectLastChange: Boolean;
     procedure Cancel;
     procedure AcceptChanges;
@@ -863,7 +864,33 @@ end;
 procedure TTheWordWysiwygEditorControl.RawKeyDown(Sender: TObject;
   var Key: Word; Shift: TShiftState);
 begin
-  if (ssCtrl in Shift) and (Key = VK_S) then
+  if (ssCtrl in Shift) and (Key = VK_Z) and not (ssAlt in Shift) then
+  begin
+    if ssShift in Shift then
+    begin
+      if Assigned(FOnCommand) then
+        FOnCommand(Self, vecRedo)
+      else
+        Redo;
+    end
+    else
+    begin
+      if Assigned(FOnCommand) then
+        FOnCommand(Self, vecUndo)
+      else
+        Undo;
+    end;
+    Key := 0;
+  end
+  else if (ssCtrl in Shift) and (Key = VK_Y) and not (ssAlt in Shift) then
+  begin
+    if Assigned(FOnCommand) then
+      FOnCommand(Self, vecRedo)
+    else
+      Redo;
+    Key := 0;
+  end
+  else if (ssCtrl in Shift) and (Key = VK_S) then
   begin
     if Assigned(FOnCommand) then
       FOnCommand(Self, vecSave);
@@ -1722,8 +1749,16 @@ procedure TTheWordWysiwygEditorControl.DirectCommand(Sender: TObject;
   Command: TVerseEditorCommand);
 begin
   case Command of
-    vecUndo: Undo;
-    vecRedo: Redo;
+    vecUndo:
+      if Assigned(FOnCommand) then
+        FOnCommand(Self, vecUndo)
+      else
+        Undo;
+    vecRedo:
+      if Assigned(FOnCommand) then
+        FOnCommand(Self, vecRedo)
+      else
+        Redo;
     vecItalic: ApplySemantic(twsmItalic);
     vecHtmlBold: ApplySemantic(twsmHtmlBold);
     vecHtmlItalic: ApplySemantic(twsmHtmlItalic);
@@ -2054,6 +2089,30 @@ begin
     RefreshDirectDocument;
     DoContentChanged;
   end;
+end;
+
+function TTheWordWysiwygEditorControl.ApplyHistoryText(const ARaw: string): Boolean;
+var
+  TargetRaw: UnicodeString;
+begin
+  Result := False;
+  if not Assigned(FSession) or not FEditable then
+    Exit;
+  DismissTranslatorNotePreview;
+  ClearPendingFormatting;
+  TargetRaw := UTF8Decode(ARaw);
+  FUpdating := True;
+  try
+    FSession.ReplaceRawText(TargetRaw);
+    FRawEditor.Text := ARaw;
+    RefreshDirectDocument;
+    if not FRawMode then
+      FDirectEditor.SetSelection(Length(FDirectEditor.Text), 0);
+  finally
+    FUpdating := False;
+  end;
+  Result := True;
+  NotifyChanged;
 end;
 
 function TTheWordWysiwygEditorControl.RejectLastChange: Boolean;
