@@ -76,6 +76,7 @@ uses
   project_apply_verse_texts_log_test,
   project_backup_test,
   usfm_rahlfs_overflow_import_test,
+  brenton_label_import_test,
   localization_test,
   ui_identity_test,
   performance_debug_test,

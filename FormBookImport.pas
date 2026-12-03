@@ -2187,15 +2187,39 @@ end;
 { For a project laid out by a non-KJV profile (lxx_rahlfs), USFM/USFX \v N is
   the row position, so verses beyond the KJV length of a chapter must stay
   separate verses (they were joined onto the KJV last verse before). }
+var
+  ImportVersification: TBibleVersification;
+
+{ LXX (Brenton): USFM verse numbers are Brenton's printed labels (35a, and
+  12 where the Greek has no 9-11), so each is turned into its row. Leaves
+  VerseIndex alone when the label is not in the layout. }
+function ResolveImportVerseLabel(BookID, Chapter: Integer;
+  const LabelText: string; var VerseIndex: Integer): Boolean;
+var
+  Index: Integer;
+begin
+  Result := TryParseProfileVerseLabel(ImportVersification, BookID, Chapter,
+    LabelText, Index);
+  if Result then
+    VerseIndex := Index;
+end;
+
 function RunBookImportDialog(AOwner: TComponent; AProject: TProject;
   TextType: TTipoTextoBiblico; const TextName: string; Kind: TBookImportKind;
   out Request: TBookImportRequest): Boolean;
 var
   OldKeep: Boolean;
+  OldResolver: TUSFMVerseLabelResolver;
 begin
   OldKeep := USFMKeepOverflowVerses;
+  OldResolver := USFMVerseLabelResolver;
   USFMKeepOverflowVerses := Assigned(AProject) and
     IsProfileVersification(AProject.Versification);
+  if Assigned(AProject) and (AProject.Versification = bvLXXBrenton) then
+  begin
+    ImportVersification := AProject.Versification;
+    USFMVerseLabelResolver := @ResolveImportVerseLabel;
+  end;
   NoPlaceRefs := TStringList.Create;
   try
     Result := RunBookImportDialogInner(AOwner, AProject, TextType, TextName,
@@ -2203,6 +2227,7 @@ begin
   finally
     FreeAndNil(NoPlaceRefs);
     USFMKeepOverflowVerses := OldKeep;
+    USFMVerseLabelResolver := OldResolver;
   end;
 end;
 
