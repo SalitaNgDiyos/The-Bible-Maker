@@ -2030,9 +2030,9 @@ begin
 
   while MenuItem17.Count > 0 do
     MenuItem17.Remove(MenuItem17.Items[0]);
+  MenuItem17.Add(FNewFeaturesGuideMenuItem);
   MenuItem17.Add(MenuItemGuideMode);
   MenuItem17.Add(MenuItemKeyboardShortcuts);
-  MenuItem17.Add(FNewFeaturesGuideMenuItem);
   FHelpMenuSeparator := TMenuItem.Create(MainMenu1);
   FHelpMenuSeparator.Caption := '-';
   MenuItem17.Add(FHelpMenuSeparator);
