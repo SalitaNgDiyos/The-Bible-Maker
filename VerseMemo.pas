@@ -1276,22 +1276,24 @@ begin
   end;
   if Assigned(FUndoButton) then
   begin
-    FUndoButton.Color := UIButtonBgColor;
     FUndoButton.Font.Color := {$IFDEF WINDOWS}UITextColor{$ELSE}clDefault{$ENDIF};
     if CanHookHandles and FUndoButton.HandleAllocated then
     begin
       ApplyDarkModeToControl(FUndoButton, CurrentSkin.IsDark);
+      {$IFDEF WINDOWS}
       HookButtonControl(FUndoButton);
+      {$ENDIF}
     end;
   end;
   if Assigned(FRedoButton) then
   begin
-    FRedoButton.Color := UIButtonBgColor;
     FRedoButton.Font.Color := {$IFDEF WINDOWS}UITextColor{$ELSE}clDefault{$ENDIF};
     if CanHookHandles and FRedoButton.HandleAllocated then
     begin
       ApplyDarkModeToControl(FRedoButton, CurrentSkin.IsDark);
+      {$IFDEF WINDOWS}
       HookButtonControl(FRedoButton);
+      {$ENDIF}
     end;
   end;
   if Assigned(FSaveButton) then
