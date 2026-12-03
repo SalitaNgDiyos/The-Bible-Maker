@@ -3927,6 +3927,19 @@ begin
       FScrollEventsEnabled := OriginalScrollEventsEnabled;
       FExportando := OriginalExporting;
     end;
+    if Result > 0 then
+    begin
+      InvalidateChapterSnapshot;
+      if OriginalScrollEventsEnabled then
+      begin
+        FExportando := True;
+        try
+          AfterVerseScroll(nil);
+        finally
+          FExportando := OriginalExporting;
+        end;
+      end;
+    end;
     UpdateTree;
   finally
     Wanted.Free;
@@ -6475,7 +6488,7 @@ begin
         Exit(False);
     end;
   end;
-  if FModificado and (Trim(GetInfo('github.repo_url')) <> '') then
+  if Modificado and (Trim(GetInfo('github.repo_url')) <> '') then
     SetInfo('github.has_uncommitted_changes', '1');
   FConfig.StageMarkerForCommit(ID);
   MigrateLegacyAISettings(FConfig);
@@ -8647,6 +8660,9 @@ begin
     finally
       FinishScrollingSession;
     end;
+    InvalidateChapterSnapshot;
+    if FScrollEventsEnabled then
+      AfterVerseScroll(nil);
     if texto in [tbOrigem, tbDestino] then
     begin
       RebuildAssociationMemory(nil);

@@ -34,6 +34,7 @@ type
     procedure WithLastApplyChangesAppendsTheBlockAfterTheBaseText;
     procedure StoredDetailsRoundTripThroughTheChangeLog;
     procedure LongDetailsAreNotTruncatedWhenReadBack;
+    procedure ActiveVerseRetainsReplacedTextAfterSave;
   end;
 
 implementation
@@ -220,6 +221,38 @@ begin
   AssertTrue(RecordProjectChange(FDatabaseFile, 'Replace', 'Replaced', Long, Err));
   Entries := LoadProjectChangeLog(FDatabaseFile);
   AssertEquals('every character comes back', Length(Long), Length(Entries[0].Details));
+end;
+
+procedure TProjectApplyVerseTextsLogTests.ActiveVerseRetainsReplacedTextAfterSave;
+var
+  Refs, Texts: TStringList;
+  Err: string;
+begin
+  OpenFixtureProject;
+  Refs := TStringList.Create;
+  Texts := TStringList.Create;
+  try
+    Refs.CommaText := '"40,1,1"';
+    Texts.Add('Old active verse text');
+    AssertEquals(1, FProject.ApplyVerseTexts(Refs, Texts, tbDestino, False, nil, Err));
+    AssertEquals('', Err);
+    FProject.SaveProject;
+    FProject.RefreshUI;
+    AssertEquals('Old active verse text', FProject.GetPlainVerseText(tbDestino));
+
+    Texts[0] := 'Updated active verse text with Eval';
+    AssertEquals(1, FProject.ApplyVerseTexts(Refs, Texts, tbDestino, False, nil, Err));
+    AssertEquals('', Err);
+    FProject.SaveProject;
+    AssertEquals('Updated active verse text with Eval',
+      FProject.GetPlainVerseText(tbDestino));
+    FProject.RefreshUI;
+    AssertEquals('Updated active verse text with Eval',
+      FProject.GetPlainVerseText(tbDestino));
+  finally
+    Texts.Free;
+    Refs.Free;
+  end;
 end;
 
 initialization

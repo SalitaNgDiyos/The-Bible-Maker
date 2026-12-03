@@ -3,6 +3,10 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.052 (64-bit Edition) - 2026-12-03
+- Fixed: Batch verse replacement (Add/Replace Books, Find & Replace) no longer reverts the currently open verse back to its old text on Save while showing the new text in the Change Log diff.
+- Fixed: Build error in v2.0.0.051 when marking uncommitted GitHub changes on Save.
+
 Version 2.0.0.051 (64-bit Edition) - 2026-12-03
 - Added: Confirmation prompt before closing The Bible Maker when a GitHub-linked project has uncommitted changes since the last GitHub commit or publish (Yes = Push to GitHub now, No = Close without pushing, Cancel = Stay open; tracked separately for Destination 1 and Destination 2).
 
