@@ -57,6 +57,11 @@ type
     property OnMouseWheel;
   end;
 
+  TGuidePaintBox = class(TPaintBox)
+  published
+    property OnMouseWheel;
+  end;
+
   { TFormUserGuide }
 
   TFormUserGuide = class(TForm)
@@ -68,7 +73,7 @@ type
     pbSidebar: TPaintBox;
     pnlContent: TPanel;
     pnlIllust: TPanel;
-    pbIllust: TPaintBox;
+    pbIllust: TGuidePaintBox;
     memoGuide: TGuideMemo;
     pnlFooter: TPanel;
     btnPrev: TButton;
@@ -134,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.058 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Added: Unlimited Undo and Redo inside Edit Mode (even after saving or reopening a verse), with Undo and Redo buttons right next to the Save button and Ctrl+Z / Ctrl+Y shortcuts in both WYSIWYG and Raw modes.' + LineEnding + LineEnding +
   'Version 2.0.0.057 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Fixed: Build error in v2.0.0.056 exposing OnMouseWheel on the User Guide TMemo controls.' + LineEnding + LineEnding +
   'Version 2.0.0.056 (64-bit Edition) - 2026-12-03' + LineEnding +
@@ -1661,7 +1668,7 @@ begin
   pnlIllust.BorderStyle := bsNone;
   pnlIllust.BorderSpacing.Bottom := 6;
 
-  pbIllust := TPaintBox.Create(pnlIllust);
+  pbIllust := TGuidePaintBox.Create(pnlIllust);
   pbIllust.Parent := pnlIllust;
   pbIllust.Align := alClient;
   pbIllust.OnPaint := @PbIllustPaint;

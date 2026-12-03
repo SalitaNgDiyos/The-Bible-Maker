@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.057 (2026-12-03) - Fix v2.0.0.056 Build Error on User Guide Memo Mouse Wheel
+### 0. Version 2.0.0.058 (2026-12-03) - Unlimited Edit Mode Undo/Redo (Even After Saving)
+* **Unlimited Edit Mode Undo/Redo (`VerseMemo.pas`, `theword_wysiwyg_editor_control.pas`):** Added unlimited per-verse, per-panel undo/redo history that persists across saves, editor close/reopen, and WYSIWYG/Raw mode switches. Added **Undo** and **Redo** buttons directly beside **Save** in the edit toolbar, wired to **Ctrl+Z** and **Ctrl+Y** (and **Ctrl+Shift+Z**) in both WYSIWYG and Raw modes.
+
+### 0a. Version 2.0.0.057 (2026-12-03) - Fix v2.0.0.056 Build Error on User Guide Memo Mouse Wheel
 * **Build fix (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Exposed `OnMouseWheel` via a `TMemo` subclass (`TGuideMemo` / `TSimpleGuideMemo`) and added `Types` to `uses` so Ctrl+Mouse Wheel zooming compiles cleanly on Linux and Windows.
 
 ### 0a. Version 2.0.0.056 (2026-12-03) - Zoomable User Guide & Top-Level Help Menu Placement

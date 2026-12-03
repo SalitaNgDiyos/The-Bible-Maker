@@ -32,8 +32,12 @@ type
     FToolbarPanel: TPanel;
     FModeLabel: TLabel;
     FStatusLabel: TLabel;
+    FUndoButton: TButton;
+    FRedoButton: TButton;
     FSaveButton: TButton;
     FCancelButton: TButton;
+    FHistoryBuckets: TStringList;
+    FApplyingHistory: Boolean;
     FAddedWordsButton: TSpeedButton;
     FJesusWordsButton: TSpeedButton;
     FOldTestamentQuoteButton: TSpeedButton;
@@ -99,6 +103,16 @@ type
     procedure RestoreFocusAfterClose;
     procedure SaveAndClose;
     procedure SaveButtonClick(Sender: TObject);
+    procedure UndoButtonClick(Sender: TObject);
+    procedure RedoButtonClick(Sender: TObject);
+    function BuildActiveHistoryKey: string;
+    function GetOrCreateHistoryBucket(const AKey: string): TObject;
+    procedure SyncHistoryForActiveVerse(const ARawText: string);
+    procedure RecordHistoryState(const ARawText: string);
+    function CanUndoHistory: Boolean;
+    function CanRedoHistory: Boolean;
+    procedure PerformUndo;
+    procedure PerformRedo;
     procedure ShowSaveError(const AMessage: string);
     procedure ToggleRawMode(Sender: TObject);
     procedure ToolbarResize(Sender: TObject);
@@ -142,6 +156,10 @@ resourcestring
   SEditModeSaved = 'No changes';
   SEditModeModified = 'Unsaved changes';
   SProtectedRegions = 'Protected ONT objects';
+  SUndoEditButton = 'Undo';
+  SUndoEditHint = 'Undo last edit (Ctrl+Z) - works even after saving';
+  SRedoEditButton = 'Redo';
+  SRedoEditHint = 'Redo edit (Ctrl+Y) - works even after saving';
   SSaveEditButton = 'Save';
   SSaveEditHint = 'Save verse text and close the editor';
   SCancelEditButton = 'Cancel';
@@ -199,6 +217,28 @@ resourcestring
 
 implementation
 
+type
+  TVerseEditHistoryBucket = class
+  public
+    States: TStringList;
+    CurrentIndex: Integer;
+    constructor Create;
+    destructor Destroy; override;
+  end;
+
+constructor TVerseEditHistoryBucket.Create;
+begin
+  inherited Create;
+  States := TStringList.Create;
+  CurrentIndex := -1;
+end;
+
+destructor TVerseEditHistoryBucket.Destroy;
+begin
+  States.Free;
+  inherited Destroy;
+end;
+
 uses
   unitskins, ui_style, performance_debug;
 
@@ -239,6 +279,8 @@ procedure TVerseMemo.EditorChanged(Sender: TTheWordWysiwygEditorControl);
 begin
   if FActivating or IsTransitioning or not FEditor.Visible then
     Exit;
+  if not FApplyingHistory then
+    RecordHistoryState(FEditor.Text);
   FSaveErrorActive := False;
   FModified := FEditor.Modified;
   UpdateEditorState;
@@ -260,6 +302,8 @@ begin
   if IsTransitioning then
     Exit;
   case ACommand of
+    vecUndo: PerformUndo;
+    vecRedo: PerformRedo;
     vecSave: SaveAndClose;
     vecCancel: DiscardEdit;
   end;
@@ -428,7 +472,7 @@ const
   ButtonRowHeight = 38;
   ErrorRowHeight = 24;
 var
-  X, RightEdge, ButtonHeight, ButtonTop, SaveWidth, CancelWidth, ModeWidth,
+  X, RightEdge, ButtonHeight, ButtonTop, UndoWidth, RedoWidth, SaveWidth, CancelWidth, ModeWidth,
     ActionButtonTop, ErrorTop, StatusLeft, StatusTop, StatusWidth: Integer;
   ActionsWrapped: Boolean;
   LayoutKey: string;
@@ -451,6 +495,8 @@ begin
   FToolbarPanel.Canvas.Font.Assign(FToolbarPanel.Font);
   ButtonHeight := Max(26, FToolbarPanel.Canvas.TextHeight('Hg') + 10);
   ButtonTop := (ButtonRowHeight - ButtonHeight) div 2;
+  UndoWidth := Max(56, FToolbarPanel.Canvas.TextWidth(FUndoButton.Caption) + 20);
+  RedoWidth := Max(56, FToolbarPanel.Canvas.TextWidth(FRedoButton.Caption) + 20);
   SaveWidth := Max(72, FToolbarPanel.Canvas.TextWidth(FSaveButton.Caption) + 26);
   CancelWidth := Max(72,
     FToolbarPanel.Canvas.TextWidth(FCancelButton.Caption) + 26);
@@ -510,7 +556,7 @@ begin
     the formatting controls consume their reserved area. This preserves every
     command at narrow widths instead of allowing Raw to slide under Save. }
   RightEdge := FToolbarPanel.ClientWidth - Margin - CancelWidth - Gap -
-    SaveWidth - Gap;
+    SaveWidth - Gap - RedoWidth - Gap - UndoWidth - Gap;
   ActionsWrapped := X + RawModeButtonWidth > RightEdge;
   if ActionsWrapped then
   begin
@@ -536,6 +582,12 @@ begin
   FSaveButton.SetBounds(RightEdge - SaveWidth, ActionButtonTop,
     SaveWidth, ButtonHeight);
   Dec(RightEdge, SaveWidth + Gap);
+  FRedoButton.SetBounds(RightEdge - RedoWidth, ActionButtonTop,
+    RedoWidth, ButtonHeight);
+  Dec(RightEdge, RedoWidth + Gap);
+  FUndoButton.SetBounds(RightEdge - UndoWidth, ActionButtonTop,
+    UndoWidth, ButtonHeight);
+  Dec(RightEdge, UndoWidth + Gap);
 
   if ActionsWrapped then
     X := Margin;
@@ -565,6 +617,10 @@ var
   ColorBoxStyle: TColorBoxStyle;
 begin
   FModeLabel.Caption := SEditModeTitle;
+  FUndoButton.Caption := SUndoEditButton;
+  FUndoButton.Hint := SUndoEditHint;
+  FRedoButton.Caption := SRedoEditButton;
+  FRedoButton.Hint := SRedoEditHint;
   FSaveButton.Caption := SSaveEditButton;
   FSaveButton.Hint := SSaveEditHint;
   FCancelButton.Caption := SCancelEditButton;
@@ -695,6 +751,178 @@ begin
   SaveAndClose;
 end;
 
+procedure TVerseMemo.UndoButtonClick(Sender: TObject);
+begin
+  if Sender = nil then ;
+  PerformUndo;
+end;
+
+procedure TVerseMemo.RedoButtonClick(Sender: TObject);
+begin
+  if Sender = nil then ;
+  PerformRedo;
+end;
+
+function TVerseMemo.BuildActiveHistoryKey: string;
+begin
+  if not Assigned(FVerse) then
+    Exit('');
+  Result := FVerse.ReferenceID + '|' + IntToStr(PtrUInt(FVerse));
+end;
+
+function TVerseMemo.GetOrCreateHistoryBucket(const AKey: string): TObject;
+var
+  Idx: Integer;
+  Bucket: TVerseEditHistoryBucket;
+begin
+  Result := nil;
+  if (AKey = '') or not Assigned(FHistoryBuckets) then
+    Exit;
+  Idx := FHistoryBuckets.IndexOf(AKey);
+  if Idx >= 0 then
+    Exit(FHistoryBuckets.Objects[Idx]);
+  Bucket := TVerseEditHistoryBucket.Create;
+  FHistoryBuckets.AddObject(AKey, Bucket);
+  Result := Bucket;
+end;
+
+procedure TVerseMemo.SyncHistoryForActiveVerse(const ARawText: string);
+var
+  Key: string;
+  Bucket: TVerseEditHistoryBucket;
+begin
+  Key := BuildActiveHistoryKey;
+  if Key = '' then
+    Exit;
+  Bucket := TVerseEditHistoryBucket(GetOrCreateHistoryBucket(Key));
+  if not Assigned(Bucket) then
+    Exit;
+  if Bucket.States.Count = 0 then
+  begin
+    Bucket.States.Add(ARawText);
+    Bucket.CurrentIndex := 0;
+  end
+  else if (Bucket.CurrentIndex < 0) or (Bucket.CurrentIndex >= Bucket.States.Count) then
+  begin
+    Bucket.CurrentIndex := Bucket.States.Count - 1;
+    if Bucket.States[Bucket.CurrentIndex] <> ARawText then
+    begin
+      Bucket.States.Add(ARawText);
+      Bucket.CurrentIndex := Bucket.States.Count - 1;
+    end;
+  end
+  else if Bucket.States[Bucket.CurrentIndex] <> ARawText then
+  begin
+    while Bucket.States.Count > Bucket.CurrentIndex + 1 do
+      Bucket.States.Delete(Bucket.States.Count - 1);
+    Bucket.States.Add(ARawText);
+    Bucket.CurrentIndex := Bucket.States.Count - 1;
+  end;
+end;
+
+procedure TVerseMemo.RecordHistoryState(const ARawText: string);
+var
+  Key: string;
+  Bucket: TVerseEditHistoryBucket;
+begin
+  Key := BuildActiveHistoryKey;
+  if Key = '' then
+    Exit;
+  Bucket := TVerseEditHistoryBucket(GetOrCreateHistoryBucket(Key));
+  if not Assigned(Bucket) then
+    Exit;
+  if (Bucket.CurrentIndex >= 0) and (Bucket.CurrentIndex < Bucket.States.Count) and
+     (Bucket.States[Bucket.CurrentIndex] = ARawText) then
+    Exit;
+  while Bucket.States.Count > Bucket.CurrentIndex + 1 do
+    Bucket.States.Delete(Bucket.States.Count - 1);
+  Bucket.States.Add(ARawText);
+  Bucket.CurrentIndex := Bucket.States.Count - 1;
+end;
+
+function TVerseMemo.CanUndoHistory: Boolean;
+var
+  Idx: Integer;
+  Bucket: TVerseEditHistoryBucket;
+begin
+  Result := False;
+  if not Assigned(FHistoryBuckets) then
+    Exit;
+  Idx := FHistoryBuckets.IndexOf(BuildActiveHistoryKey);
+  if Idx < 0 then
+    Exit;
+  Bucket := TVerseEditHistoryBucket(FHistoryBuckets.Objects[Idx]);
+  Result := Assigned(Bucket) and (Bucket.CurrentIndex > 0);
+end;
+
+function TVerseMemo.CanRedoHistory: Boolean;
+var
+  Idx: Integer;
+  Bucket: TVerseEditHistoryBucket;
+begin
+  Result := False;
+  if not Assigned(FHistoryBuckets) then
+    Exit;
+  Idx := FHistoryBuckets.IndexOf(BuildActiveHistoryKey);
+  if Idx < 0 then
+    Exit;
+  Bucket := TVerseEditHistoryBucket(FHistoryBuckets.Objects[Idx]);
+  Result := Assigned(Bucket) and (Bucket.CurrentIndex >= 0) and
+    (Bucket.CurrentIndex < Bucket.States.Count - 1);
+end;
+
+procedure TVerseMemo.PerformUndo;
+var
+  Idx: Integer;
+  Bucket: TVerseEditHistoryBucket;
+begin
+  if IsTransitioning or not Assigned(FEditor) or not FEditor.Editable then
+    Exit;
+  RecordHistoryState(FEditor.Text);
+  Idx := FHistoryBuckets.IndexOf(BuildActiveHistoryKey);
+  if Idx < 0 then
+    Exit;
+  Bucket := TVerseEditHistoryBucket(FHistoryBuckets.Objects[Idx]);
+  if not Assigned(Bucket) or (Bucket.CurrentIndex <= 0) then
+    Exit;
+  Dec(Bucket.CurrentIndex);
+  FApplyingHistory := True;
+  try
+    FEditor.ApplyHistoryText(Bucket.States[Bucket.CurrentIndex]);
+  finally
+    FApplyingHistory := False;
+  end;
+  FModified := FEditor.Modified;
+  UpdateEditorState;
+  FEditor.FocusEditor;
+end;
+
+procedure TVerseMemo.PerformRedo;
+var
+  Idx: Integer;
+  Bucket: TVerseEditHistoryBucket;
+begin
+  if IsTransitioning or not Assigned(FEditor) or not FEditor.Editable then
+    Exit;
+  Idx := FHistoryBuckets.IndexOf(BuildActiveHistoryKey);
+  if Idx < 0 then
+    Exit;
+  Bucket := TVerseEditHistoryBucket(FHistoryBuckets.Objects[Idx]);
+  if not Assigned(Bucket) or (Bucket.CurrentIndex < 0) or
+     (Bucket.CurrentIndex >= Bucket.States.Count - 1) then
+    Exit;
+  Inc(Bucket.CurrentIndex);
+  FApplyingHistory := True;
+  try
+    FEditor.ApplyHistoryText(Bucket.States[Bucket.CurrentIndex]);
+  finally
+    FApplyingHistory := False;
+  end;
+  FModified := FEditor.Modified;
+  UpdateEditorState;
+  FEditor.FocusEditor;
+end;
+
 procedure TVerseMemo.ShowSaveError(const AMessage: string);
 begin
   { Restore keyboard/IME focus before publishing the error. Focus changes can
@@ -795,6 +1023,10 @@ begin
     FRawModeButton.Caption := SVisualModeButton
   else
     FRawModeButton.Caption := SRawModeButton;
+  if Assigned(FUndoButton) then
+    FUndoButton.Enabled := FEditor.Editable and CanUndoHistory;
+  if Assigned(FRedoButton) then
+    FRedoButton.Enabled := FEditor.Editable and CanRedoHistory;
   LayoutEditorToolbar;
 end;
 
@@ -947,6 +1179,10 @@ begin
   FTranslatorNoteButton.Font.Style := [fsItalic];
   FRawModeButton := NewToolbarButton(SRawModeButton,
     SRawModeHint, @ToggleRawMode);
+  FUndoButton := NewToolbarButton(SUndoEditButton,
+    SUndoEditHint, @UndoButtonClick);
+  FRedoButton := NewToolbarButton(SRedoEditButton,
+    SRedoEditHint, @RedoButtonClick);
   FSaveButton := NewToolbarButton(SSaveEditButton,
     SSaveEditHint, @SaveButtonClick);
   FCancelButton := NewToolbarButton(SCancelEditButton,
@@ -961,6 +1197,9 @@ begin
   FEditor.OnSelectionChanged := @EditorSelectionChanged;
   FEditor.OnCommand := @EditorCommand;
 
+  FHistoryBuckets := TStringList.Create;
+  FHistoryBuckets.OwnsObjects := True;
+  FApplyingHistory := False;
   FActivating := False;
   FModified := False;
   FSaveErrorActive := False;
@@ -1035,6 +1274,26 @@ begin
       {$ENDIF}
     end;
   end;
+  if Assigned(FUndoButton) then
+  begin
+    FUndoButton.Color := UIButtonBgColor;
+    FUndoButton.Font.Color := {$IFDEF WINDOWS}UITextColor{$ELSE}clDefault{$ENDIF};
+    if CanHookHandles and FUndoButton.HandleAllocated then
+    begin
+      ApplyDarkModeToControl(FUndoButton, CurrentSkin.IsDark);
+      HookButtonControl(FUndoButton);
+    end;
+  end;
+  if Assigned(FRedoButton) then
+  begin
+    FRedoButton.Color := UIButtonBgColor;
+    FRedoButton.Font.Color := {$IFDEF WINDOWS}UITextColor{$ELSE}clDefault{$ENDIF};
+    if CanHookHandles and FRedoButton.HandleAllocated then
+    begin
+      ApplyDarkModeToControl(FRedoButton, CurrentSkin.IsDark);
+      HookButtonControl(FRedoButton);
+    end;
+  end;
   if Assigned(FSaveButton) then
   begin
     { GTK draws push buttons with the light system theme, so a skin's
@@ -1086,6 +1345,7 @@ begin
   FEditor.Parent := nil;
   FEditor.Free;
   FEditorPanel.Free;
+  FreeAndNil(FHistoryBuckets);
   inherited Destroy;
 end;
 
@@ -1173,6 +1433,7 @@ begin
     FEditor.Editable := not Verse.ReadOnly;
     FEditor.LoadVerseContext(Verse.XML, Verse.BaseDirection, Verse.Font,
       Verse.TokenizerVersion, AAutomaticNoteStart);
+    SyncHistoryForActiveVerse(FEditor.Text);
     ApplySkinColors;
     if AStartInRawMode or (FEditor.Capability = twlcRawOnly) then
       FEditor.RawMode := True;
@@ -1286,6 +1547,7 @@ begin
           Exit(False);
         end;
       end;
+      RecordHistoryState(FEditor.Text);
       FEditor.AcceptChanges;
     end;
   finally
@@ -1382,6 +1644,7 @@ begin
       FTransitionTargetReferenceID := Verse.ReferenceID;
       FEditor.LoadVerseContext(Verse.XML, Verse.BaseDirection, Verse.Font,
         Verse.TokenizerVersion, AAutomaticNoteStart);
+      SyncHistoryForActiveVerse(FEditor.Text);
       ApplySkinColors;
       FTransitionTargetRawMode := FEditor.Capability = twlcRawOnly;
 
