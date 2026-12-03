@@ -373,6 +373,11 @@ type
     FStripTimer: TTimer;
     FActionNewFeaturesGuide: TAction;
     FNewFeaturesGuideMenuItem: TMenuItem;
+    FActionToggleChapterPanel: TAction;
+    FChapterPanelMenuItem: TMenuItem;
+    FChapterPanelSeparator: TToolButton;
+    FChapterPanelToolButton: TToolButton;
+    FChapterPanelWidth: Integer;
     FTreeDragNode: TTreeNode;
     FTreeDropNode: TTreeNode;
     FTreeDropMode: TNodeAttachMode;
@@ -536,6 +541,8 @@ type
     procedure StatusBarBoundsChanged(Sender: TObject);
     procedure LayoutVersePanelLabels;
     procedure ResetMainLayout;
+    procedure SetChapterPanelVisible(AVisible: Boolean);
+    procedure ActionToggleChapterPanelExecute(Sender: TObject);
     procedure SetGuideModeEnabled(AEnabled: Boolean);
     procedure SplitterMoved(Sender: TObject);
     procedure ToolBarResize(Sender: TObject);
@@ -743,6 +750,8 @@ resourcestring
   SHeaderUnsavedChanges = 'Unsaved changes';
   SResetLayoutMenu = '&Restore panel arrangement';
   SResetLayoutHint = 'Restore the default panel layout';
+  SToggleChapterPanelMenu = 'Show &chapter panel';
+  SToggleChapterPanelHint = 'Show or hide the chapter panel (Source, Destination, Reference)';
   SProjectMenu = '&Project';
   SEditMenu = '&Edit';
   SNavigationMenu = '&Navigation';
@@ -1578,6 +1587,21 @@ begin
   FCommitBookToolButton.Enabled := Assigned(CurrentProject);
   FCommitBookToolButton.OnClick := @CommitBookGitHubClick;
 
+  FChapterPanelSeparator := TToolButton.Create(ToolBar1);
+  FChapterPanelSeparator.Parent := ToolBar1;
+  FChapterPanelSeparator.Left := FCommitBookToolButton.Left + FCommitBookToolButton.Width;
+  FChapterPanelSeparator.Top := FCommitBookToolButton.Top;
+  FChapterPanelSeparator.Style := tbsSeparator;
+  FChapterPanelSeparator.Width := UIScale(Self, 8);
+
+  FChapterPanelToolButton := TToolButton.Create(ToolBar1);
+  FChapterPanelToolButton.Parent := ToolBar1;
+  FChapterPanelToolButton.Left := FChapterPanelSeparator.Left + FChapterPanelSeparator.Width;
+  FChapterPanelToolButton.Top := FCommitBookToolButton.Top;
+  FChapterPanelToolButton.Style := tbsCheck;
+  FChapterPanelToolButton.Action := FActionToggleChapterPanel;
+  FChapterPanelToolButton.ShowHint := True;
+
   ToolBar1.List := False;
   ToolBar1.ShowCaptions := False;
   for ButtonIndex := 0 to ToolBar1.ButtonCount - 1 do
@@ -1666,6 +1690,7 @@ begin
   AssignIcon(ActionVaccumProject, aiDatabaseVacuum);
   AssignIcon(ActionKeyboardShortcuts, aiKeyboardShortcuts);
   AssignIcon(ActionResetLayout, aiLayoutReset);
+  AssignIcon(FActionToggleChapterPanel, aiTabReference);
   AssignIcon(ActionGuideMode, aiGuideMode);
   AssignIcon(ActionLlmOptions, aiLlmOptions);
   AssignIcon(FActionPreferences, aiPreferences);
@@ -1751,6 +1776,7 @@ begin
   FDockPopupLeftMenuItem.Checked := FDockPopupLeftEnabled;
   FDockPopupLeftMenuItem.OnClick := @DockPopupLeftMenuItemClick;
   MenuItem20.Add(FDockPopupLeftMenuItem);
+  MenuItem20.Add(FChapterPanelMenuItem);
   FViewMenuSeparator := TMenuItem.Create(MainMenu1);
   FViewMenuSeparator.Caption := '-';
   MenuItem20.Add(FViewMenuSeparator);
@@ -4793,7 +4819,10 @@ begin
   MinCommentsHeight := UIScale(Self, 80);
   MinVerseHeight := UIScale(Self, 42);
   NavigationPanel.Width := DefaultTreeWidth;
+  if not ContextPanel.Visible then
+    SetChapterPanelVisible(True);
   ContextPanel.Width := Min(DefaultContextWidth, Max(UIScale(Self, 180), Panel1.ClientWidth div 2));
+  FChapterPanelWidth := ContextPanel.Width;
   BottomPanel.Visible := False;
   Splitter5.Visible := False;
 
@@ -5851,6 +5880,45 @@ begin
   ResetMainLayout;
 end;
 
+{ Shows or hides the chapter panel (Source/Destination/Reference tabs on the
+  right). The width the user dragged it to is remembered while it is hidden and
+  restored when it comes back, also after restarting the program. }
+procedure TMainForm.SetChapterPanelVisible(AVisible: Boolean);
+var
+  MaxWidth: Integer;
+begin
+  if AVisible <> ContextPanel.Visible then
+  begin
+    if AVisible then
+    begin
+      if FChapterPanelWidth > 0 then
+      begin
+        MaxWidth := Max(UIScale(Self, 180),
+          Panel1.ClientWidth - NavigationPanel.Width - UIScale(Self, 200));
+        ContextPanel.Width := Min(FChapterPanelWidth, MaxWidth);
+      end;
+      ContextPanel.Visible := True;
+      Splitter6.Visible := True;
+    end
+    else
+    begin
+      FChapterPanelWidth := ContextPanel.Width;
+      Splitter6.Visible := False;
+      ContextPanel.Visible := False;
+    end;
+  end;
+  if Assigned(FActionToggleChapterPanel) then
+    FActionToggleChapterPanel.Checked := ContextPanel.Visible;
+  LayoutVersePanelLabels;
+  if AVisible and Assigned(CurrentProject) and Assigned(FChapterView) then
+    FChapterView.LoadChapter;
+end;
+
+procedure TMainForm.ActionToggleChapterPanelExecute(Sender: TObject);
+begin
+  SetChapterPanelVisible(not ContextPanel.Visible);
+end;
+
 procedure TMainForm.ActionRollbackCurrentVerseExecute(Sender: TObject);
 begin
   if CurrentProject = nil then
@@ -6257,6 +6325,14 @@ begin
   MenuItemResetLayout := TMenuItem.Create(MainMenu1);
   MenuItemResetLayout.Action := ActionResetLayout;
 
+  FActionToggleChapterPanel := TAction.Create(ActionList1);
+  FActionToggleChapterPanel.Caption := SToggleChapterPanelMenu;
+  FActionToggleChapterPanel.Hint := SToggleChapterPanelHint;
+  FActionToggleChapterPanel.Checked := True;
+  FActionToggleChapterPanel.OnExecute := @ActionToggleChapterPanelExecute;
+  FChapterPanelMenuItem := TMenuItem.Create(MainMenu1);
+  FChapterPanelMenuItem.Action := FActionToggleChapterPanel;
+
   ActionGuideMode := TAction.Create(ActionList1);
   ActionGuideMode.Caption := SGuideModeMenu;
   ActionGuideMode.Hint := SGuideModeHint;
@@ -6357,7 +6433,11 @@ begin
   opts.WriteInteger('leiaute', 'principal.splitter3.topo', Splitter3.Top);
   opts.WriteInteger('leiaute', 'principal.splitter4.topo', Splitter4.Top);
   opts.WriteInteger('leiaute', 'principal.panel3.height', BottomPanel.Height);
-  opts.WriteInteger('leiaute', 'principal.contextpanel.width', ContextPanel.Width);
+  if ContextPanel.Visible or (FChapterPanelWidth <= 0) then
+    opts.WriteInteger('leiaute', 'principal.contextpanel.width', ContextPanel.Width)
+  else
+    opts.WriteInteger('leiaute', 'principal.contextpanel.width', FChapterPanelWidth);
+  opts.WriteBool('leiaute', 'principal.contextpanel.visible', ContextPanel.Visible);
   opts.WriteInteger('leiaute', 'principal.chapterview.font.size', FChapterView.FontSize);
   opts.WriteString('leiaute', 'principal.chapterview.font.name', FChapterView.FontName);
   WriteTranslationMemoryPreviewFontSize(opts,
@@ -6465,6 +6545,9 @@ begin
   BottomPanel.Visible := False;
   Splitter5.Visible := False;
   ContextPanel.Width := opts.ReadInteger('leiaute', 'principal.contextpanel.width', ContextPanel.Width);
+  FChapterPanelWidth := ContextPanel.Width;
+  if not opts.ReadBool('leiaute', 'principal.contextpanel.visible', True) then
+    SetChapterPanelVisible(False);
   LayoutVersePanelLabels;
 
   if (ParamCount > 0) and
@@ -8287,6 +8370,11 @@ begin
   begin
     ActionResetLayout.Caption := SResetLayoutMenu;
     ActionResetLayout.Hint := SResetLayoutHint;
+  end;
+  if Assigned(FActionToggleChapterPanel) then
+  begin
+    FActionToggleChapterPanel.Caption := SToggleChapterPanelMenu;
+    FActionToggleChapterPanel.Hint := SToggleChapterPanelHint;
   end;
   if Assigned(ActionTheWordHighlighterColors) then
     ActionTheWordHighlighterColors.Caption := STheWordEditorAppearance;
