@@ -21,6 +21,7 @@ type
     procedure TestMergePlainDestinationTextPreservesUntouchedAndOrdersNew;
     procedure TestDescribeCustomRefsTargetBookPathsAutoRouting;
     procedure TestLXXRahlfsVersificationCommitFormattingParsingAndMerge;
+    procedure TestCloseUncommittedGitHubPromptFormatting;
   end;
 
 implementation
@@ -200,6 +201,16 @@ begin
     'Sir Prologue:2 Inserted prologue line.' + #10 +
     'Sir 1:1 All wisdom is from the Lord.' + #10,
     Merged);
+end;
+
+procedure TGitHubBookCommitTest.TestCloseUncommittedGitHubPromptFormatting;
+var
+  Prompt: string;
+begin
+  Prompt := BuildCloseUncommittedGitHubPrompt('SalitaNgDiyos/Ang-Malayang-Biblia-Translation');
+  AssertTrue(Pos('SalitaNgDiyos/Ang-Malayang-Biblia-Translation', Prompt) > 0);
+  AssertTrue(Pos('Push to GitHub now', Prompt) > 0);
+  AssertTrue(Pos('Close without pushing', Prompt) > 0);
 end;
 
 initialization

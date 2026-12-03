@@ -6475,6 +6475,8 @@ begin
         Exit(False);
     end;
   end;
+  if FModificado and (Trim(GetInfo('github.repo_url')) <> '') then
+    SetInfo('github.has_uncommitted_changes', '1');
   FConfig.StageMarkerForCommit(ID);
   MigrateLegacyAISettings(FConfig);
   Commit;

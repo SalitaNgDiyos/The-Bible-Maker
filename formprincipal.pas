@@ -6124,7 +6124,57 @@ begin
 end;
 
 procedure TMainForm.FormClose(Sender: TObject; var CloseAction: TCloseAction);
+var
+  ActiveDirty, InactiveDirty: Boolean;
+  ActiveRepoSummary, InactiveRepoSummary, CombinedSummary, DummySummary: string;
 begin
+  if Assigned(CurrentProject) then
+  begin
+    CommitAllProps;
+    ActiveDirty := HasPendingGitHubCommit(CurrentProject, ActiveRepoSummary, False);
+    InactiveDirty := HasPendingGitHubCommit(CurrentProject, InactiveRepoSummary, True);
+    if ActiveDirty or InactiveDirty then
+    begin
+      if ActiveDirty and InactiveDirty then
+        CombinedSummary := ActiveRepoSummary + ', ' + InactiveRepoSummary
+      else if ActiveDirty then
+        CombinedSummary := ActiveRepoSummary
+      else
+        CombinedSummary := InactiveRepoSummary;
+
+      case MessageDlg('Uncommitted GitHub Changes',
+             BuildCloseUncommittedGitHubPrompt(CombinedSummary),
+             mtConfirmation, [mbYes, mbNo, mbCancel], 0, mbYes) of
+        mrYes:
+          begin
+            if ActiveDirty then
+            begin
+              CommitBookGitHubClick(Self);
+              if HasPendingGitHubCommit(CurrentProject, DummySummary, False) then
+              begin
+                CloseAction := caNone;
+                Exit;
+              end;
+            end
+            else
+            begin
+              ShowGitHubPublishDialog(Self, CurrentProject, opts);
+              if HasPendingGitHubCommit(CurrentProject, DummySummary, True) then
+              begin
+                CloseAction := caNone;
+                Exit;
+              end;
+            end;
+          end;
+        mrCancel:
+          begin
+            CloseAction := caNone;
+            Exit;
+          end;
+      end;
+    end;
+  end;
+
   ActionCloseProjectExecute(Sender);
   if CurrentProject <> nil then
     CloseAction := caNone
@@ -6740,6 +6790,7 @@ begin
 
   if NoChanges then
   begin
+    MarkGitHubChangesCommitted(CurrentProject);
     ThemedMessageDlg('Commit Destination Text to GitHub',
       Format('%s (%d verse(s)) is already up to date on %s/%s (%s).' + LineEnding +
         'No changes to commit.',
@@ -6750,6 +6801,7 @@ begin
 
   Link.LastBookCommitAt := FormatDateTime('yyyy-mm-dd hh:nn', Now);
   SaveGitHubProjectLink(CurrentProject, Link);
+  MarkGitHubChangesCommitted(CurrentProject);
   RecordProjectChange(CurrentProject.FileName, 'GitHub',
     Format('Committed %s (%s) to %s/%s (%s)', [RepoPath, DestLabel, RepoOwner, Repo, FinalBranch]),
     Format('%d verse(s), %d changed line(s): %s', [VerseCount, ChangedLines, CommitUrl]));

@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.050 (2026-12-03) - Brenton USFM Import Guard & Right-Edge Chapter Panel Resize
+### 0. Version 2.0.0.051 (2026-12-03) - Confirm Pushing Uncommitted GitHub Changes Before Closing
+
+* **Close confirmation for GitHub-linked projects (`formprincipal.pas`, `github_publisher.pas`, `form_github_publish.pas`, `Project.pas`, `destination_slots.pas`):** Tracks per-destination uncommitted changes (`github.has_uncommitted_changes`, swapped automatically between Destination 1 and Destination 2) whenever a linked project is modified or saved, and clears the flag after a successful GitHub commit/publish (or when already up to date). When closing The Bible Maker with uncommitted GitHub changes, a confirmation dialog asks whether to push now (**Yes**), close without pushing (**No**), or cancel closing (**Cancel**).
+* **Tests (`tests/github_book_commit_test.pas`, `tests/destination_slots_test.pas`):** Added regression tests for the close prompt and Destination 1/2 slot swapping of `github.has_uncommitted_changes`.
+
+### 0a. Version 2.0.0.050 (2026-12-03) - Brenton USFM Import Guard & Right-Edge Chapter Panel Resize
 
 * **Chapter panel toggle (`formprincipal.pas`):** Hiding or showing the chapter panel now shrinks or expands the main window from its right edge flush to the 4 verse panels without resizing them (in normal window state; startup restore keeps the saved window width without double-shrinking).
 * **Versification mismatch guard (`esword_usfm.pas`, `FormBookImport.pas`):** When importing or replacing books from a USFM/USFX file into a non-Brenton project (`LXX (Rahlfs)`, `KJV`, etc.), The Bible Maker now detects Brenton numbering signals (lettered `\v` labels like `50a`/`5a`, a `\rem` header mentioning Brenton/`grcbrent`, or verse numbers above a chapter's row count) and prompts with a clear warning defaulting to **No** before opening the import dialog.
