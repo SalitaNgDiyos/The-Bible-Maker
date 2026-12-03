@@ -110,13 +110,15 @@ implementation
 {$R *.lfm}
 
 const
-  GUIDE_TOPIC_COUNT = 14;
+  GUIDE_TOPIC_COUNT = 18;
 
   CHANGELOG_TEXT =
 
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.055 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Updated: In-app User Guide (Shift+F1 in unitabout.pas and FormNewFeaturesGuide.pas) expanded from 14 to 18 topics with 4 new custom visual illustrations covering all v2.0 features through v2.0.0.055 (Dual Destinations & Linked Memory, 6 Versification Profiles including Brenton Greek master & import guard, Direct GitHub Publishing / Scoped Commits / Auto-Commit on Verse Change / Startup Diff / Close Guard, Lossless USFM/USFX Paragraphs, Raw Edit, Chapter Panel Right-Edge Toggle, and Reliability).' + LineEnding + LineEnding +
   'Version 2.0.0.054 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Fixed: Build errors in v2.0.0.053 on Linux and Windows (unit scope of startup GitHub diff callback, cross-platform temp folder sequence, and FileAge overload).' + LineEnding + LineEnding +
   'Version 2.0.0.053 (64-bit Edition) - 2026-12-03' + LineEnding +
@@ -1478,10 +1480,10 @@ begin
   BorderIcons := [biSystemMenu, biMinimize, biMaximize];
   FormStyle := fsStayOnTop;
   Position := poMainFormCenter;
-  ClientWidth := 860;
-  ClientHeight := 630;
-  Constraints.MinWidth := 720;
-  Constraints.MinHeight := 560;
+  ClientWidth := 940;
+  ClientHeight := 700;
+  Constraints.MinWidth := 760;
+  Constraints.MinHeight := 620;
   KeyPreview := True;
   OnShow := @FormShow;
   OnResize := @FormResize;
@@ -1506,7 +1508,7 @@ begin
   lblHeaderTitle.Font.Name := 'Segoe UI';
   lblHeaderTitle.Font.Height := -17;
   lblHeaderTitle.Font.Style := [fsBold];
-  lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 – v2.0.0.002)';
+  lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.055)';
 
   lblHeaderSub := TLabel.Create(pnlHeader);
   lblHeaderSub.Parent := pnlHeader;
@@ -1514,7 +1516,7 @@ begin
   lblHeaderSub.Top := 30;
   lblHeaderSub.Font.Name := 'Segoe UI';
   lblHeaderSub.Font.Height := -12;
-  lblHeaderSub.Caption := 'Floating Interactive Guide — Keep this window open while practicing features directly in iBiblia.';
+  lblHeaderSub.Caption := 'Floating Interactive Guide - Keep this window open while practicing features directly in The Bible Maker.';
 
   // 2. Footer Panel
   pnlFooter := TPanel.Create(Self);
@@ -1672,7 +1674,11 @@ begin
     10: Result := '11. 1.1.0 Wizard, AI & Icons';
     11: Result := '12. Tree: Arrange, Delete, Add';
     12: Result := '13. Updates, Logs & Backups';
-    13: Result := '14. Full Feature Summary';
+    13: Result := '14. Dual Dest & Linked Memory';
+    14: Result := '15. LXX, Catholic & Orthodox';
+    15: Result := '16. GitHub Publish & Live Sync';
+    16: Result := '17. USFM/USFX, Panels & Safety';
+    17: Result := '18. Full Feature Summary';
   else
     Result := '';
   end;
@@ -1693,8 +1699,12 @@ begin
     9: Result := 'v1.1.0.0 BiDi & Memory';
     10: Result := 'v1.1.0.0 – v1.1.0.019 AI & UI';
     11: Result := 'v1.1.0.053 – v1.1.0.065 Tree & Books';
-    12: Result := 'v1.1.0.048 – v1.1.0.088 Logs/Updates';
-    13: Result := 'All Features (v1.0.0.70–v1.1.0.096)';
+    12: Result := 'v1.1.0.048 - v2.0.0.045 Logs/Backups';
+    13: Result := 'v2.0.0.006 - v2.0.0.024 Dest 2';
+    14: Result := 'v2.0.0.011 - v2.0.0.050 Versif.';
+    15: Result := 'v1.1.0.100 - v2.0.0.054 GitHub';
+    16: Result := 'v2.0.0.018 - v2.0.0.052 Workflow';
+    17: Result := 'All Features (v1.0.0.70 - v2.0.0.055)';
   else
     Result := '';
   end;
@@ -1715,8 +1725,12 @@ begin
     9: Result := '10. iBiblia 1.1.0: Bidirectional DirectWrite Rendering, Edit Safety & Translation Memory';
     10: Result := '11. iBiblia 1.1.0: Guided Project Wizard, Custom Statuses, AI Workflows & Toolbar Sizes';
     11: Result := '12. iBiblia 1.1.0: Arrange, Delete and Add Books in the Tree';
-    12: Result := '13. The Bible Maker: Updates, Project Change Log, Crash Logs, Backups & Linux';
-    13: Result := '14. Complete Quick-Reference Summary of All New Features (v1.0.0.70 – v2.0.0.002)';
+    12: Result := '13. The Bible Maker: Updates, Change Log Diffs, Crash Logs, Safe Restore & Linux';
+    13: Result := '14. Dual Destinations (Destination 1 & 2), Linked Association Memory & Copy Links';
+    14: Result := '15. Versification Profiles: KJV, LXX (Rahlfs/Swete/Brenton), Catholic & Orthodox';
+    15: Result := '16. Direct GitHub Publishing, Scoped Code Commits, Auto-Commit & Startup Sync';
+    16: Result := '17. Lossless USFM/USFX Paragraphs, Raw Edit, Chapter Panel Toggle & Reliability';
+    17: Result := '18. Complete Quick-Reference Summary of All Features (v1.0.0.70 - v2.0.0.055)';
   else
     Result := '';
   end;
@@ -1960,14 +1974,78 @@ begin
         '     • "Restore project..." lists backups by date, type, note, associated verse count, and size, and automatically backs up the current project first so any restore can be undone. File > Open accepts .tbm, .tbm.zip, and legacy .bib/.bib.zip files.' + sLineBreak + sLineBreak +
         '  3. Native 64-Bit Linux Edition:' + sLineBreak +
         '     • Runs natively on Linux x86_64 with transparent hover bottom bars, Linux RTF dictionary popups, TTS (espeak-ng/espeak/spd-say), Timotheos sync, automatic desktop menu registration (~/.local/share/applications/thebiblemaker.desktop), and cloud-built GitHub Releases (SalitaNgDiyos/The-Bible-Maker).' + sLineBreak + sLineBreak +
-        '  4. Project Change Log & Crash Logs (v1.1.0.083 – v1.1.0.086):' + sLineBreak +
-        '     • Project > Project change log... records dictionary changes, settings, verse text edits, and Find & Replace batches, displaying GitHub-style red/green inline diffs for text edits with Ctrl+mouse wheel zoom and a resizable Details splitter.' + sLineBreak +
-        '     • Help > Crash & error logs... lets you inspect and copy diagnostic reports cleanly.';
+        '  4. Project Change Log Verse Diffs, Safe Restore & Crash Logs (v1.1.0.083 - v2.0.0.048):' + sLineBreak +
+        '     • Project > Project change log... records dictionary changes, settings, single-verse saves, Add/Replace Books, and Find & Replace (including Undo/Redo) with full GitHub-style red/green verse-by-verse diffs (no 1,000-character truncation; large imports show the first 100 changed verses with Show 200 more / Show all buttons).' + sLineBreak +
+        '     • Pre-restore safety backups are permanently kept (never pruned by the 2-automatic-backup limit), so restoring a project never deletes the backup you are unpacking.' + sLineBreak +
+        '     • Opening an unreadable, zipped, read-only, or disconnected external-drive project displays a clear message instead of crashing. Help > Crash & error logs... lets you inspect and copy diagnostic reports cleanly.';
 
     13:
+      Result :=
+        'FEATURE OVERVIEW (v2.0.0.006 - v2.0.0.024)' + sLineBreak +
+        'Work on two independent translation destinations inside a single .tbm project (for example a Tagalog translation and an English translation aligned to the same Greek source), share live association memory across projects, and copy word links with automatic word-index remapping.' + sLineBreak + sLineBreak +
+        'HOW TO USE:' + sLineBreak +
+        '  1. Reference 1 as a Second Destination (Destination 2):' + sLineBreak +
+        '     • Enable Destination 2 in Project > Settings to turn the Reference 1 panel into a full second translation slot with its own independent word associations, export settings, and GitHub repository link.' + sLineBreak +
+        '     • Switch between Destination 1 and Destination 2 at any time: active links, export options, and GitHub repo/folder/branch/uncommitted-change flags swap automatically and stay intact both ways.' + sLineBreak +
+        '     • Destination 2 inherits export options cleanly and stays synced with the Export tab.' + sLineBreak + sLineBreak +
+        '  2. Live Read-Only Linked Association Memory Across Projects (v2.0.0.015):' + sLineBreak +
+        '     • Link another .tbm/.bib project (for example your completed New Testament project) as a live read-only association memory source in Project > Settings.' + sLineBreak +
+        '     • Statistical suggestions immediately draw from both your current project and linked projects without modifying the linked file.' + sLineBreak + sLineBreak +
+        '  3. Copy Links from Another Project (v2.0.0.017):' + sLineBreak +
+        '     • Transfer existing Source-to-Destination word associations from another project into the current project. When verse wording differs slightly, The Bible Maker automatically remaps word indexes so valid links survive.';
+
+    14:
+      Result :=
+        'FEATURE OVERVIEW (v2.0.0.011 - v2.0.0.050)' + sLineBreak +
+        'Build and convert Old Testament and complete Bible projects in six authentic versification layouts: KJV, LXX (Rahlfs), LXX (Swete), LXX (Brenton Greek master), Catholic (Douay-Rheims), and Orthodox (Apostoliki Diakonia).' + sLineBreak + sLineBreak +
+        'HOW TO USE:' + sLineBreak +
+        '  1. Creating or Converting Versification Layouts:' + sLineBreak +
+        '     • File > New project lets you choose KJV, LXX (Rahlfs), LXX (Swete), LXX (Brenton), Catholic (Douay-Rheims), or Orthodox (Apostoliki Diakonia).' + sLineBreak +
+        '     • Project > Convert to LXX, Catholic or Orthodox verses... converts an existing KJV project into a new copy in your chosen layout without losing or duplicating Greek/English text or links. Any verse the target numbering lacks joins the previous verse and its original row is preserved in pares_kjv_unplaced.' + sLineBreak + sLineBreak +
+        '  2. LXX (Brenton) Greek Master Layout (v2.0.0.047 - v2.0.0.050):' + sLineBreak +
+        '     • Built directly from eBible.org public-domain Brenton Greek (53 books, 28,597 verses, zero empty Greek verses) with Brenton''s own printed chapter/verse numbers and lettered verses (e.g. 3 Kingdoms 2:35a).' + sLineBreak +
+        '     • Book import in an LXX (Brenton) project reads USFM/USFX \v tags as Brenton''s printed labels (no \vp needed) and lists any unplaced verse references by name.' + sLineBreak +
+        '     • Importing a Brenton-numbered USFM/USFX file into a non-Brenton project (Rahlfs, KJV, etc.) triggers a versification mismatch warning defaulting to No so verses cannot be mis-aligned.' + sLineBreak + sLineBreak +
+        '  3. Rahlfs, Swete, Catholic & Orthodox Parity:' + sLineBreak +
+        '     • Rahlfs-only verses (e.g. Gen 32:33, Exod 7:26-29) import into their own rows rather than gluing onto the previous verse; Proverbs 25-29 follow Rahlfs numbering.' + sLineBreak +
+        '     • Exports to USFM/USFX, .tbm, and Timotheos keep the project''s native numbering; exports to theWord and e-Sword automatically map each verse to its KJV / KJV Apocrypha slot (merging lettered verses cleanly so nothing is dropped).';
+
+    15:
+      Result :=
+        'FEATURE OVERVIEW (v1.1.0.100 - v2.0.0.054)' + sLineBreak +
+        'Publish finished Bible modules directly to GitHub Releases and Timotheos, commit plain-text books/chapters/verses directly to a branch without creating a release, auto-commit each edited verse on verse change when online, and stay protected with startup diff checks and close-time confirmation.' + sLineBreak + sLineBreak +
+        'HOW TO USE:' + sLineBreak +
+        '  1. Publish to GitHub & Live Timotheos Updates (Project > Publish to GitHub...):' + sLineBreak +
+        '     • Link a GitHub repo per destination (Destination 1 and Destination 2 keep separate repos, branches, folders, and dirty flags) and store your token securely via OS credential storage or GitHub CLI detection.' + sLineBreak +
+        '     • Export and upload theWord (.nt/.ot/.ont), USFM (.usfm.zip), and e-Sword (.bbli) release assets, optionally sync the module About page from GitHub README.md, and push the bundled Bible directly to Timotheos.' + sLineBreak + sLineBreak +
+        '  2. Direct Plain-Text Code Commits (Toolbar Button / Project > Commit Destination Text to GitHub...):' + sLineBreak +
+        '     • Commit Entire Bible, Current Book, Current Chapter, Current Verse, or Custom References (e.g. Gen 1:1-5, Exod 2:3) to a branch without publishing a release.' + sLineBreak +
+        '     • Supports custom file names, automatic multi-book create/merge routing (merging only the specified verses into each book''s file in one atomic commit), and versification-aware book order and labels (including Sirach Prologue and lettered verses).' + sLineBreak + sLineBreak +
+        '  3. Auto-Commit on Verse Change, Startup Diff Check & Close Guard (v2.0.0.051 - v2.0.0.054):' + sLineBreak +
+        '     • Toggle Project > Auto-commit verse to GitHub on verse change (or in Publish to GitHub > Book Code Commit): when enabled and online, leaving a verse whose Destination text was just saved commits ONLY that newly saved verse line into its book file in a background FIFO queue (never freezing the UI; offline skips appear quietly in the status bar).' + sLineBreak +
+        '     • On project startup, a non-blocking background check compares the active destination''s book against the GitHub repo file and latest commit date; if TBM holds more recent local data, it recommends syncing all newer book changes on your next commit (including the next auto-commit on verse change).' + sLineBreak +
+        '     • Before closing The Bible Maker, if Destination 1 or Destination 2 has uncommitted GitHub changes, a confirmation dialog asks Yes (Push to GitHub now), No (Close without pushing), or Cancel (Stay open).';
+
+    16:
+      Result :=
+        'FEATURE OVERVIEW (v2.0.0.018 - v2.0.0.052)' + sLineBreak +
+        'Round-trip USFM 3.0 and USFX paragraph/indent formatting losslessly, jump straight into Raw markup from any verse panel, reclaim screen width with the Chapter Panel toggle, and rely on rock-solid editing and association memory safety.' + sLineBreak + sLineBreak +
+        'HOW TO USE:' + sLineBreak +
+        '  1. Lossless theWord <-> USFM 3.0 & USFX Paragraph Round-Trips (v2.0.0.029 - v2.0.0.043):' + sLineBreak +
+        '     • Standard paragraphs (\p) map to <CM><PF> (including chapter-opening paragraphs), first-line indented quotes (\pi1..3 / \pm*) map to <PI#><PF>, flush-left indented blocks (\mi) map to <PI1>, and mid-verse \m resets map to <CM><PF0> or <CM><PI0><PF>.' + sLineBreak +
+        '     • Untagged continuation verses preserve active indent state, and section headings (<TS1..3> <-> \s1..3 / <s level="1..3">) round-trip cleanly without drift.' + sLineBreak + sLineBreak +
+        '  2. Raw Edit Checkbox on All 4 Panels & Chapter Panel Toggle (v2.0.0.018 - v2.0.0.050):' + sLineBreak +
+        '     • Every verse panel (Source, Destination, Reference 1, Reference 2) includes a Raw Edit checkbox in its hover strip to open the raw tag editor directly.' + sLineBreak +
+        '     • Click the Chapter Panel toolbar button (or View > Show chapter panel) to hide or show the right-hand Chapter/Interlinear/Memory panel. Hiding or showing it resizes the main window from its right edge flush to the 4 verse panels without shrinking them, and remembers your preferred width across restarts.' + sLineBreak + sLineBreak +
+        '  3. Editing, Memory & Export Reliability:' + sLineBreak +
+        '     • Association Memory automatically self-heals drifted replay deltas instead of raising errors on Save (v2.0.0.036 - v2.0.0.037).' + sLineBreak +
+        '     • Batch book replacement and Find & Replace immediately reload the active verse view before saving so the currently open verse is never silently reverted (v2.0.0.052).' + sLineBreak +
+        '     • Multi-word and multi-source Strong''s tag exports, hidden-folder exports, and long-session SQLite locking are all hardened.';
+
+    17:
       begin
         Result := '';
-        for i := 0 to 12 do
+        for i := 0 to 16 do
         begin
           if Result <> '' then
             Result := Result + sLineBreak + sLineBreak +
@@ -2013,7 +2091,7 @@ begin
   if Sender = nil then ;
   if Shift = [] then ;
   if X = 0 then ;
-  itemH := Max(32, (pbSidebar.Height - 12) div GUIDE_TOPIC_COUNT);
+  itemH := Max(28, (pbSidebar.Height - 12) div GUIDE_TOPIC_COUNT);
   idx := (Y - 6) div itemH;
   if (Y < 6) or (idx < 0) or (idx >= GUIDE_TOPIC_COUNT) then
     idx := -1;
@@ -2042,7 +2120,7 @@ begin
   if Shift = [] then ;
   if X = 0 then ;
   if Button <> mbLeft then Exit;
-  itemH := Max(32, (pbSidebar.Height - 12) div GUIDE_TOPIC_COUNT);
+  itemH := Max(28, (pbSidebar.Height - 12) div GUIDE_TOPIC_COUNT);
   idx := (Y - 6) div itemH;
   if (Y >= 6) and (idx >= 0) and (idx < GUIDE_TOPIC_COUNT) then
     SelectTopic(idx);
@@ -2072,11 +2150,11 @@ begin
     bmp.Canvas.Pen.Color := borderCol;
     bmp.Canvas.Line(bmp.Width - 1, 0, bmp.Width - 1, bmp.Height);
 
-    itemH := Max(32, (bmp.Height - 12) div GUIDE_TOPIC_COUNT);
-    if itemH < 36 then
+    itemH := Max(28, (bmp.Height - 12) div GUIDE_TOPIC_COUNT);
+    if itemH < 34 then
     begin
-      titleOff := 3;
-      subOff := 18;
+      titleOff := 2;
+      subOff := 15;
     end
     else
     begin
@@ -2759,6 +2837,106 @@ var
     DrawBadge(C, W div 2 + 16, 154, 'File > Open accepts .tbm, .tbm.zip & .bib', winBg, txtCol, borderCol, False);
   end;
 
+  procedure DrawTopicDualDest(C: TCanvas);
+  begin
+    DrawBox(C, 16, 36, W div 2 - 6, 198, pnlBg, borderCol, 6);
+    C.Brush.Style := bsClear;
+    C.Font.Size := 8;
+    C.Font.Style := [fsBold];
+    C.Font.Color := hdrCol;
+    C.TextOut(26, 42, 'DUAL DESTINATIONS (DEST 1 & DEST 2)');
+    DrawBadge(C, 26, 64, 'Destination 1 <-> Destination 2 (Ref 1 slot)', hiBg, hiTxt, hdrCol, True);
+    DrawBadge(C, 26, 94, 'Independent links, export options & GitHub repo', ptBg, ptTxt, borderCol, True);
+    DrawBadge(C, 26, 124, 'Switch active destination: settings swap cleanly', winBg, txtCol, hdrCol, False);
+    DrawBadge(C, 26, 154, 'Per-destination uncommitted GitHub change tracking', winBg, txtCol, borderCol, False);
+
+    DrawBox(C, W div 2 + 6, 36, W - 16, 198, pnlBg, borderCol, 6);
+    C.Brush.Style := bsClear;
+    C.Font.Size := 8;
+    C.Font.Style := [fsBold];
+    C.Font.Color := hdrCol;
+    C.TextOut(W div 2 + 16, 42, 'LINKED MEMORY & COPY LINKS');
+    DrawBadge(C, W div 2 + 16, 64, 'Live read-only Linked Association Memory (.tbm)', hiBg, hiTxt, hdrCol, True);
+    DrawBadge(C, W div 2 + 16, 94, 'Share NT/OT statistical suggestions across projects', winBg, txtCol, borderCol, False);
+    DrawBadge(C, W div 2 + 16, 124, 'Copy Links from Another Project (auto-remaps words)', ptBg, ptTxt, hdrCol, True);
+    DrawBadge(C, W div 2 + 16, 154, 'Safe read-only access: source project untouched', winBg, txtCol, borderCol, False);
+  end;
+
+  procedure DrawTopicVersification(C: TCanvas);
+  begin
+    DrawBox(C, 16, 36, W div 2 - 6, 198, pnlBg, borderCol, 6);
+    C.Brush.Style := bsClear;
+    C.Font.Size := 8;
+    C.Font.Style := [fsBold];
+    C.Font.Color := hdrCol;
+    C.TextOut(26, 42, '6 VERSIFICATION PROFILES');
+    DrawBadge(C, 26, 64, 'KJV  |  LXX (Rahlfs)  |  LXX (Swete)', hiBg, hiTxt, hdrCol, True);
+    DrawBadge(C, 26, 94, 'LXX (Brenton Greek: 53 books, 28,597 verses)', ptBg, ptTxt, hdrCol, True);
+    DrawBadge(C, 26, 124, 'Catholic (Douay-Rheims)  |  Orthodox (AD)', winBg, txtCol, borderCol, False);
+    DrawBadge(C, 26, 154, 'Convert to LXX / Catholic / Orthodox (lossless)', winBg, txtCol, borderCol, False);
+
+    DrawBox(C, W div 2 + 6, 36, W - 16, 198, pnlBg, borderCol, 6);
+    C.Brush.Style := bsClear;
+    C.Font.Size := 8;
+    C.Font.Style := [fsBold];
+    C.Font.Color := hdrCol;
+    C.TextOut(W div 2 + 16, 42, 'IMPORT GUARD & KJV EXPORT MAPPING');
+    DrawBadge(C, W div 2 + 16, 64, 'Brenton USFM: \v = printed label (35a, no \vp)', hiBg, hiTxt, hdrCol, True);
+    DrawBadge(C, W div 2 + 16, 94, 'Guard warns if Brenton file enters non-Brenton proj', ptBg, ptTxt, borderCol, True);
+    DrawBadge(C, W div 2 + 16, 124, 'Rahlfs-only verses land on their own rows', winBg, txtCol, borderCol, False);
+    DrawBadge(C, W div 2 + 16, 154, 'theWord/e-Sword export merges into KJV slots', winBg, txtCol, borderCol, False);
+  end;
+
+  procedure DrawTopicGitHub(C: TCanvas);
+  begin
+    DrawBox(C, 16, 36, W div 2 - 6, 198, pnlBg, borderCol, 6);
+    C.Brush.Style := bsClear;
+    C.Font.Size := 8;
+    C.Font.Style := [fsBold];
+    C.Font.Color := hdrCol;
+    C.TextOut(26, 42, 'PUBLISH & SCOPED CODE COMMITS');
+    DrawBadge(C, 26, 64, 'Publish Releases (.ont/.usfm.zip/.bbli) + Timotheos', hiBg, hiTxt, hdrCol, True);
+    DrawBadge(C, 26, 94, 'Commit Scope: Bible | Book | Chapter | Verse | Refs', ptBg, ptTxt, borderCol, True);
+    DrawBadge(C, 26, 124, 'Auto multi-book merge routing & custom filenames', winBg, txtCol, borderCol, False);
+    DrawBadge(C, 26, 154, 'Sync About page from GitHub README.md', winBg, txtCol, borderCol, False);
+
+    DrawBox(C, W div 2 + 6, 36, W - 16, 198, pnlBg, borderCol, 6);
+    C.Brush.Style := bsClear;
+    C.Font.Size := 8;
+    C.Font.Style := [fsBold];
+    C.Font.Color := hdrCol;
+    C.TextOut(W div 2 + 16, 42, 'LIVE SYNC & CLOSE PROTECTION');
+    DrawBadge(C, W div 2 + 16, 64, 'Auto-commit edited verse on verse change (online)', hiBg, hiTxt, hdrCol, True);
+    DrawBadge(C, W div 2 + 16, 94, 'Startup diff check recommends newer TBM book data', ptBg, ptTxt, hdrCol, True);
+    DrawBadge(C, W div 2 + 16, 124, 'Close guard: [Yes Push] [No Close] [Cancel]', winBg, txtCol, hdrCol, True);
+    DrawBadge(C, W div 2 + 16, 154, 'Background FIFO queue: zero UI freeze when offline', winBg, txtCol, borderCol, False);
+  end;
+
+  procedure DrawTopicWorkflowV2(C: TCanvas);
+  begin
+    DrawBox(C, 16, 36, W div 2 - 6, 198, pnlBg, borderCol, 6);
+    C.Brush.Style := bsClear;
+    C.Font.Size := 8;
+    C.Font.Style := [fsBold];
+    C.Font.Color := hdrCol;
+    C.TextOut(26, 42, 'LOSSLESS USFM/USFX PARAGRAPHS');
+    DrawBadge(C, 26, 64, '\p <-> <CM><PF>  |  \pi1 <-> <PI1><PF>', hiBg, hiTxt, hdrCol, True);
+    DrawBadge(C, 26, 94, '\mi <-> <PI1>  |  mid-verse \m <-> <CM><PF0>', ptBg, ptTxt, borderCol, True);
+    DrawBadge(C, 26, 124, 'Chapter-opening \p keeps first-line indent', winBg, txtCol, borderCol, False);
+    DrawBadge(C, 26, 154, 'Headings <TS1..3> <-> \s1..3 / <s level="1..3">', winBg, txtCol, borderCol, False);
+
+    DrawBox(C, W div 2 + 6, 36, W - 16, 198, pnlBg, borderCol, 6);
+    C.Brush.Style := bsClear;
+    C.Font.Size := 8;
+    C.Font.Style := [fsBold];
+    C.Font.Color := hdrCol;
+    C.TextOut(W div 2 + 16, 42, 'PANELS, RAW EDIT & SAFETY');
+    DrawBadge(C, W div 2 + 16, 64, 'Chapter Panel toggle resizes from right edge', hiBg, hiTxt, hdrCol, True);
+    DrawBadge(C, W div 2 + 16, 94, 'Raw Edit checkbox on all 4 verse panels', ptBg, ptTxt, borderCol, True);
+    DrawBadge(C, W div 2 + 16, 124, 'Association Memory self-heal & replay fix', winBg, txtCol, borderCol, False);
+    DrawBadge(C, W div 2 + 16, 154, 'Batch replace reloads active verse before Save', winBg, txtCol, borderCol, False);
+  end;
+
   procedure DrawTopic11(C: TCanvas);
   begin
     DrawBox(C, 16, 36, W - 16, 198, pnlBg, borderCol, 6);
@@ -2766,7 +2944,7 @@ var
     C.Font.Size := 8;
     C.Font.Style := [fsBold];
     C.Font.Color := hdrCol;
-    C.TextOut(26, 42, 'COMPLETE NEW FEATURES MAP (v1.0.0.70 – v1.1.0.070) — QUICK SHORTCUT REFERENCE');
+    C.TextOut(26, 42, 'COMPLETE FEATURES MAP (v1.0.0.70 - v2.0.0.055) - QUICK SHORTCUT REFERENCE');
 
     DrawBadge(C, 26,  64, 'Mouse Wheel Up / Down : Select Source Word Left / Right', hiBg, hiTxt, hdrCol, True);
     DrawBadge(C, 26,  94, 'Hold Ctrl+Shift + Click : Associate Multiple Words Together', ptBg, ptTxt, borderCol, True);
@@ -2826,6 +3004,10 @@ begin
       10: DrawTopic10(bmp.Canvas);
       11: DrawTopicTree(bmp.Canvas);
       12: DrawTopicUpdates(bmp.Canvas);
+      13: DrawTopicDualDest(bmp.Canvas);
+      14: DrawTopicVersification(bmp.Canvas);
+      15: DrawTopicGitHub(bmp.Canvas);
+      16: DrawTopicWorkflowV2(bmp.Canvas);
     else
       DrawTopic11(bmp.Canvas);
     end;
@@ -2872,7 +3054,7 @@ begin
   begin
     Caption := 'The Bible Maker — Guia de Novos Recursos (Desde v1.0.0.71)';
     if Assigned(lblHeaderTitle) then
-      lblHeaderTitle.Caption := 'Guia de Novos Recursos do The Bible Maker (v1.0.0.71 – v2.0.0.002)';
+      lblHeaderTitle.Caption := 'Guia do Usuário do The Bible Maker (v1.0.0.71 - v2.0.0.055)';
     if Assigned(lblHeaderSub) then
       lblHeaderSub.Caption := 'Janela Flutuante Interativa — Mantenha aberta enquanto pratica os recursos no aplicativo.';
     if Assigned(btnPrev) then btnPrev.Caption := '< Anterior';
@@ -2884,7 +3066,7 @@ begin
   begin
     Caption := 'The Bible Maker — New Features User Guide (Since v1.0.0.71)';
     if Assigned(lblHeaderTitle) then
-      lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 – v2.0.0.002)';
+      lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.055)';
     if Assigned(lblHeaderSub) then
       lblHeaderSub.Caption := 'Floating Interactive Guide — Keep this window open while practicing features directly in The Bible Maker.';
     if Assigned(btnPrev) then btnPrev.Caption := '< Previous Topic';
