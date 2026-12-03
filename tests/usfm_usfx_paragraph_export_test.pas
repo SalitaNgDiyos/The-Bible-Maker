@@ -16,6 +16,7 @@ type
     procedure TestUSFMImportPreservesPFAndRoundTripsQuotesAndMidVerseM;
     procedure TestUSFXRoundTripPreservesHeadingsParagraphsIndentsAndPF;
     procedure TestUSFMChapterOpeningParagraphKeepsPF;
+    procedure TestBrentonIntoNonBrentonImportGuardDetectsLettersRemAndOverflow;
   end;
 
 implementation
@@ -426,6 +427,74 @@ begin
   finally
     OutRefs.Free;
     Again.Free;
+    Modulo.Free;
+    UsfmIn.Free;
+    if DirectoryExists(TempDir) then
+      DeleteDirectory(TempDir, False);
+  end;
+end;
+
+procedure TUSFMUSFXParagraphExportTest.TestBrentonIntoNonBrentonImportGuardDetectsLettersRemAndOverflow;
+var
+  UsfmIn, Modulo: TStringList;
+  Extra: TESwordExtraVerseArray;
+  TempDir, InFile, ApocInfo, ErrMsg, WarnMsg: string;
+  HasOT, HasNT: Boolean;
+begin
+  AssertTrue(IsLetteredUSFMVerseLabel('50a'));
+  AssertTrue(IsLetteredUSFMVerseLabel('5a'));
+  AssertTrue(IsLetteredUSFMVerseLabel('35b'));
+  AssertFalse(IsLetteredUSFMVerseLabel('50'));
+  AssertFalse(IsLetteredUSFMVerseLabel('1-2'));
+  AssertFalse(IsLetteredUSFMVerseLabel('abc'));
+
+  TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'tbm-brenton-guard-' + IntToStr(GetTickCount64);
+  ForceDirectories(TempDir);
+  UsfmIn := TStringList.Create;
+  Modulo := TStringList.Create;
+  try
+    UsfmIn.Add('\id GEN Genesis');
+    UsfmIn.Add('\usfm 3.0');
+    UsfmIn.Add('\rem Brenton numbering (grcbrent)');
+    UsfmIn.Add('\c 31');
+    UsfmIn.Add('\p');
+    UsfmIn.Add('\v 50 Verse fifty.');
+    UsfmIn.Add('\v 50a Verse fifty-a.');
+
+    InFile := IncludeTrailingPathDelimiter(TempDir) + '01-GEN.usfm';
+    UsfmIn.SaveToFile(InFile);
+
+    ResetUSFMImportMeta;
+    USFMSingleFileOnly := True;
+    try
+      AssertTrue('LoadUSFMBibleWithApocrypha failed: ' + ErrMsg,
+        TESwordModule.LoadUSFMBibleWithApocrypha(InFile, Modulo, Extra, ApocInfo, HasOT, HasNT, ErrMsg));
+    finally
+      USFMSingleFileOnly := False;
+    end;
+
+    AssertTrue('Expected WasUSFMOrUSFX', USFMImportMeta.WasUSFMOrUSFX);
+    AssertTrue('Expected HasBrentonRem', USFMImportMeta.HasBrentonRem);
+    AssertEquals('Expected 1 lettered verse', 1, USFMImportMeta.LetteredVerseCount);
+    AssertTrue('Expected GEN 31:50a sample', Pos('GEN 31:50a', USFMImportMeta.LetteredVerseSamples) > 0);
+
+    AssertTrue('Expected warning for non-Brenton project',
+      CheckNonBrentonUSFMImportWarning('LXX (Rahlfs)', False, USFMImportMeta, 2,
+        'Genesis 31:54, Genesis 35:29', WarnMsg));
+    AssertTrue('Warning should mention Brenton numbering', Pos('Brenton numbering', WarnMsg) > 0);
+    AssertTrue('Warning should mention GEN 31:50a', Pos('GEN 31:50a', WarnMsg) > 0);
+    AssertTrue('Warning should mention unplaced verses', Pos('Genesis 31:54', WarnMsg) > 0);
+
+    AssertFalse('Brenton project should not warn',
+      CheckNonBrentonUSFMImportWarning('LXX (Brenton)', True, USFMImportMeta, 0, '', WarnMsg));
+
+    ResetUSFMImportMeta;
+    USFMImportMeta.WasUSFMOrUSFX := True;
+    AssertFalse('Clean Rahlfs file should not warn',
+      CheckNonBrentonUSFMImportWarning('LXX (Rahlfs)', False, USFMImportMeta, 0, '', WarnMsg));
+  finally
+    ResetUSFMImportMeta;
     Modulo.Free;
     UsfmIn.Free;
     if DirectoryExists(TempDir) then

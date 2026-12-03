@@ -6,7 +6,13 @@
 
 ## Version History
 
-### 0. Version 2.0.0.049 (2026-12-03) - A Button Shows or Hides the Chapter Panel
+### 0. Version 2.0.0.050 (2026-12-03) - Brenton USFM Import Guard & Right-Edge Chapter Panel Resize
+
+* **Chapter panel toggle (`formprincipal.pas`):** Hiding or showing the chapter panel now shrinks or expands the main window from its right edge flush to the 4 verse panels without resizing them (in normal window state; startup restore keeps the saved window width without double-shrinking).
+* **Versification mismatch guard (`esword_usfm.pas`, `FormBookImport.pas`):** When importing or replacing books from a USFM/USFX file into a non-Brenton project (`LXX (Rahlfs)`, `KJV`, etc.), The Bible Maker now detects Brenton numbering signals (lettered `\v` labels like `50a`/`5a`, a `\rem` header mentioning Brenton/`grcbrent`, or verse numbers above a chapter's row count) and prompts with a clear warning defaulting to **No** before opening the import dialog.
+* **Tests (`tests/usfm_usfx_paragraph_export_test.pas`):** Added `TestBrentonIntoNonBrentonImportGuardDetectsLettersRemAndOverflow` verifying lettered labels, `\rem` detection, overflow warnings, and no false positives on Brenton projects or clean Rahlfs files.
+
+### 0a. Version 2.0.0.049 (2026-12-03) - A Button Shows or Hides the Chapter Panel
 
 * New: a toolbar button (and View > Show chapter panel) shows or hides the chapter panel on the right, the one with the Source, Destination and Reference tabs. When you hide it, the middle panels use the whole width. The width you dragged the panel to is remembered while it is hidden, so it comes back the same size, and the program also remembers after a restart whether the panel was shown or hidden. Restore panel arrangement shows it again at the default width.
 
