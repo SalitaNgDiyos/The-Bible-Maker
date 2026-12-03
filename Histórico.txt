@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.063 (64-bit Edition) - 2026-12-03
+- Fixed: Moved FZoomPercent: Integer into private section of TFormUserGuide (unitabout.pas).
+
 Version 2.0.0.062 (64-bit Edition) - 2026-12-03
 - Fixed: ObjFPC duplicate identifier error in TMainForm.SetPanelEditMode (Enabled -> AEnabled).
 

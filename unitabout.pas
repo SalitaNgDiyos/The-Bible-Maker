@@ -83,7 +83,6 @@ type
     btnZoomReset: TButton;
     btnZoomIn: TButton;
     btnClose: TButton;
-    FZoomPercent: Integer;
     procedure FormShow(Sender: TObject);
     procedure FormResize(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -105,6 +104,7 @@ type
   private
     FSelectedTopic: Integer;
     FHotTopic: Integer;
+    FZoomPercent: Integer;
     FLang: string;
     function GetTopicNavTitle(Idx: Integer): string;
     function GetTopicVersionBadge(Idx: Integer): string;
@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.063 (64-bit Edition) - 2026-12-03' + LineEnding +
+  '- Fixed: Moved FZoomPercent: Integer into the private section of TFormUserGuide (unitabout.pas) so FPC compiles cleanly.' + LineEnding + LineEnding +
   'Version 2.0.0.062 (64-bit Edition) - 2026-12-03' + LineEnding +
   '- Fixed: ObjFPC duplicate identifier error in TMainForm.SetPanelEditMode (renamed parameter Enabled to AEnabled).' + LineEnding + LineEnding +
   'Version 2.0.0.061 (64-bit Edition) - 2026-12-03' + LineEnding +
