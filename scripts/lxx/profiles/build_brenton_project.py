@@ -20,8 +20,8 @@ tagged text gets Brenton's Greek untagged.
 
 Where a verse is the same as an old row (same Greek text), the whole old row
 is kept: destinations, links, statuses, comments and references. Elsewhere
-the old destination texts move, without links, to the verse where their KJV
-verse begins, and the references stay out (they are a different verse).
+the old destination texts move, without links, to the verse that holds most
+of their KJV verse's words, and the references stay out (they are a different verse).
 Writes CSV reports of everything that was not a plain copy.
 """
 import collections, csv, json, os, re, shutil, sqlite3, sys
@@ -106,11 +106,14 @@ def main(usfm_dir, module_path, canon_json, dc_dir, wordmap, old_db, new_db, rep
         for p, vi in enumerate(owner[b]):
             if vi is not None and vi >= 0:
                 positions[vi].append(p)
-    slot_start_owner = {}
+    # the verse holding most of an old verse's words: where its old text goes
+    # when the verse break moved
+    votes = collections.defaultdict(collections.Counter)
     for b, S in stream.items():
         for p, (ref, ui, raw) in enumerate(S):
-            if ui == 0:
-                slot_start_owner[ref] = owner[b][p]
+            if owner[b][p] is not None and owner[b][p] >= 0:
+                votes[ref][owner[b][p]] += 1
+    slot_start_owner = {ref: c.most_common(1)[0][0] for ref, c in votes.items()}
     single_slot = {}
     for vi, e in enumerate(wm):
         ps = positions.get(vi)
@@ -187,8 +190,8 @@ def main(usfm_dir, module_path, canon_json, dc_dir, wordmap, old_db, new_db, rep
             notes_rows.append((row['pare_id'], b, c, lab, note[:300]))
         new_rows.append(row)
 
-    # old destination texts not kept with their verse: to the verse where
-    # their KJV verse begins
+    # old destination texts not kept with their verse: to the verse holding
+    # most of their KJV verse's words
     pos_of = {}
     for i, row in enumerate(new_rows):
         pos_of[i] = row
