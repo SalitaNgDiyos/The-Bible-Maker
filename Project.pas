@@ -4796,7 +4796,6 @@ function TProject.OnChangeTextVersiculo(Sender: TVerseMemo;
 var
   editedIndex: Integer;
   Plan: TVerseEditReconciliationPlan;
-  Prompt: string;
 begin
   Result := False;
   Plan := nil;
@@ -4816,23 +4815,6 @@ begin
       Sender.Verse, Sender.Text, ATrace, editedIndex, Plan, AImpact);
     if not Result then
       Exit;
-
-    if (editedIndex in [Ord(tbOrigem), Ord(tbDestino)]) and
-       (AImpact.RemovedMembers > 0) then
-    begin
-      if AImpact.RemovedMembers = 1 then
-        Prompt := SRemoveEditAssociationPrompt
-      else
-        Prompt := Format(SRemoveEditAssociationsPrompt,
-          [AImpact.RemovedMembers]);
-      if MessageDlg(SRemoveEditAssociationsTitle, Prompt, mtConfirmation,
-        [mbYes, mbCancel], 0) <> mrYes then
-      begin
-        AImpact.Cancelled := True;
-        AImpact.ErrorMessage := '';
-        Exit(False);
-      end;
-    end;
 
     Result := FCurrentVerseWorkspace.ApplyEditedVersePlan(FAVersiculo,
       Sender.Verse, editedIndex, Plan, AImpact);

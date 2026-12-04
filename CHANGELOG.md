@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.076 (2026-12-04) - Fix Linux GTK2 Repaint Artifacts During Panel Bounce Swap
+### 0. Version 2.0.0.077 (2026-12-05) - Remove "Remove associations?" Warning Dialog on Verse Edit
+* **Direct Verse Edit Save (`Project.pas`):** Removed the `Remove associations?` (`This edit will remove N associated text member(s). Continue?`) confirmation prompt when saving edits to Source or Destination text; edits now apply directly while still preserving all unaffected word associations.
+
+### 0a. Version 2.0.0.076 (2026-12-04) - Fix Linux GTK2 Repaint Artifacts During Panel Bounce Swap
 * **Clean Panel Repaint (`formprincipal.pas`):** Added recursive `RepaintAllVersePanels` invalidation across `CenterPanel` and all 4 Bible panels/children during bounce animation frames, on `StopPanelBounce`, and after `ApplyDestinationPanelOrder` (with subtle capped overshoot) to eliminate X11/GTK2 overlap pixmap artifacts.
 
 ### 0a. Version 2.0.0.075 (2026-12-04) - Per-Project Panel Layout Persistence & Live-View Bounce Edit Mode
