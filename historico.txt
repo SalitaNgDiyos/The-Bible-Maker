@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.066 (64-bit Edition) - 2026-12-04
+- Fixed: Access violation crash on Linux GTK2 when checking for updates and opening the update window (deferred worker cleanup and modal dialog launch out of TThread.Queue / CheckSynchronize via Application.QueueAsyncCall).
+
 Version 2.0.0.065 (64-bit Edition) - 2026-12-04
 - Updated: Replaced remaining user-facing UI labels, sync menus, dialogs, User Guide text, and English/Portuguese translation catalogs with The Bible Maker while preserving upstream attribution to Rubio R. C. Terra (rubiot/ibiblia).
 - Updated: Renamed only the project, resource, icon, and catalog files created or modified by The Bible Maker (TheBibleMaker.lpi, TheBibleMaker-linux.lpi, TheBibleMaker.lpr, TheBibleMaker.ico, TheBibleMaker.rc, TheBibleMaker.res, languages/TheBibleMaker.*), keeping all 50 untouched upstream iBiblia files under their original names.

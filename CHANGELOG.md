@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.065 (2026-12-04) - Rebrand Remaining UI Labels & Modified Project Files to The Bible Maker
+### 0. Version 2.0.0.066 (2026-12-04) - Fix Access Violation When Opening Update Dialog on Linux
+* **Updater Crash Fix (`unitupdate.pas`):** Fixed `EAccessViolation` on Linux GTK2 when checking for updates and opening the update dialog. `TCheckThread.Deliver` and `TStageThread.Deliver` previously freed `Self` and launched `TUpdateForm.ShowModal` directly inside `TThread.Queue` (`CheckSynchronize`), causing re-entrant event-loop / freed-thread crashes. Worker cleanup and modal dialog presentation are now deferred onto the normal LCL event loop via `Application.QueueAsyncCall`, and worker threads start suspended until `FreeOnTerminate := False` is set.
+
+### 0a. Version 2.0.0.065 (2026-12-04) - Rebrand Remaining UI Labels & Modified Project Files to The Bible Maker
 * **User-Facing UI & Localization (`formprincipal.pas`/`.lfm`, `FormApplicationPreferences.pas`, `FormNewProject.pas`, `FormProjectProperties.pas`, `FormVerseRules.pas`, `Project.pas`, `unitskins.pas`, `esword_usfm.pas`, `sword_module.pas`, `tls_runtime.pas`, `pcre_dll.pas`, `crash_tracker.pas`, `project_change_log.pas`, `unitabout.pas`, `FormNewFeaturesGuide.pas`, `languages/TheBibleMaker.*.po/.mo`):** Replaced remaining user-facing `iBiblia` labels, sync captions, dialogs, and User Guide strings with `The Bible Maker`, while preserving upstream credit to Rubio R. C. Terra (`rubiot/ibiblia`) in Help -> About, `NOTICE.md`, `README.md`, and historical release notes.
 * **Modified-Only File Renames:** Renamed only project, resource, icon, and catalog files created or modified by The Bible Maker (`TheBibleMaker.lpi`, `TheBibleMaker-linux.lpi`, `TheBibleMaker.lpr`, `TheBibleMaker.ico`, `TheBibleMaker.rc`, `TheBibleMaker.res`, `languages/TheBibleMaker.*`, and removed duplicate `packaging/linux/iBiblia.png`), updating CI workflows and build scripts accordingly while keeping all 50 untouched upstream `iBiblia` files under their original names.
 
