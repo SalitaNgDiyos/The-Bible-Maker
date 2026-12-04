@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.074 (2026-12-04) - Eliminate O(N^2) Startup Validation Lag on Heavily Associated Projects
+### 0. Version 2.0.0.075 (2026-12-04) - Per-Project Panel Layout Persistence & Live-View Bounce Edit Mode
+* **Per-Project Panel Layout Persistence (`formprincipal.pas`):** Saved Bible panel order (`layout.panel_order`) and splitter heights (`layout.splitter_pos`) directly inside each project file so every project automatically restores its own saved panel arrangement when opened.
+* **Live-View Edit Panel Mode with Hand/Grab Pointer & Bounce Swap (`formprincipal.pas`):** Removed the opaque highlight overlay covering the 4 Bible panels so you can always see your active verses while rearranging, replaced it with a hand/grab pointer (`crHandPoint` -> `crDrag`), and made dragging a panel over another immediately move the displaced panel into the vacated slot with a smooth spring-bounce animation.
+* **In-App User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Updated Topic 17 and illustrations through `v2.0.0.075`.
+
+### 0a. Version 2.0.0.074 (2026-12-04) - Eliminate O(N^2) Startup Validation Lag on Heavily Associated Projects
 * **Fast Opening of Heavily Associated Projects (`SuggestionManager.pas`):** Added missing SQLite indexes (`traducoes_lori_idx`, `traducoes_ldes_idx`, `slor_lori_idx`, `slde_ldes_idx`, and covering `association_memory_occurrence_cov_idx`) and converted `TSuggestionManager.Validate` checks from `COUNT(*)` to short-circuiting `EXISTS(...)`, eliminating the $O(N^2)$ full-table scan of `traducoes` during `OpenProject` on mature NT/OT projects with thousands of associated verses.
 
 ### 0a. Version 2.0.0.073 (2026-12-04) - Fast Large-Project Switching & Reliable Bible Panel Persistence

@@ -139,6 +139,10 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.075 (64-bit Edition) - 2026-12-04' + LineEnding +
+  '- Added: Per-project Bible panel layout persistence (panel order and splitter heights are now saved directly inside each project file and restored automatically whenever that project is opened).' + LineEnding +
+  '- Improved: Live-view Edit Panel Mode now removes the opaque highlight overlay so all 4 active Bible panels stay fully visible, uses a hand/grab mouse pointer, and immediately swaps displaced panels into the vacated slot with a smooth spring-bounce animation as you drag.' + LineEnding +
+  '- Updated: In-app User Guide (unitabout.pas and FormNewFeaturesGuide.pas) through v2.0.0.075.' + LineEnding + LineEnding +
   'Version 2.0.0.074 (64-bit Edition) - 2026-12-04' + LineEnding +
   '- Fixed: Slow project opening on heavily associated NT/OT projects (added missing SQLite indexes traducoes_lori_idx, traducoes_ldes_idx, slor_lori_idx, slde_ldes_idx, and association_memory_occurrence_cov_idx in SuggestionManager.pas and converted Validate() checks to short-circuiting EXISTS queries, eliminating O(N^2) full-table scans on OpenProject).' + LineEnding + LineEnding +
   'Version 2.0.0.073 (64-bit Edition) - 2026-12-04' + LineEnding +
@@ -1577,7 +1581,7 @@ begin
   lblHeaderTitle.Font.Name := 'Segoe UI';
   lblHeaderTitle.Font.Height := -17;
   lblHeaderTitle.Font.Style := [fsBold];
-  lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.071)';
+  lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.075)';
 
   lblHeaderSub := TLabel.Create(pnlHeader);
   lblHeaderSub.Parent := pnlHeader;
@@ -1825,8 +1829,8 @@ begin
     13: Result := 'v2.0.0.006 - v2.0.0.024 Dest 2';
     14: Result := 'v2.0.0.011 - v2.0.0.050 Versif.';
     15: Result := 'v1.1.0.100 - v2.0.0.071 GitHub';
-    16: Result := 'v2.0.0.018 - v2.0.0.064 Workflow';
-    17: Result := 'All Features (v1.0.0.70 - v2.0.0.071)';
+    16: Result := 'v2.0.0.018 - v2.0.0.075 Workflow';
+    17: Result := 'All Features (v1.0.0.70 - v2.0.0.075)';
   else
     Result := '';
   end;
@@ -1852,7 +1856,7 @@ begin
     14: Result := '15. Versification Profiles: KJV, LXX (Rahlfs/Swete/Brenton), Catholic & Orthodox';
     15: Result := '16. Direct GitHub Publishing, Scoped Code Commits, Auto-Commit & Startup Sync';
     16: Result := '17. Lossless USFM/USFX, Edit Undo/Redo, Rearrange Panels & Zoomable Guide';
-    17: Result := '18. Complete Quick-Reference Summary of All Features (v1.0.0.70 - v2.0.0.071)';
+    17: Result := '18. Complete Quick-Reference Summary of All Features (v1.0.0.70 - v2.0.0.075)';
   else
     Result := '';
   end;
@@ -2150,7 +2154,7 @@ begin
 
     16:
       Result :=
-        'FEATURE OVERVIEW (v2.0.0.018 - v2.0.0.064)' + sLineBreak +
+        'FEATURE OVERVIEW (v2.0.0.018 - v2.0.0.075)' + sLineBreak +
         'Round-trip USFM 3.0 and USFX paragraphs losslessly, use unlimited Undo/Redo inside Edit Mode even after saving, drag-and-drop rearrange the 4 Bible panels, zoom this User Guide smoothly, and rely on rock-solid editing and memory safety.' + sLineBreak + sLineBreak +
         'HOW TO USE:' + sLineBreak +
         '  1. Lossless theWord <-> USFM 3.0 & USFX Paragraph Round-Trips (v2.0.0.029 - v2.0.0.043):' + sLineBreak +
@@ -2160,7 +2164,7 @@ begin
         '     • Every verse panel includes a Raw Edit checkbox in its hover strip to open the raw tag editor directly.' + sLineBreak +
         '     • Edit Mode (both WYSIWYG and Raw) includes unlimited Undo and Redo buttons right next to Save (plus Ctrl+Z / Ctrl+Y) that persist per verse even after saving and reopening the verse.' + sLineBreak + sLineBreak +
         '  3. Rearrange Bible Panels (Edit Panel Mode), Chapter Panel Toggle & Zoomable User Guide (v2.0.0.050 - v2.0.0.064):' + sLineBreak +
-        '     • Toggle View > Rearrange Bible panels (or the toolbar button) to drag and drop Source, Destination, Reference 1, and Reference 2 into any of the 4 slots; your custom layout is remembered across restarts and can be reset via View > Restore panel arrangement.' + sLineBreak +
+        '     • Toggle View > Rearrange Bible panels (or the toolbar button) to grab and drag any visible Bible panel with a hand pointer directly over another panel; the displaced panel immediately swaps into the vacated slot with a smooth bounce animation while all 4 active panels stay fully visible. Each project saves its own panel order and heights directly inside the project file (reset anytime via View > Restore panel arrangement).' + sLineBreak +
         '     • Click the Chapter Panel toolbar button (or View > Show chapter panel) to hide or show the right-hand panel by resizing the main window from its right edge without shrinking the 4 verse panels.' + sLineBreak +
         '     • Open this guide directly from Help > User Guide (Shift+F1) and zoom between 70% and 220% using Ctrl+Mouse Wheel, Ctrl++ / Ctrl+- / Ctrl+0, or the footer - / 100% / + buttons.' + sLineBreak + sLineBreak +
         '  4. Editing, Memory & Export Reliability:' + sLineBreak +
@@ -3057,7 +3061,7 @@ var
     C.Font.Color := hdrCol;
     C.TextOut(W div 2 + 16, 42, 'PANELS, RAW EDIT & SAFETY');
     DrawBadge(C, W div 2 + 16, 64, 'Unlimited Edit Mode Undo/Redo (even after Save)', hiBg, hiTxt, hdrCol, True);
-    DrawBadge(C, W div 2 + 16, 94, 'Edit Panel Mode: Drag & drop swap 4 Bible panels', ptBg, ptTxt, borderCol, True);
+    DrawBadge(C, W div 2 + 16, 94, 'Live Edit Panel Mode: Hand grab, bounce swap, per-project', ptBg, ptTxt, borderCol, True);
     DrawBadge(C, W div 2 + 16, 124, 'Chapter Panel right-edge toggle + Raw Edit', winBg, txtCol, borderCol, False);
     DrawBadge(C, W div 2 + 16, 154, 'Zoomable User Guide (70%-220%) & Memory safety', winBg, txtCol, borderCol, False);
   end;
@@ -3069,7 +3073,7 @@ var
     C.Font.Size := 8;
     C.Font.Style := [fsBold];
     C.Font.Color := hdrCol;
-    C.TextOut(26, 42, 'COMPLETE FEATURES MAP (v1.0.0.70 - v2.0.0.071) - QUICK SHORTCUT REFERENCE');
+    C.TextOut(26, 42, 'COMPLETE FEATURES MAP (v1.0.0.70 - v2.0.0.075) - QUICK SHORTCUT REFERENCE');
 
     DrawBadge(C, 26,  64, 'Mouse Wheel Up / Down : Select Source Word Left / Right', hiBg, hiTxt, hdrCol, True);
     DrawBadge(C, 26,  94, 'Hold Ctrl+Shift + Click : Associate Multiple Words Together', ptBg, ptTxt, borderCol, True);
@@ -3238,7 +3242,7 @@ begin
   begin
     Caption := 'The Bible Maker — Guia de Novos Recursos (Desde v1.0.0.71)';
     if Assigned(lblHeaderTitle) then
-      lblHeaderTitle.Caption := 'Guia do Usuário do The Bible Maker (v1.0.0.71 - v2.0.0.071)';
+      lblHeaderTitle.Caption := 'Guia do Usuário do The Bible Maker (v1.0.0.71 - v2.0.0.075)';
     if Assigned(lblHeaderSub) then
       lblHeaderSub.Caption := 'Janela Flutuante Interativa — Mantenha aberta enquanto pratica os recursos no aplicativo.';
     if Assigned(btnPrev) then btnPrev.Caption := '< Anterior';
@@ -3250,7 +3254,7 @@ begin
   begin
     Caption := 'The Bible Maker — New Features User Guide (Since v1.0.0.71)';
     if Assigned(lblHeaderTitle) then
-      lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.071)';
+      lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.075)';
     if Assigned(lblHeaderSub) then
       lblHeaderSub.Caption := 'Floating Interactive Guide — Keep this window open while practicing features directly in The Bible Maker.';
     if Assigned(btnPrev) then btnPrev.Caption := '< Previous Topic';

@@ -3,6 +3,11 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.075 (64-bit Edition) - 2026-12-04
+- Added: Per-project Bible panel layout persistence (panel order and splitter heights saved inside each project file and restored automatically on open).
+- Improved: Live-view Edit Panel Mode removes the opaque highlight overlay so all 4 active Bible panels stay visible, uses a hand/grab pointer, and immediately swaps displaced panels into the vacated slot with a spring-bounce animation.
+- Updated: In-app User Guide (unitabout.pas and FormNewFeaturesGuide.pas) through v2.0.0.075.
+
 Version 2.0.0.074 (64-bit Edition) - 2026-12-04
 - Fixed: Slow opening on heavily associated NT/OT projects by adding missing SQLite indexes on traducoes / sintagmas_locucoes_* / association_memory_occurrences and converting Validate() to short-circuiting EXISTS queries (SuggestionManager.pas).
 
