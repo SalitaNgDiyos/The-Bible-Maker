@@ -889,7 +889,7 @@ begin
         L.LoadFromFile(FileName);
         Current := L.Values['Exec'];
         if (('Exec=' + Current = Wanted) or (Pos(Exe, L.Text) > 0)) and
-           (Pos('StartupWMClass=', L.Text) > 0) then
+           (Pos('StartupWMClass=The Bible Maker', L.Text) > 0) then
         begin
           if FileExists(LegacyFile) then
             DeleteFile(LegacyFile);
@@ -912,7 +912,7 @@ begin
       L.Add('Comment=Bible translation, alignment, and publishing workstation');
       L.Add(Wanted);
       if FileExists(Icon) then L.Add('Icon=' + Icon);
-      L.Add('StartupWMClass=' + ChangeFileExt(ExtractFileName(Exe), ''));
+      L.Add('StartupWMClass=The Bible Maker');
       L.Add('Terminal=false');
       L.Add('Categories=Education;Office;');
       L.Add('MimeType=application/x-thebiblemaker-project;application/x-ibiblia-project;');

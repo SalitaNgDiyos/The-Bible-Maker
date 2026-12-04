@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.067 (2026-12-04) - Fix Taskbar Thumbnail App Name on Linux
+### 0. Version 2.0.0.068 (2026-12-04) - Fix Linux GTK2 WM_CLASS & Taskbar App Icon
+* **X11 WM_CLASS & Taskbar Label (`TheBibleMaker.lpr`, `app_updater.pas`):** Call `g_set_application_name('The Bible Maker')` and `gdk_set_program_class('The Bible Maker')` under `LCLGTK2` right after `Application.Initialize` (and set `StartupWMClass=The Bible Maker` in `thebiblemaker.desktop`) so KDE Plasma displays **The Bible Maker** on the taskbar hover thumbnail instead of `iBiblia`.
+* **Runtime App Icon (`ui_icons.pas`):** Updated `LoadApplicationIcon` to load `TheBibleMaker.png` (or embedded `MAINICON`) instead of overwriting `Application.Icon` with the legacy `IBIBLIA_APP_ICO` resource at startup.
+
+### 0a. Version 2.0.0.067 (2026-12-04) - Fix Taskbar Thumbnail App Name on Linux
 * **Taskbar / Desktop Identity (`TheBibleMaker.lpr`, `app_updater.pas`):** Set `Application.Title := 'The Bible Maker'` before `Application.Initialize` and added `StartupWMClass` to `~/.local/share/applications/thebiblemaker.desktop` (refreshing existing desktop entries missing `StartupWMClass`) so KDE Plasma and other Linux desktops display **The Bible Maker** instead of `iBiblia` on taskbar hover thumbnails.
 
 ### 0a. Version 2.0.0.066 (2026-12-04) - Fix Access Violation When Opening Update Dialog on Linux

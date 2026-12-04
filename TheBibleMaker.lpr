@@ -16,6 +16,9 @@ uses
   {$IFDEF WINDOWS}
   Windows, fileassociation, twAutomate, twSyncThread,
   {$ENDIF}
+  {$IFDEF LCLGTK2}
+  gdk2, glib2,
+  {$ENDIF}
   ONTParser, Syntagm, unitabout, MySwordModule, TheWordDictionary, {$IFDEF WINDOWS}lazrichview,{$ENDIF}
   HTMLColors, FormExportPatch, FormApplyPatch, PatchFile,
   FormInterlinearVerseRules, ChapterView, UnitPleaseWait,
@@ -100,6 +103,10 @@ begin
   {$ENDIF}
   Application.Title := 'The Bible Maker';
   Application.Initialize;
+  {$IFDEF LCLGTK2}
+  g_set_application_name('The Bible Maker');
+  gdk_set_program_class('The Bible Maker');
+  {$ENDIF}
   InstallCrashTracker;
   {$IFDEF WINDOWS}
   Application.MainFormOnTaskBar := True;
