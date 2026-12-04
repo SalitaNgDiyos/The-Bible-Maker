@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.070 (2026-12-04) - Remove Unsaved Changes Hover Tooltip in Verse Editor
+### 0. Version 2.0.0.071 (2026-12-04) - Individual Books / Chapters / Verses Separate-File GitHub Commits
+* **Individual Books GitHub Commit (`github_publisher.pas`, `form_github_publish.pas`, `FormExportSelection.pas`, `formprincipal.pas`):** Added **Individual Books / Chapters / Verses (separate file per book)** alongside **Entire Bible (single file)** in **Commit Destination Text to GitHub**. Click **Choose books...** to pick any combination of books, chapters, and verses using the familiar checkable Bible tree (Books -> Chapters -> Verses); each selected book is committed to its own separate file in one atomic commit (writing full books cleanly and merging partial chapter/verse selections into existing book files).
+* **In-App User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Updated Topic 16 (GitHub Publish & Live Sync) and illustrations through `v2.0.0.071`.
+
+### 0a. Version 2.0.0.070 (2026-12-04) - Remove Unsaved Changes Hover Tooltip in Verse Editor
 * **Editor Hover Tooltip (`VerseMemo.pas`):** Cleared `FEditorPanel.Hint` so child editor controls no longer pop up an intrusive `Unsaved changes` tooltip over the verse text while editing (the `Unsaved changes` label on the edit toolbar remains visible).
 
 ### 0a. Version 2.0.0.069 (2026-12-04) - Auto-Size Comment Popup to Text & Fix Linux Build

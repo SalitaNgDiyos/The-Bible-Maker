@@ -18,14 +18,16 @@ function ShowGitHubPublishDialog(AOwner: TComponent; AProject: TProject;
 function ShowGitHubCodeCommitDialog(AOwner: TComponent; AProject: TProject;
   AIni: TIniFile; BookID: Integer; const BookName: string;
   Chapter, VerseNum: Integer; out SelectedScope: TGitHubCodeCommitScope;
-  out FileName, CommitMessage, CustomRefsSpec: string): Boolean;
+  out FileName, CommitMessage, CustomRefsSpec: string;
+  SelectedTreeRefs: TStrings = nil): Boolean;
 
 implementation
 
 uses
   StdCtrls, ExtCtrls, ComCtrls, Dialogs, Graphics, LCLIntf, LazFileUtils, FileUtil,
   Math, StrUtils,
-  ui_style, unitskins, project_change_log, BibleScope, lxx_rahlfs_versification;
+  ui_style, unitskins, project_change_log, BibleScope, lxx_rahlfs_versification,
+  FormExportSelection;
 
 type
   TGitHubPublishForm = class;
@@ -1362,16 +1364,19 @@ type
     FChapter: Integer;
     FVerseNum: Integer;
     FLink: TGitHubProjectLink;
-    FScopeValues: array[0..4] of TGitHubCodeCommitScope;
+    FScopeValues: array[0..5] of TGitHubCodeCommitScope;
     FScopeCount: Integer;
     FCommitMsgEdited: Boolean;
     FUpdatingFields: Boolean;
+    FSelectedTreeRefs: TStringList;
+    FSelectedTreeTotal: Integer;
 
     FLblRepoInfo: TLabel;
     FLblScope: TLabel;
     FCmbScope: TComboBox;
     FLblCustomRefs: TLabel;
     FEditCustomRefs: TEdit;
+    FBtnChooseBooks: TButton;
     FLblFileName: TLabel;
     FEditFileName: TEdit;
     FLblPathPreview: TLabel;
@@ -1389,16 +1394,19 @@ type
     procedure CustomRefsChange(Sender: TObject);
     procedure FileNameChange(Sender: TObject);
     procedure CommitMsgChange(Sender: TObject);
+    procedure ChooseBooksClick(Sender: TObject);
     procedure SettingsClick(Sender: TObject);
     procedure CommitClick(Sender: TObject);
   public
     constructor CreateDialog(AOwner: TComponent; AProject: TProject;
       AIni: TIniFile; ABookID: Integer; const ABookName: string;
       AChapter, AVerseNum: Integer);
+    destructor Destroy; override;
     function SelectedScope: TGitHubCodeCommitScope;
     function SelectedFileName: string;
     function SelectedCommitMessage: string;
     function SelectedCustomRefs: string;
+    property SelectedTreeRefs: TStringList read FSelectedTreeRefs;
   end;
 
 constructor TGitHubCodeCommitDialog.CreateDialog(AOwner: TComponent;
@@ -1414,6 +1422,8 @@ begin
   FVerseNum := AVerseNum;
   FCommitMsgEdited := False;
   FUpdatingFields := False;
+  FSelectedTreeRefs := TStringList.Create;
+  FSelectedTreeTotal := 0;
   FLink := LoadGitHubProjectLink(FProject);
 
   Caption := 'Commit Destination Text to GitHub';
@@ -1429,6 +1439,12 @@ begin
   ApplySkinToForm(Self, CurrentSkin);
   RefreshLinkHeader;
   ApplyDefaultFileNameForScope;
+end;
+
+destructor TGitHubCodeCommitDialog.Destroy;
+begin
+  FSelectedTreeRefs.Free;
+  inherited Destroy;
 end;
 
 procedure TGitHubCodeCommitDialog.BuildUI;
@@ -1462,8 +1478,12 @@ begin
   FCmbScope.OnChange := @ScopeChange;
 
   FScopeCount := 0;
-  FCmbScope.Items.Add('Entire Bible (all destination text)');
+  FCmbScope.Items.Add('Entire Bible (single file - all destination text)');
   FScopeValues[FScopeCount] := gccEntireBible;
+  Inc(FScopeCount);
+
+  FCmbScope.Items.Add('Individual Books / Chapters / Verses (separate file per book)');
+  FScopeValues[FScopeCount] := gccSelectedBooks;
   Inc(FScopeCount);
 
   BookLabel := Trim(FBookName);
@@ -1498,7 +1518,7 @@ begin
   Inc(FScopeCount);
 
   if FBookID > 0 then
-    FCmbScope.ItemIndex := 1
+    FCmbScope.ItemIndex := 2
   else
     FCmbScope.ItemIndex := 0;
 
@@ -1512,8 +1532,15 @@ begin
   FEditCustomRefs := TEdit.Create(Self);
   FEditCustomRefs.Parent := Self;
   FEditCustomRefs.TextHint := 'e.g. Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10';
-  FEditCustomRefs.SetBounds(FieldX, Y, FieldW, UIScale(Self, 26));
+  FEditCustomRefs.SetBounds(FieldX, Y, FieldW - UIScale(Self, 126), UIScale(Self, 26));
   FEditCustomRefs.OnChange := @CustomRefsChange;
+
+  FBtnChooseBooks := TButton.Create(Self);
+  FBtnChooseBooks.Parent := Self;
+  FBtnChooseBooks.Caption := 'Choose books...';
+  FBtnChooseBooks.SetBounds(FieldX + FieldW - UIScale(Self, 118), Y - UIScale(Self, 1),
+    UIScale(Self, 118), UIScale(Self, 28));
+  FBtnChooseBooks.OnClick := @ChooseBooksClick;
   Inc(Y, UIScale(Self, 36));
 
   FLblFileName := TLabel.Create(Self);
@@ -1626,15 +1653,47 @@ end;
 procedure TGitHubCodeCommitDialog.ApplyDefaultFileNameForScope;
 var
   DefName: string;
-  IsCustom: Boolean;
+  IsCustom, IsTree: Boolean;
+  BookCnt: Integer;
 begin
   IsCustom := (SelectedScope = gccCustomRefs);
-  FLblCustomRefs.Enabled := IsCustom;
-  FEditCustomRefs.Enabled := IsCustom;
-  if IsCustom then
-    FEditFileName.TextHint := '(leave blank to auto-update/create each book file)'
+  IsTree := (SelectedScope = gccSelectedBooks);
+  FLblCustomRefs.Enabled := IsCustom or IsTree;
+  FEditCustomRefs.Enabled := IsCustom or IsTree;
+  FEditCustomRefs.ReadOnly := IsTree;
+  FBtnChooseBooks.Enabled := IsTree;
+  FEditFileName.Enabled := not IsTree;
+  FLblFileName.Enabled := not IsTree;
+
+  if IsTree then
+  begin
+    FLblCustomRefs.Caption := 'Selected items:';
+    FEditCustomRefs.TextHint := 'Click "Choose books..." to pick books, chapters, or verses';
+    FEditFileName.TextHint := '(separate file per book in target folder)';
+    FUpdatingFields := True;
+    try
+      if FSelectedTreeRefs.Count > 0 then
+      begin
+        DescribeSelectedTreeTargetBookPaths(FProject, FLink.BookCommitFolder,
+          FSelectedTreeRefs, BookCnt);
+        FEditCustomRefs.Text := Format('%d book(s), %d verse(s) selected',
+          [BookCnt, FSelectedTreeRefs.Count]);
+      end
+      else
+        FEditCustomRefs.Text := '';
+    finally
+      FUpdatingFields := False;
+    end;
+  end
   else
-    FEditFileName.TextHint := 'e.g. 01 Genesis (or custom name for a new file)';
+  begin
+    FLblCustomRefs.Caption := 'Verses / Chapters:';
+    FEditCustomRefs.TextHint := 'e.g. Gen 1:1-5, Exo 1:2, Matt 5, Rev 4-10';
+    if IsCustom then
+      FEditFileName.TextHint := '(leave blank to auto-update/create each book file)'
+    else
+      FEditFileName.TextHint := 'e.g. 01 Genesis (or custom name for a new file)';
+  end;
 
   DefName := FormatCodeCommitFileName(SelectedScope, FBookID, FBookName,
     FChapter, FVerseNum, FLink.BaseFileName, ProjectVersificationOrDefault(FProject));
@@ -1653,6 +1712,37 @@ var
   BookCnt: Integer;
 begin
   CleanName := SanitizeCustomCodeFileName(FEditFileName.Text);
+  if SelectedScope = gccSelectedBooks then
+  begin
+    AutoPaths := DescribeSelectedTreeTargetBookPaths(FProject, FLink.BookCommitFolder,
+      FSelectedTreeRefs, BookCnt);
+    if BookCnt > 0 then
+    begin
+      FLblPathPreview.Caption := 'Separate book files: ' + AutoPaths +
+        ' (one file per book; merges partial chapters/verses)';
+      if BookCnt <= 3 then
+        AutoMsg := 'Update ' + AutoPaths
+      else
+        AutoMsg := Format('Update %d book file(s)', [BookCnt]);
+    end
+    else
+    begin
+      FLblPathPreview.Caption := 'Separate book files: click "Choose books..." to select books, chapters, or verses';
+      AutoMsg := 'Update Bible book files';
+    end;
+
+    if not FCommitMsgEdited then
+    begin
+      FUpdatingFields := True;
+      try
+        FEditCommitMsg.Text := AutoMsg;
+      finally
+        FUpdatingFields := False;
+      end;
+    end;
+    Exit;
+  end;
+
   if (SelectedScope = gccCustomRefs) and (CleanName = '') then
   begin
     AutoPaths := DescribeCustomRefsTargetBookPaths(FProject, FLink.BookCommitFolder,
@@ -1727,6 +1817,15 @@ begin
     FCommitMsgEdited := True;
 end;
 
+procedure TGitHubCodeCommitDialog.ChooseBooksClick(Sender: TObject);
+begin
+  if not Assigned(FProject) then
+    Exit;
+  if ChooseExportVerses(FProject, FSelectedTreeRefs, FSelectedTreeTotal,
+       'Select books, chapters and verses to commit') then
+    ApplyDefaultFileNameForScope;
+end;
+
 procedure TGitHubCodeCommitDialog.SettingsClick(Sender: TObject);
 begin
   ShowGitHubPublishDialog(Self, FProject, FIni);
@@ -1739,6 +1838,24 @@ var
   Ranges: TGitHubVerseRefRangeArray;
   RefErr: string;
 begin
+  if SelectedScope = gccSelectedBooks then
+  begin
+    if FSelectedTreeRefs.Count = 0 then
+    begin
+      if not ChooseExportVerses(FProject, FSelectedTreeRefs, FSelectedTreeTotal,
+           'Select books, chapters and verses to commit') then
+        Exit;
+      ApplyDefaultFileNameForScope;
+    end;
+    if FSelectedTreeRefs.Count = 0 then
+    begin
+      MessageDlg(Caption, 'Please select at least one book, chapter, or verse to commit.',
+        mtWarning, [mbOK], 0);
+      Exit;
+    end;
+    ModalResult := mrOK;
+    Exit;
+  end;
   if SelectedScope = gccCustomRefs then
   begin
     if not ParseVerseReferenceList(FEditCustomRefs.Text, Ranges, RefErr,
@@ -1762,7 +1879,8 @@ end;
 function ShowGitHubCodeCommitDialog(AOwner: TComponent; AProject: TProject;
   AIni: TIniFile; BookID: Integer; const BookName: string;
   Chapter, VerseNum: Integer; out SelectedScope: TGitHubCodeCommitScope;
-  out FileName, CommitMessage, CustomRefsSpec: string): Boolean;
+  out FileName, CommitMessage, CustomRefsSpec: string;
+  SelectedTreeRefs: TStrings): Boolean;
 var
   Dlg: TGitHubCodeCommitDialog;
 begin
@@ -1771,6 +1889,8 @@ begin
   FileName := '';
   CommitMessage := '';
   CustomRefsSpec := '';
+  if Assigned(SelectedTreeRefs) then
+    SelectedTreeRefs.Clear;
   Dlg := TGitHubCodeCommitDialog.CreateDialog(AOwner, AProject, AIni,
     BookID, BookName, Chapter, VerseNum);
   try
@@ -1780,6 +1900,8 @@ begin
       FileName := Dlg.SelectedFileName;
       CommitMessage := Dlg.SelectedCommitMessage;
       CustomRefsSpec := Dlg.SelectedCustomRefs;
+      if Assigned(SelectedTreeRefs) then
+        SelectedTreeRefs.Assign(Dlg.SelectedTreeRefs);
       Result := True;
     end;
   finally

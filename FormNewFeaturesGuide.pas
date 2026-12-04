@@ -257,8 +257,9 @@ const
     'GITHUB PUBLISHING & SCOPED CODE COMMITS' + LineEnding + LineEnding +
     '  - Project > Publish to GitHub... uploads .nt/.ot/.ont, .usfm.zip, and .bbli release assets, ' +
     'syncs the About page from README.md, and pushes bundled Bibles to Timotheos.' + LineEnding +
-    '  - Project > Commit Destination Text to GitHub... (toolbar button) commits Entire Bible, Book, ' +
-    'Chapter, Verse, or Custom References directly to a branch with automatic multi-book merge routing.' + LineEnding + LineEnding +
+    '  - Project > Commit Destination Text to GitHub... (toolbar button) commits Entire Bible as one single file, ' +
+    'or Individual Books / Chapters / Verses as separate per-book files using the interactive Choose books... ' +
+    'tree picker (Books -> Chapters -> Verses), alongside Current Book/Chapter/Verse and typed Custom References.' + LineEnding + LineEnding +
     'LIVE VERSE SYNC, STARTUP DIFF & CLOSE GUARD' + LineEnding +
     '  - Project > Auto-commit verse to GitHub on verse change commits only the newly saved verse line ' +
     'in a background queue when online (skips quietly offline without blocking navigation).' + LineEnding +
