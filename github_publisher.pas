@@ -31,6 +31,7 @@ type
 
   TGitHubCodeCommitScope = (
     gccEntireBible,
+    gccSelectedBooks,
     gccBook,
     gccChapter,
     gccVerse,
@@ -149,6 +150,8 @@ function ResolveProjectBookName(Project: TProject; BookID: Integer): string;
 function DescribeCustomRefsTargetBookPaths(Project: TProject;
   const Folder, CustomRefsSpec: string; out BookCount: Integer;
   Versification: TBibleVersification = bvKJV): string;
+function DescribeSelectedTreeTargetBookPaths(Project: TProject;
+  const Folder: string; SelectedRefs: TStrings; out BookCount: Integer): string;
 function TryResolveBookIDFromToken(const Token: string; out BookID: Integer;
   Versification: TBibleVersification = bvKJV): Boolean;
 function ParseVerseReferenceList(const Spec: string;
@@ -191,7 +194,8 @@ function CommitScopedCodeToGitHub(Project: TProject; const Token: string;
   out RepoPath, FinalBranch, CommitUrl: string;
   out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
   out ErrMsg: string; UseInactiveDestination: Boolean = False;
-  const CustomRefsSpec: string = ''): Boolean;
+  const CustomRefsSpec: string = '';
+  SelectedTreeRefs: TStrings = nil): Boolean;
 function CommitBookCodeToGitHub(Project: TProject; const Token: string;
   const Link: TGitHubProjectLink; BookID: Integer;
   const BookName, CommitMessage: string; Progress: TGitHubPublishProgressProc;
@@ -2684,6 +2688,73 @@ begin
   end;
 end;
 
+function DescribeSelectedTreeTargetBookPaths(Project: TProject;
+  const Folder: string; SelectedRefs: TStrings; out BookCount: Integer): string;
+var
+  BookIDs: array of Integer;
+  Parts: TStringArray;
+  I, J, VBook, Tmp: Integer;
+  Exists: Boolean;
+  BookName, RepoPath: string;
+  Versif: TBibleVersification;
+begin
+  Result := '';
+  BookCount := 0;
+  if (SelectedRefs = nil) or (SelectedRefs.Count = 0) then
+    Exit;
+
+  Versif := ProjectVersificationOrDefault(Project);
+  SetLength(BookIDs, 0);
+  for I := 0 to SelectedRefs.Count - 1 do
+  begin
+    Parts := SelectedRefs[I].Split(',');
+    if (Length(Parts) >= 1) and TryStrToInt(Parts[0], VBook) and (VBook > 0) then
+    begin
+      Exists := False;
+      for J := 0 to High(BookIDs) do
+        if BookIDs[J] = VBook then
+        begin
+          Exists := True;
+          Break;
+        end;
+      if not Exists then
+      begin
+        J := Length(BookIDs);
+        SetLength(BookIDs, J + 1);
+        BookIDs[J] := VBook;
+      end;
+    end;
+  end;
+
+  BookCount := Length(BookIDs);
+  if BookCount = 0 then
+    Exit;
+
+  for I := 0 to High(BookIDs) - 1 do
+    for J := I + 1 to High(BookIDs) do
+      if BookSortRankForVersification(BookIDs[J], Versif) <
+         BookSortRankForVersification(BookIDs[I], Versif) then
+      begin
+        Tmp := BookIDs[I];
+        BookIDs[I] := BookIDs[J];
+        BookIDs[J] := Tmp;
+      end;
+
+  for I := 0 to High(BookIDs) do
+  begin
+    if I >= 6 then
+    begin
+      Result := Result + Format(', ... (+%d more)', [BookCount - 6]);
+      Break;
+    end;
+    BookName := ResolveProjectBookName(Project, BookIDs[I]);
+    RepoPath := ResolveBookCodeRepoPath(Folder, BookIDs[I], BookName, Versif);
+    if Result <> '' then
+      Result := Result + ', ';
+    Result := Result + RepoPath;
+  end;
+end;
+
 function FormatBookCodeFileName(BookID: Integer; const BookName: string;
   Versification: TBibleVersification): string;
 var
@@ -2771,6 +2842,7 @@ begin
         Result := Format('%s %s-%s',
           [FormatBookCodeFileName(BookID, BookName, Versification), ChapLbl, VerseLbl]);
       end;
+    gccSelectedBooks,
     gccCustomRefs:
       Result := '';
   else
@@ -3280,6 +3352,252 @@ begin
   end;
 end;
 
+function CommitSelectedBooksToGitHub(Project: TProject; const Token, Owner, Repo,
+  TargetBranch: string; const Link: TGitHubProjectLink;
+  SelectedRefs: TStrings; const CommitMessage: string;
+  Progress: TGitHubPublishProgressProc;
+  out RepoPath, FinalBranch, CommitUrl: string;
+  out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
+  out ErrMsg: string; UseInactiveDestination: Boolean): Boolean;
+type
+  TBookGroup = record
+    BookID: Integer;
+    Lines: TStringList;
+    TotalBookVerses: Integer;
+  end;
+var
+  SelectedSet, Refs, Texts, LocalPaths, RepoPaths: TStringList;
+  Groups: array of TBookGroup;
+  Parts: TStringArray;
+  I, J, GroupIdx, FilterBook, VBook, Chap, VNum, CreatedCnt, UpdatedCnt, DummyInt: Integer;
+  TmpGroup: TBookGroup;
+  ThisBookName, ThisRepoPath, GroupText, RemoteText, FinalText, CommitSha, MsgToUse: string;
+  TempDir, TempFile, SummaryList: string;
+  RemoteExists, IsFullBook: Boolean;
+  FS: TFileStream;
+  RawBytes: RawByteString;
+  Versif: TBibleVersification;
+begin
+  Result := False;
+  RepoPath := '';
+  FinalBranch := TargetBranch;
+  CommitUrl := '';
+  VerseCount := 0;
+  ChangedLines := 0;
+  NoChanges := False;
+  ErrMsg := '';
+  SetLength(Groups, 0);
+
+  if (SelectedRefs = nil) or (SelectedRefs.Count = 0) then
+  begin
+    ErrMsg := 'Please choose at least one book, chapter, or verse to commit.';
+    Exit;
+  end;
+
+  Versif := ProjectVersificationOrDefault(Project);
+  SelectedSet := TStringList.Create;
+  Refs := TStringList.Create;
+  Texts := TStringList.Create;
+  LocalPaths := TStringList.Create;
+  RepoPaths := TStringList.Create;
+  TempDir := '';
+  try
+    SelectedSet.Sorted := True;
+    SelectedSet.Duplicates := dupIgnore;
+    FilterBook := -1;
+    for I := 0 to SelectedRefs.Count - 1 do
+    begin
+      Parts := Trim(SelectedRefs[I]).Split(',');
+      if (Length(Parts) = 3) and TryStrToInt(Parts[0], VBook) and
+         TryStrToInt(Parts[1], Chap) and TryStrToInt(Parts[2], VNum) and (VBook > 0) then
+      begin
+        SelectedSet.Add(Format('%d,%d,%d', [VBook, Chap, VNum]));
+        if FilterBook = -1 then
+          FilterBook := VBook
+        else if FilterBook <> VBook then
+          FilterBook := 0;
+      end;
+    end;
+
+    if SelectedSet.Count = 0 then
+    begin
+      ErrMsg := 'Please choose at least one valid book, chapter, or verse to commit.';
+      Exit;
+    end;
+    if FilterBook < 0 then
+      FilterBook := 0;
+
+    Project.CollectDestinationVersesByScope(FilterBook, 0, 0, Refs, Texts,
+      UseInactiveDestination);
+
+    for I := 0 to Refs.Count - 1 do
+    begin
+      Parts := Refs[I].Split(',');
+      if (Length(Parts) = 3) and TryStrToInt(Parts[0], VBook) and
+         TryStrToInt(Parts[1], Chap) and TryStrToInt(Parts[2], VNum) then
+      begin
+        if SelectedSet.IndexOf(Format('%d,%d,%d', [VBook, Chap, VNum])) < 0 then
+        begin
+          for J := 0 to High(Groups) do
+            if Groups[J].BookID = VBook then
+            begin
+              Inc(Groups[J].TotalBookVerses);
+              Break;
+            end;
+          Continue;
+        end;
+
+        GroupIdx := -1;
+        for J := 0 to High(Groups) do
+          if Groups[J].BookID = VBook then
+          begin
+            GroupIdx := J;
+            Break;
+          end;
+        if GroupIdx < 0 then
+        begin
+          GroupIdx := Length(Groups);
+          SetLength(Groups, GroupIdx + 1);
+          Groups[GroupIdx].BookID := VBook;
+          Groups[GroupIdx].Lines := TStringList.Create;
+          Groups[GroupIdx].Lines.LineBreak := #10;
+          Groups[GroupIdx].TotalBookVerses := 0;
+          for J := 0 to I - 1 do
+            if Pos(IntToStr(VBook) + ',', Refs[J]) = 1 then
+              Inc(Groups[GroupIdx].TotalBookVerses);
+        end;
+        Inc(Groups[GroupIdx].TotalBookVerses);
+        Groups[GroupIdx].Lines.Add(FormatBookVerseLineForVersification(VBook,
+          Chap, VNum, '', Texts[I], Versif));
+        Inc(VerseCount);
+      end;
+    end;
+
+    if (VerseCount = 0) or (Length(Groups) = 0) then
+    begin
+      ErrMsg := 'No destination text verses were found for the selected books/chapters/verses.';
+      Exit;
+    end;
+
+    for I := 0 to High(Groups) - 1 do
+      for J := I + 1 to High(Groups) do
+        if BookSortRankForVersification(Groups[J].BookID, Versif) <
+           BookSortRankForVersification(Groups[I].BookID, Versif) then
+        begin
+          TmpGroup := Groups[I];
+          Groups[I] := Groups[J];
+          Groups[J] := TmpGroup;
+        end;
+
+    TempDir := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+      'tbm-selectedbooks-commit-' + IntToStr(GetTickCount64);
+    ForceDirectories(TempDir);
+
+    CreatedCnt := 0;
+    UpdatedCnt := 0;
+    SummaryList := '';
+
+    for I := 0 to High(Groups) do
+    begin
+      ThisBookName := ResolveProjectBookName(Project, Groups[I].BookID);
+      ThisRepoPath := ResolveBookCodeRepoPath(Link.BookCommitFolder,
+        Groups[I].BookID, ThisBookName, Versif);
+      GroupText := Groups[I].Lines.Text;
+      IsFullBook := (Groups[I].Lines.Count >= Groups[I].TotalBookVerses);
+
+      if Assigned(Progress) then
+        Progress('Checking ' + ThisRepoPath + ' on ' + Owner + '/' + Repo + ' (' + TargetBranch + ')...');
+
+      if not FetchGitHubRepoFileText(Token, Owner, Repo, TargetBranch, ThisRepoPath,
+           RemoteExists, RemoteText, ErrMsg) then
+        Exit;
+
+      if RemoteExists then
+      begin
+        if IsFullBook then
+          FinalText := GroupText
+        else
+          FinalText := MergePlainDestinationText(RemoteText, GroupText, Versif);
+        if NormalizeLFText(RemoteText) = NormalizeLFText(FinalText) then
+          Continue;
+        Inc(ChangedLines, CountBookTextChangedLines(RemoteText, FinalText));
+        Inc(UpdatedCnt);
+      end
+      else
+      begin
+        FinalText := GroupText;
+        Inc(ChangedLines, Groups[I].Lines.Count);
+        Inc(CreatedCnt);
+      end;
+
+      TempFile := IncludeTrailingPathDelimiter(TempDir) +
+        Format('book_%.3d.txt', [Groups[I].BookID]);
+      RawBytes := NormalizeLFText(FinalText);
+      FS := TFileStream.Create(TempFile, fmCreate);
+      try
+        if Length(RawBytes) > 0 then
+          FS.WriteBuffer(RawBytes[1], Length(RawBytes));
+      finally
+        FS.Free;
+      end;
+
+      LocalPaths.Add(TempFile);
+      RepoPaths.Add(ThisRepoPath);
+      if RepoPaths.Count <= 6 then
+      begin
+        if SummaryList <> '' then
+          SummaryList := SummaryList + ', ';
+        SummaryList := SummaryList + ThisRepoPath;
+      end;
+    end;
+
+    if RepoPaths.Count = 0 then
+    begin
+      NoChanges := True;
+      ChangedLines := 0;
+      RepoPath := DescribeSelectedTreeTargetBookPaths(Project, Link.BookCommitFolder,
+        SelectedRefs, DummyInt);
+      Result := True;
+      Exit;
+    end;
+
+    if RepoPaths.Count > 6 then
+      SummaryList := SummaryList + Format(', ... (+%d more)', [RepoPaths.Count - 6]);
+    RepoPath := SummaryList;
+
+    MsgToUse := Trim(CommitMessage);
+    if MsgToUse = '' then
+    begin
+      if RepoPaths.Count = 1 then
+      begin
+        if CreatedCnt = 1 then
+          MsgToUse := Format('Add %s (%d verse(s))', [RepoPaths[0], VerseCount])
+        else
+          MsgToUse := Format('Update %s (%d verse(s), %d changed)', [RepoPaths[0], VerseCount, ChangedLines]);
+      end
+      else
+        MsgToUse := Format('Update %d book file(s) (%d verse(s), %d changed)',
+          [RepoPaths.Count, VerseCount, ChangedLines]);
+    end;
+
+    if not CommitFilesToBranch(Token, Owner, Repo, TargetBranch, MsgToUse,
+         LocalPaths, RepoPaths, Progress, FinalBranch, CommitSha, CommitUrl, ErrMsg) then
+      Exit;
+
+    Result := True;
+  finally
+    for I := 0 to High(Groups) do
+      Groups[I].Lines.Free;
+    RepoPaths.Free;
+    LocalPaths.Free;
+    Texts.Free;
+    Refs.Free;
+    SelectedSet.Free;
+    if (TempDir <> '') and DirectoryExists(TempDir) then
+      DeleteDirectory(TempDir, False);
+  end;
+end;
+
 function CommitScopedCodeToGitHub(Project: TProject; const Token: string;
   const Link: TGitHubProjectLink; Scope: TGitHubCodeCommitScope;
   BookID: Integer; const BookName: string; Chapter, VerseNum: Integer;
@@ -3287,7 +3605,8 @@ function CommitScopedCodeToGitHub(Project: TProject; const Token: string;
   out RepoPath, FinalBranch, CommitUrl: string;
   out VerseCount, ChangedLines: Integer; out NoChanges: Boolean;
   out ErrMsg: string; UseInactiveDestination: Boolean;
-  const CustomRefsSpec: string): Boolean;
+  const CustomRefsSpec: string;
+  SelectedTreeRefs: TStrings): Boolean;
 var
   Owner, Repo, TargetBranch, NewText, FinalText, RemoteText, CommitSha, MsgToUse: string;
   TempDir, TempFile, FileName, ScopeDesc: string;
@@ -3343,6 +3662,14 @@ begin
   { When committing specific verses/chapters without an explicit custom file name,
     automatically route each book's verses to its own book file (creating missing
     book files and merging into existing book files in one atomic commit). }
+  if Scope = gccSelectedBooks then
+  begin
+    Result := CommitSelectedBooksToGitHub(Project, Token, Owner, Repo, TargetBranch,
+      Link, SelectedTreeRefs, CommitMessage, Progress, RepoPath, FinalBranch,
+      CommitUrl, VerseCount, ChangedLines, NoChanges, ErrMsg, UseInactiveDestination);
+    Exit;
+  end;
+
   if (Scope = gccCustomRefs) and (SanitizeCustomCodeFileName(CustomFileName) = '') then
   begin
     Result := CommitMultiBookRefsToGitHub(Project, Token, Owner, Repo, TargetBranch,

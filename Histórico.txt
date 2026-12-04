@@ -3,6 +3,10 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.071 (64-bit Edition) - 2026-12-04
+- Added: Individual Books / Chapters / Verses (separate file per book) scope in Commit Destination Text to GitHub with a Choose books... checkable tree picker (Books -> Chapters -> Verses), alongside Entire Bible (single file).
+- Updated: In-app User Guide (unitabout.pas and FormNewFeaturesGuide.pas) through v2.0.0.071.
+
 Version 2.0.0.070 (64-bit Edition) - 2026-12-04
 - Fixed: Removed the intrusive "Unsaved changes" hover tooltip popup inside the verse editor (VerseMemo.pas).
 

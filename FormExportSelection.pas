@@ -24,7 +24,7 @@ procedure FillBibleTreeFromProject(Tree: TBibleTreeView; AProject: TProject);
   when the user cancels (Selected is not changed). Total gets the number of
   verses the tree has. }
 function ChooseExportVerses(AProject: TProject; Selected: TStringList;
-  out Total: Integer): Boolean;
+  out Total: Integer; const ATitle: string = ''): Boolean;
 
 implementation
 
@@ -199,7 +199,7 @@ begin
 end;
 
 function ChooseExportVerses(AProject: TProject; Selected: TStringList;
-  out Total: Integer): Boolean;
+  out Total: Integer; const ATitle: string = ''): Boolean;
 var
   Dialog: TExportSelectionForm;
   Chosen: TStringList;
@@ -208,6 +208,8 @@ begin
   Total := 0;
   Dialog := TExportSelectionForm.Make(Application);
   try
+    if Trim(ATitle) <> '' then
+      Dialog.Caption := ATitle;
     FillBibleTreeFromProject(Dialog.Tree, AProject);
     Total := CountVerses(Dialog.Tree);
     if Assigned(Selected) and (Selected.Count > 0) then

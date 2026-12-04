@@ -139,6 +139,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.071 (64-bit Edition) - 2026-12-04' + LineEnding +
+  '- Added: Individual Books / Chapters / Verses (separate file per book) scope in Commit Destination Text to GitHub, with a Choose books... checkable tree picker (Books -> Chapters -> Verses, matching Import/Export) that commits each selected book into its own separate file in one atomic GitHub commit while keeping Entire Bible as a single file.' + LineEnding +
+  '- Updated: In-app User Guide (unitabout.pas and FormNewFeaturesGuide.pas) through v2.0.0.071 with documentation for Individual Books / Chapters / Verses separate-file commits and the Choose books... picker.' + LineEnding + LineEnding +
   'Version 2.0.0.070 (64-bit Edition) - 2026-12-04' + LineEnding +
   '- Fixed: Removed the intrusive "Unsaved changes" hover tooltip popup inside the verse editor (cleared FEditorPanel.Hint in VerseMemo.pas while keeping the toolbar status indicator).' + LineEnding + LineEnding +
   'Version 2.0.0.069 (64-bit Edition) - 2026-12-04' + LineEnding +
@@ -1567,7 +1570,7 @@ begin
   lblHeaderTitle.Font.Name := 'Segoe UI';
   lblHeaderTitle.Font.Height := -17;
   lblHeaderTitle.Font.Style := [fsBold];
-  lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.064)';
+  lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.071)';
 
   lblHeaderSub := TLabel.Create(pnlHeader);
   lblHeaderSub.Parent := pnlHeader;
@@ -1814,9 +1817,9 @@ begin
     12: Result := 'v1.1.0.048 - v2.0.0.045 Logs/Backups';
     13: Result := 'v2.0.0.006 - v2.0.0.024 Dest 2';
     14: Result := 'v2.0.0.011 - v2.0.0.050 Versif.';
-    15: Result := 'v1.1.0.100 - v2.0.0.064 GitHub';
+    15: Result := 'v1.1.0.100 - v2.0.0.071 GitHub';
     16: Result := 'v2.0.0.018 - v2.0.0.064 Workflow';
-    17: Result := 'All Features (v1.0.0.70 - v2.0.0.064)';
+    17: Result := 'All Features (v1.0.0.70 - v2.0.0.071)';
   else
     Result := '';
   end;
@@ -1842,7 +1845,7 @@ begin
     14: Result := '15. Versification Profiles: KJV, LXX (Rahlfs/Swete/Brenton), Catholic & Orthodox';
     15: Result := '16. Direct GitHub Publishing, Scoped Code Commits, Auto-Commit & Startup Sync';
     16: Result := '17. Lossless USFM/USFX, Edit Undo/Redo, Rearrange Panels & Zoomable Guide';
-    17: Result := '18. Complete Quick-Reference Summary of All Features (v1.0.0.70 - v2.0.0.064)';
+    17: Result := '18. Complete Quick-Reference Summary of All Features (v1.0.0.70 - v2.0.0.071)';
   else
     Result := '';
   end;
@@ -2124,14 +2127,14 @@ begin
 
     15:
       Result :=
-        'FEATURE OVERVIEW (v1.1.0.100 - v2.0.0.064)' + sLineBreak +
+        'FEATURE OVERVIEW (v1.1.0.100 - v2.0.0.071)' + sLineBreak +
         'Publish finished Bible modules directly to GitHub Releases and Timotheos, commit plain-text books/chapters/verses directly to a branch without creating a release, auto-commit each edited verse on verse change when online, and stay protected with startup diff checks and close-time confirmation.' + sLineBreak + sLineBreak +
         'HOW TO USE:' + sLineBreak +
         '  1. Publish to GitHub & Live Timotheos Updates (Project > Publish to GitHub...):' + sLineBreak +
         '     • Link a GitHub repo per destination (Destination 1 and Destination 2 keep separate repos, branches, folders, and dirty flags) and store your token securely via OS credential storage or GitHub CLI detection.' + sLineBreak +
         '     • Export and upload theWord (.nt/.ot/.ont), USFM (.usfm.zip), and e-Sword (.bbli) release assets, optionally sync the module About page from GitHub README.md, and push the bundled Bible directly to Timotheos.' + sLineBreak + sLineBreak +
         '  2. Direct Plain-Text Code Commits (Toolbar Button / Project > Commit Destination Text to GitHub...):' + sLineBreak +
-        '     • Commit Entire Bible, Current Book, Current Chapter, Current Verse, or Custom References (e.g. Gen 1:1-5, Exod 2:3) to a branch without publishing a release.' + sLineBreak +
+        '     • Commit Entire Bible as one single file, or choose Individual Books / Chapters / Verses (separate file per book) using the interactive Choose books... tree picker (Books -> Chapters -> Verses) alongside Current Book, Current Chapter, Current Verse, and typed Custom References.' + sLineBreak +
         '     • Supports custom file names, automatic multi-book create/merge routing (merging only the specified verses into each book''s file in one atomic commit), and versification-aware book order and labels (including Sirach Prologue and lettered verses).' + sLineBreak + sLineBreak +
         '  3. Auto-Commit on Verse Change, Startup Diff Check & Close Guard (v2.0.0.051 - v2.0.0.064):' + sLineBreak +
         '     • Toggle Project > Auto-commit verse to GitHub on verse change (or in Publish to GitHub > Book Code Commit): when enabled and online, leaving a verse whose Destination text was just saved commits ONLY that newly saved verse line into its book file in a background FIFO queue (never freezing the UI; offline skips appear quietly in the status bar).' + sLineBreak +
@@ -3011,7 +3014,7 @@ var
     C.Font.Color := hdrCol;
     C.TextOut(26, 42, 'PUBLISH & SCOPED CODE COMMITS');
     DrawBadge(C, 26, 64, 'Publish Releases (.ont/.usfm.zip/.bbli) + Timotheos', hiBg, hiTxt, hdrCol, True);
-    DrawBadge(C, 26, 94, 'Commit Scope: Bible | Book | Chapter | Verse | Refs', ptBg, ptTxt, borderCol, True);
+    DrawBadge(C, 26, 94, 'Commit: Whole Bible (1 file) | Individual Books (per-book)', ptBg, ptTxt, borderCol, True);
     DrawBadge(C, 26, 124, 'Auto multi-book merge routing & custom filenames', winBg, txtCol, borderCol, False);
     DrawBadge(C, 26, 154, 'Sync About page from GitHub README.md', winBg, txtCol, borderCol, False);
 
@@ -3059,7 +3062,7 @@ var
     C.Font.Size := 8;
     C.Font.Style := [fsBold];
     C.Font.Color := hdrCol;
-    C.TextOut(26, 42, 'COMPLETE FEATURES MAP (v1.0.0.70 - v2.0.0.064) - QUICK SHORTCUT REFERENCE');
+    C.TextOut(26, 42, 'COMPLETE FEATURES MAP (v1.0.0.70 - v2.0.0.071) - QUICK SHORTCUT REFERENCE');
 
     DrawBadge(C, 26,  64, 'Mouse Wheel Up / Down : Select Source Word Left / Right', hiBg, hiTxt, hdrCol, True);
     DrawBadge(C, 26,  94, 'Hold Ctrl+Shift + Click : Associate Multiple Words Together', ptBg, ptTxt, borderCol, True);
@@ -3228,7 +3231,7 @@ begin
   begin
     Caption := 'The Bible Maker — Guia de Novos Recursos (Desde v1.0.0.71)';
     if Assigned(lblHeaderTitle) then
-      lblHeaderTitle.Caption := 'Guia do Usuário do The Bible Maker (v1.0.0.71 - v2.0.0.064)';
+      lblHeaderTitle.Caption := 'Guia do Usuário do The Bible Maker (v1.0.0.71 - v2.0.0.071)';
     if Assigned(lblHeaderSub) then
       lblHeaderSub.Caption := 'Janela Flutuante Interativa — Mantenha aberta enquanto pratica os recursos no aplicativo.';
     if Assigned(btnPrev) then btnPrev.Caption := '< Anterior';
@@ -3240,7 +3243,7 @@ begin
   begin
     Caption := 'The Bible Maker — New Features User Guide (Since v1.0.0.71)';
     if Assigned(lblHeaderTitle) then
-      lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.064)';
+      lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.071)';
     if Assigned(lblHeaderSub) then
       lblHeaderSub.Caption := 'Floating Interactive Guide — Keep this window open while practicing features directly in The Bible Maker.';
     if Assigned(btnPrev) then btnPrev.Caption := '< Previous Topic';

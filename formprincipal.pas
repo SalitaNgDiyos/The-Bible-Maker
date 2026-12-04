@@ -7231,6 +7231,7 @@ var
   CommitMsg, FinalBranch, CommitUrl, ErrMsg, DestLabel: string;
   BookID, ChapNum, VerseNum, VerseCount, ChangedLines: Integer;
   NoChanges: Boolean;
+  SelectedTreeRefs: TStringList;
 begin
   if not Assigned(CurrentProject) then
     Exit;
@@ -7271,36 +7272,42 @@ begin
     Exit;
   end;
 
-  if not ShowGitHubCodeCommitDialog(Self, CurrentProject, opts, BookID,
-       BookName, ChapNum, VerseNum, Scope, CustomFileName, CommitMsg, CustomRefsSpec) then
-    Exit;
-
-  { Reload link & token in case the user changed them via GitHub Settings... }
-  Link := LoadGitHubProjectLink(CurrentProject);
-  Tok := ResolveGitHubToken(opts, SourceLbl);
-  if (not ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo)) or (Tok = '') then
-  begin
-    ThemedMessageDlg('Commit Destination Text to GitHub',
-      Format('Configure a valid GitHub repository URL for %s and sign-in token first.', [DestLabel]),
-      mtWarning, [mbOK], 0);
-    Exit;
-  end;
-
-  RecordCrashBreadcrumb('Commit destination text to GitHub: ' + CustomFileName);
-  Screen.Cursor := crHourGlass;
+  SelectedTreeRefs := TStringList.Create;
   try
-    if not CommitScopedCodeToGitHub(CurrentProject, Tok, Link, Scope, BookID,
-         BookName, ChapNum, VerseNum, CustomFileName, CommitMsg, nil,
-         RepoPath, FinalBranch, CommitUrl, VerseCount, ChangedLines,
-         NoChanges, ErrMsg, False, CustomRefsSpec) then
+    if not ShowGitHubCodeCommitDialog(Self, CurrentProject, opts, BookID,
+         BookName, ChapNum, VerseNum, Scope, CustomFileName, CommitMsg, CustomRefsSpec,
+         SelectedTreeRefs) then
+      Exit;
+
+    { Reload link & token in case the user changed them via GitHub Settings... }
+    Link := LoadGitHubProjectLink(CurrentProject);
+    Tok := ResolveGitHubToken(opts, SourceLbl);
+    if (not ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo)) or (Tok = '') then
     begin
       ThemedMessageDlg('Commit Destination Text to GitHub',
-        'Could not commit ' + RepoPath + ':' + LineEnding + LineEnding + ErrMsg,
-        mtError, [mbOK], 0);
+        Format('Configure a valid GitHub repository URL for %s and sign-in token first.', [DestLabel]),
+        mtWarning, [mbOK], 0);
       Exit;
     end;
+
+    RecordCrashBreadcrumb('Commit destination text to GitHub: ' + CustomFileName);
+    Screen.Cursor := crHourGlass;
+    try
+      if not CommitScopedCodeToGitHub(CurrentProject, Tok, Link, Scope, BookID,
+           BookName, ChapNum, VerseNum, CustomFileName, CommitMsg, nil,
+           RepoPath, FinalBranch, CommitUrl, VerseCount, ChangedLines,
+           NoChanges, ErrMsg, False, CustomRefsSpec, SelectedTreeRefs) then
+      begin
+        ThemedMessageDlg('Commit Destination Text to GitHub',
+          'Could not commit ' + RepoPath + ':' + LineEnding + LineEnding + ErrMsg,
+          mtError, [mbOK], 0);
+        Exit;
+      end;
+    finally
+      Screen.Cursor := crDefault;
+    end;
   finally
-    Screen.Cursor := crDefault;
+    SelectedTreeRefs.Free;
   end;
 
   if NoChanges then
