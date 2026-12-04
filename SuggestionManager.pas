@@ -702,6 +702,25 @@ begin
   FConnection.ExecuteDirect(
     'create index if not exists slor_sori_idx on ' +
     'sintagmas_locucoes_origem (slor_sori_id, slor_ordem)');
+  // Startup Validate() checks orphan phrases and syntagm mappings across
+  // traducoes and sintagmas_locucoes_*. Without traducoes_ldes_idx /
+  // traducoes_lori_idx, NOT EXISTS scans traducoes once per phrase (O(N^2)),
+  // stalling OpenProject for seconds on heavily associated NT/OT projects.
+  FConnection.ExecuteDirect(
+    'create index if not exists traducoes_lori_idx on ' +
+    'traducoes (trad_lori_id)');
+  FConnection.ExecuteDirect(
+    'create index if not exists traducoes_ldes_idx on ' +
+    'traducoes (trad_ldes_id)');
+  FConnection.ExecuteDirect(
+    'create index if not exists slor_lori_idx on ' +
+    'sintagmas_locucoes_origem (slor_lori_id)');
+  FConnection.ExecuteDirect(
+    'create index if not exists slde_ldes_idx on ' +
+    'sintagmas_locucoes_destino (slde_ldes_id)');
+  FConnection.ExecuteDirect(
+    'create index if not exists association_memory_occurrence_cov_idx on ' +
+    'association_memory_occurrences (amo_source, amo_target, amo_occurrences)');
   FConnection.ExecuteDirect(
     'create temp table if not exists association_memory_match_filter (' +
     'amo_source text not null, amo_target text not null, ' +
@@ -2133,8 +2152,8 @@ begin
   ErrorMessage := '';
   try
     FQuery.Close;
-    FQuery.SQL.Text := 'select count(*) from traducoes where ' +
-      'trad_ocorrencias is null or trad_ocorrencias <= 0';
+    FQuery.SQL.Text := 'select exists(select 1 from traducoes where ' +
+      'trad_ocorrencias is null or trad_ocorrencias <= 0)';
     FQuery.Open;
     if FQuery.Fields[0].AsInteger > 0 then
     begin
@@ -2144,10 +2163,10 @@ begin
     end;
 
     FQuery.Close;
-    FQuery.SQL.Text := 'select count(*) from traducoes t ' +
+    FQuery.SQL.Text := 'select exists(select 1 from traducoes t ' +
       'left join locucoes_origem o on o.lori_id = t.trad_lori_id ' +
       'left join locucoes_destino d on d.ldes_id = t.trad_ldes_id ' +
-      'where o.lori_id is null or d.ldes_id is null';
+      'where o.lori_id is null or d.ldes_id is null)';
     FQuery.Open;
     if FQuery.Fields[0].AsInteger > 0 then
     begin
@@ -2158,11 +2177,11 @@ begin
 
     FQuery.Close;
     FQuery.SQL.Text := 'select (' +
-      'select count(*) from locucoes_origem o where not exists ' +
-        '(select 1 from traducoes t where t.trad_lori_id = o.lori_id)' +
-      ') + (' +
-      'select count(*) from locucoes_destino d where not exists ' +
-        '(select 1 from traducoes t where t.trad_ldes_id = d.ldes_id)' +
+      'exists(select 1 from locucoes_origem o where not exists ' +
+        '(select 1 from traducoes t where t.trad_lori_id = o.lori_id))' +
+      ') or (' +
+      'exists(select 1 from locucoes_destino d where not exists ' +
+        '(select 1 from traducoes t where t.trad_ldes_id = d.ldes_id))' +
       ')';
     FQuery.Open;
     if FQuery.Fields[0].AsInteger > 0 then
@@ -2173,13 +2192,13 @@ begin
 
     FQuery.Close;
     FQuery.SQL.Text := 'select (' +
-      'select count(*) from sintagmas_locucoes_origem s left join ' +
+      'exists(select 1 from sintagmas_locucoes_origem s left join ' +
         'locucoes_origem o on o.lori_id = s.slor_lori_id ' +
-        'where o.lori_id is null' +
-      ') + (' +
-      'select count(*) from sintagmas_locucoes_destino s left join ' +
+        'where o.lori_id is null)' +
+      ') or (' +
+      'exists(select 1 from sintagmas_locucoes_destino s left join ' +
         'locucoes_destino d on d.ldes_id = s.slde_ldes_id ' +
-        'where d.ldes_id is null' +
+        'where d.ldes_id is null)' +
       ')';
     FQuery.Open;
     if FQuery.Fields[0].AsInteger > 0 then
@@ -2190,8 +2209,8 @@ begin
     end;
 
     FQuery.Close;
-    FQuery.SQL.Text := 'select count(*) from ' +
-      'association_memory_occurrences where amo_occurrences <= 0';
+    FQuery.SQL.Text := 'select exists(select 1 from ' +
+      'association_memory_occurrences where amo_occurrences <= 0)';
     FQuery.Open;
     if FQuery.Fields[0].AsInteger > 0 then
     begin
@@ -2200,10 +2219,10 @@ begin
     end;
 
     FQuery.Close;
-    FQuery.SQL.Text := 'select count(*) from ' +
+    FQuery.SQL.Text := 'select exists(select 1 from ' +
       'association_memory_occurrences o where o.amo_reference <> '''' ' +
       'and not exists (select 1 from pares p where ' +
-      'p.pare_id = o.amo_reference)';
+      'p.pare_id = o.amo_reference))';
     FQuery.Open;
     if FQuery.Fields[0].AsInteger > 0 then
     begin
