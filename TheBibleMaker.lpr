@@ -7,6 +7,7 @@ uses
   cthreads, // thread driver: the update check, AI batches and TTS all use TThread
   {$ENDIF}
   {$IFDEF LINUX}
+  linux_gtk_fast_env,
   sqlite3dyn,
   {$ENDIF}
   Interfaces, // this includes the LCL widgetset

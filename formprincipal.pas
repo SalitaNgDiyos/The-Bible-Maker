@@ -5184,6 +5184,13 @@ var
   UnpackedFile: string;
 begin
   OpenDialog1.Filter := SProjectOpenFilter;
+  if (Trim(OpenDialog1.InitialDir) = '') or (not DirectoryExists(OpenDialog1.InitialDir)) then
+  begin
+    if Assigned(CurrentProject) and DirectoryExists(ExtractFileDir(CurrentProject.FileName)) then
+      OpenDialog1.InitialDir := ExtractFileDir(CurrentProject.FileName)
+    else if DirectoryExists(ExcludeTrailingPathDelimiter(GetUserDir)) then
+      OpenDialog1.InitialDir := ExcludeTrailingPathDelimiter(GetUserDir);
+  end;
   if Sender is TMenuItem then
      OpenDialog1.FileName := TMenuItem(Sender).Caption
   else if not OpenDialog1.Execute then
