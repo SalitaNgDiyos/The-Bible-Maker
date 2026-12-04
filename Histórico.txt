@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.074 (64-bit Edition) - 2026-12-04
+- Fixed: Slow opening on heavily associated NT/OT projects by adding missing SQLite indexes on traducoes / sintagmas_locucoes_* / association_memory_occurrences and converting Validate() to short-circuiting EXISTS queries (SuggestionManager.pas).
+
 Version 2.0.0.073 (64-bit Edition) - 2026-12-04
 - Fixed: Slow project switching when closing large LXX/OT projects by batching TreeView.Items.Clear with BeginUpdate/EndUpdate and detaching tree selection callbacks during CloseProject (Project.pas).
 - Fixed: Rearranged Bible panels (Edit Panel Mode) now persist reliably across project switches and restarts by clearing alTop/alBottom and circular splitter anchors in ApplyDestinationPanelOrder (formprincipal.pas).

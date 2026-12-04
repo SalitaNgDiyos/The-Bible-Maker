@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.073 (2026-12-04) - Fast Large-Project Switching & Reliable Bible Panel Persistence
+### 0. Version 2.0.0.074 (2026-12-04) - Eliminate O(N^2) Startup Validation Lag on Heavily Associated Projects
+* **Fast Opening of Heavily Associated Projects (`SuggestionManager.pas`):** Added missing SQLite indexes (`traducoes_lori_idx`, `traducoes_ldes_idx`, `slor_lori_idx`, `slde_ldes_idx`, and covering `association_memory_occurrence_cov_idx`) and converted `TSuggestionManager.Validate` checks from `COUNT(*)` to short-circuiting `EXISTS(...)`, eliminating the $O(N^2)$ full-table scan of `traducoes` during `OpenProject` on mature NT/OT projects with thousands of associated verses.
+
+### 0a. Version 2.0.0.073 (2026-12-04) - Fast Large-Project Switching & Reliable Bible Panel Persistence
 * **Fast Project Switching (`Project.pas`):** Wrapped `FArvore.Items.Clear` in `CloseProject` inside `BeginUpdate`/`EndUpdate` with `OnChange`/`OnSelectionChanged` temporarily detached (and batched `OpenProject` tree updates), eliminating the multi-second GTK2 lag when closing large 30,000+ verse LXX/OT projects to switch to another project.
 * **Reliable Bible Panel Order Persistence (`formprincipal.pas`):** Cleared `Align = alTop` / `alBottom` on `ScrollBoxSrcVerse` / `ScrollBoxRef2Verse` and removed circular `Splitter2..4` bottom anchors inside `ApplyDestinationPanelOrder`, re-applied panel order after restoring splitters in `FormShow`, and saved panel order on `FormDestroy` so rearranged Bible panels stay put across project switches and restarts.
 
