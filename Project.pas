@@ -5909,10 +5909,15 @@ begin
 
   if assigned(FArvore) then
   begin
-    RefreshStatusImages;
-    PreencherArvore;
-    UpdateTree;
-    ApplyStoredTreeOrder;
+    FArvore.BeginUpdate;
+    try
+      RefreshStatusImages;
+      PreencherArvore;
+      UpdateTree;
+      ApplyStoredTreeOrder;
+    finally
+      FArvore.EndUpdate;
+    end;
     //FArvore.FullCollapse;
     FArvore.Enabled := true;
   end;
@@ -5976,6 +5981,8 @@ var
   SavedChapterViewMode: TChapterViewMode;
   SavedChapterViewText: TTipoTextoBiblico;
   SavedMarker: string;
+  PrevOnChange: TTVChangedEvent;
+  PrevOnSelChanged: TNotifyEvent;
 begin
   if FSaveAsInProgress then Exit(False);
   Result := False;
@@ -6044,8 +6051,19 @@ begin
   begin
     //FArvore.FullCollapse;
     FArvore.Enabled := false;
-    FArvore.Items.Clear;
-    FArvore.Images := nil;
+    PrevOnChange := FArvore.OnChange;
+    PrevOnSelChanged := FArvore.OnSelectionChanged;
+    FArvore.OnChange := nil;
+    FArvore.OnSelectionChanged := nil;
+    FArvore.BeginUpdate;
+    try
+      FArvore.Items.Clear;
+      FArvore.Images := nil;
+    finally
+      FArvore.EndUpdate;
+      FArvore.OnChange := PrevOnChange;
+      FArvore.OnSelectionChanged := PrevOnSelChanged;
+    end;
   end;
   if Assigned(FStatusAggregateImageCache) then
     FStatusAggregateImageCache.Clear;

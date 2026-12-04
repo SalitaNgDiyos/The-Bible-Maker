@@ -139,6 +139,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.073 (64-bit Edition) - 2026-12-04' + LineEnding +
+  '- Fixed: Slow project switching when closing large LXX/OT projects (wrapped TreeView1.Items.Clear in BeginUpdate/EndUpdate with OnChange/OnSelectionChanged suspended in Project.pas CloseProject, and batched OpenProject tree population).' + LineEnding +
+  '- Fixed: Rearranged Bible panels (Edit Panel Mode) now persist reliably across restarts and project switches (cleared alTop/alBottom on ScrollBoxSrcVerse/ScrollBoxRef2Verse and removed circular Splitter2..4 anchors in ApplyDestinationPanelOrder, re-applied on FormShow, and saved on FormDestroy).' + LineEnding + LineEnding +
   'Version 2.0.0.072 (64-bit Edition) - 2026-12-04' + LineEnding +
   '- Fixed: Slow first-instance file browser / Open & Save dialogs on Linux (added linux_gtk_fast_env.pas before LCL Interfaces to default GIO_USE_VFS=local, GIO_USE_VOLUME_MONITOR=unix, and NO_AT_BRIDGE=1 so GTK2 does not stall on GVfs/AT-SPI2 D-Bus timeouts, and defaulted OpenDialog1.InitialDir away from Recently Used).' + LineEnding + LineEnding +
   'Version 2.0.0.071 (64-bit Edition) - 2026-12-04' + LineEnding +
