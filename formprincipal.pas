@@ -388,6 +388,17 @@ type
     FPanelEditMode: Boolean;
     FPanelOrder: array[0..3] of Integer;
     FPanelDragOverlays: array[0..3] of TPanel;
+    FPanelDragTimer: TTimer;
+    FPanelDragActive: Boolean;
+    FPanelDragWasDown: Boolean;
+    FPanelDragLogicalSlot: Integer;
+    FPanelDragMoved: Boolean;
+    FPanelBounceActive: Boolean;
+    FPanelBounceBox: TScrollBox;
+    FPanelBounceStartTop: Integer;
+    FPanelBounceEndTop: Integer;
+    FPanelBounceHeight: Integer;
+    FPanelBounceStep: Integer;
     FChapterPanelWidth: Integer;
     FTreeDragNode: TTreeNode;
     FTreeDropNode: TTreeNode;
@@ -605,6 +616,12 @@ type
     procedure PanelOverlayDragOver(Sender, Source: TObject; X, Y: Integer;
       State: TDragState; var Accept: Boolean);
     procedure PanelOverlayDragDrop(Sender, Source: TObject; X, Y: Integer);
+    procedure ApplyPanelEditCursors(AEnabled: Boolean);
+    procedure PanelDragTimerTick(Sender: TObject);
+    procedure StartPanelBounce(ABox: TScrollBox; AStartTop, AEndTop, AHeight: Integer);
+    procedure StopPanelBounce(AReapplyAnchors: Boolean);
+    procedure LoadProjectSplitterPositions;
+    procedure SaveProjectSplitterPositions;
     procedure UpdateDestination2Menu;
     procedure PublishGitHubClick(Sender: TObject);
     procedure CommitBookGitHubClick(Sender: TObject);
@@ -2621,9 +2638,13 @@ begin
     FPanelOrder[I] := I;
     Seen[I] := False;
   end;
-  if not Assigned(opts) then
+  Raw := '';
+  if Assigned(CurrentProject) and CurrentProject.Ativo then
+    Raw := Trim(CurrentProject.GetInfo('layout.panel_order'));
+  if (Raw = '') and Assigned(opts) then
+    Raw := Trim(opts.ReadString('leiaute', 'principal.panel_order', '0,1,2,3'));
+  if Raw = '' then
     Exit;
-  Raw := Trim(opts.ReadString('leiaute', 'principal.panel_order', '0,1,2,3'));
   Parts := Raw.Split(',');
   if Length(Parts) <> 4 then
     Exit;
@@ -2644,12 +2665,60 @@ begin
 end;
 
 procedure TMainForm.SavePanelOrder;
+var
+  OrderStr: string;
 begin
-  if not Assigned(opts) then
+  OrderStr := Format('%d,%d,%d,%d', [FPanelOrder[0], FPanelOrder[1], FPanelOrder[2], FPanelOrder[3]]);
+  if Assigned(opts) then
+  begin
+    opts.WriteString('leiaute', 'principal.panel_order', OrderStr);
+    opts.UpdateFile;
+  end;
+  if Assigned(CurrentProject) and CurrentProject.Ativo then
+  begin
+    CurrentProject.SetInfo('layout.panel_order', OrderStr);
+    SaveProjectSplitterPositions;
+  end;
+end;
+
+procedure TMainForm.LoadProjectSplitterPositions;
+var
+  Raw: string;
+  Parts: TStringArray;
+  T2, T3, T4, MaxH: Integer;
+begin
+  if not (Assigned(CurrentProject) and CurrentProject.Ativo) then
     Exit;
-  opts.WriteString('leiaute', 'principal.panel_order',
-    Format('%d,%d,%d,%d', [FPanelOrder[0], FPanelOrder[1], FPanelOrder[2], FPanelOrder[3]]));
-  opts.UpdateFile;
+  Raw := Trim(CurrentProject.GetInfo('layout.splitter_pos'));
+  if Raw = '' then
+    Exit;
+  Parts := Raw.Split(',');
+  if Length(Parts) <> 3 then
+    Exit;
+  if TryStrToInt(Trim(Parts[0]), T2) and
+     TryStrToInt(Trim(Parts[1]), T3) and
+     TryStrToInt(Trim(Parts[2]), T4) then
+  begin
+    MaxH := CenterPanel.ClientHeight;
+    if (MaxH > 200) and (T2 >= 42) and (T3 > T2 + 42) and (T4 > T3 + 42) and (T4 < MaxH - 42) then
+    begin
+      Splitter2.Top := T2;
+      Splitter3.Top := T3;
+      Splitter4.Top := T4;
+    end;
+  end;
+end;
+
+procedure TMainForm.SaveProjectSplitterPositions;
+begin
+  if not (Assigned(CurrentProject) and CurrentProject.Ativo) then
+    Exit;
+  if FPanelBounceActive then
+    Exit;
+  if (Splitter2.Top >= 42) and (Splitter3.Top > Splitter2.Top + 42) and
+     (Splitter4.Top > Splitter3.Top + 42) then
+    CurrentProject.SetInfo('layout.splitter_pos',
+      Format('%d,%d,%d', [Splitter2.Top, Splitter3.Top, Splitter4.Top]));
 end;
 
 procedure TMainForm.ApplyDestinationPanelOrder;
@@ -2744,60 +2813,231 @@ var
   I: Integer;
 begin
   for I := 0 to 3 do
-  begin
     if Assigned(FPanelDragOverlays[I]) then
-      Continue;
-    FPanelDragOverlays[I] := TPanel.Create(Self);
-    FPanelDragOverlays[I].Parent := CenterPanel;
-    FPanelDragOverlays[I].Tag := I;
-    FPanelDragOverlays[I].BevelOuter := bvLowered;
-    FPanelDragOverlays[I].BevelInner := bvNone;
-    FPanelDragOverlays[I].BorderStyle := bsSingle;
-    FPanelDragOverlays[I].ParentColor := False;
-    FPanelDragOverlays[I].ParentFont := False;
-    FPanelDragOverlays[I].Font.Style := [fsBold];
-    FPanelDragOverlays[I].Font.Size := 10;
-    FPanelDragOverlays[I].Cursor := crSizeAll;
-    FPanelDragOverlays[I].DragMode := dmAutomatic;
-    FPanelDragOverlays[I].OnDragOver := @PanelOverlayDragOver;
-    FPanelDragOverlays[I].OnDragDrop := @PanelOverlayDragDrop;
-    FPanelDragOverlays[I].Visible := False;
+      FPanelDragOverlays[I].Visible := False;
+  if FPanelDragTimer = nil then
+  begin
+    FPanelDragTimer := TTimer.Create(Self);
+    FPanelDragTimer.Interval := 16;
+    FPanelDragTimer.Enabled := False;
+    FPanelDragTimer.OnTimer := @PanelDragTimerTick;
   end;
+end;
+
+procedure TMainForm.ApplyPanelEditCursors(AEnabled: Boolean);
+  procedure SetTreeCursor(AControl: TControl; ACursor: TCursor);
+  var
+    J: Integer;
+    WC: TWinControl;
+  begin
+    if not Assigned(AControl) then
+      Exit;
+    AControl.Cursor := ACursor;
+    if AControl is TWinControl then
+    begin
+      WC := TWinControl(AControl);
+      for J := 0 to WC.ControlCount - 1 do
+        SetTreeCursor(WC.Controls[J], ACursor);
+    end;
+  end;
+var
+  I: Integer;
+  TargetCur: TCursor;
+begin
+  if AEnabled then
+    TargetCur := crHandPoint
+  else
+    TargetCur := crDefault;
+  for I := 0 to 3 do
+    SetTreeCursor(GetVerseScrollBoxBySlotId(I), TargetCur);
 end;
 
 procedure TMainForm.LayoutPanelDragOverlays;
 var
   I: Integer;
-  Box: TScrollBox;
 begin
   for I := 0 to 3 do
+    if Assigned(FPanelDragOverlays[I]) then
+      FPanelDragOverlays[I].Visible := False;
+  if FPanelEditMode then
+    ApplyPanelEditCursors(True);
+end;
+
+procedure TMainForm.StartPanelBounce(ABox: TScrollBox; AStartTop, AEndTop, AHeight: Integer);
+begin
+  StopPanelBounce(True);
+  if (not Assigned(ABox)) or (AStartTop = AEndTop) then
+    Exit;
+  FPanelBounceBox := ABox;
+  FPanelBounceStartTop := AStartTop;
+  FPanelBounceEndTop := AEndTop;
+  FPanelBounceHeight := Max(42, AHeight);
+  FPanelBounceStep := 0;
+  FPanelBounceActive := True;
+  FPanelBounceBox.AnchorSideTop.Control := nil;
+  FPanelBounceBox.AnchorSideBottom.Control := nil;
+  FPanelBounceBox.Top := AStartTop;
+  FPanelBounceBox.Height := FPanelBounceHeight;
+  FPanelBounceBox.BringToFront;
+  EnsurePanelDragOverlays;
+  FPanelDragTimer.Enabled := True;
+end;
+
+procedure TMainForm.StopPanelBounce(AReapplyAnchors: Boolean);
+begin
+  if not FPanelBounceActive then
+    Exit;
+  FPanelBounceActive := False;
+  FPanelBounceBox := nil;
+  if AReapplyAnchors then
+    ApplyDestinationPanelOrder;
+  if Assigned(FPanelDragTimer) and (not FPanelEditMode) then
+    FPanelDragTimer.Enabled := False;
+end;
+
+procedure TMainForm.PanelDragTimerTick(Sender: TObject);
+const
+  BOUNCE_STEPS = 12;
+  OVERSHOOT_S = 1.70158;
+var
+  IsDown, Swapped: Boolean;
+  Pt: TPoint;
+  HitPos, CurPos, I, Tmp, DisplacedVisualSlot, OldDispTop, NewDispTop, NewDispH: Integer;
+  DisplacedBox: TScrollBox;
+  T, U, Ease: Double;
+begin
+  if Sender = nil then ;
+
+  { 1. Advance spring-bounce animation if active }
+  if FPanelBounceActive and Assigned(FPanelBounceBox) then
   begin
-    if not Assigned(FPanelDragOverlays[I]) then
-      Continue;
-    FPanelDragOverlays[I].Visible := FPanelEditMode;
-    if not FPanelEditMode then
-      Continue;
-    Box := GetVerseScrollBoxBySlotId(I);
-    FPanelDragOverlays[I].Color := CurrentSkin.HighlightBg;
-    FPanelDragOverlays[I].Font.Color := CurrentSkin.HighlightText;
-    FPanelDragOverlays[I].Caption := Format(':::  %s  :::   (Drag onto another panel to swap)',
-      [GetPanelDisplayTitle(I)]);
-    FPanelDragOverlays[I].SetBounds(Box.Left + 2, Box.Top + 2,
-      Max(40, Box.Width - 4), Max(28, Box.Height - 4));
-    FPanelDragOverlays[I].BringToFront;
+    Inc(FPanelBounceStep);
+    if FPanelBounceStep >= BOUNCE_STEPS then
+      StopPanelBounce(True)
+    else
+    begin
+      T := FPanelBounceStep / BOUNCE_STEPS;
+      U := T - 1.0;
+      Ease := 1.0 + (OVERSHOOT_S + 1.0) * U * U * U + OVERSHOOT_S * U * U;
+      FPanelBounceBox.Top := Round(FPanelBounceStartTop +
+        (FPanelBounceEndTop - FPanelBounceStartTop) * Ease);
+      FPanelBounceBox.Height := FPanelBounceHeight;
+    end;
   end;
+
+  if not FPanelEditMode then
+  begin
+    if (not FPanelBounceActive) and Assigned(FPanelDragTimer) then
+      FPanelDragTimer.Enabled := False;
+    Exit;
+  end;
+
+  IsDown := (GetKeyState(VK_LBUTTON) and $8000) <> 0;
+  Pt := CenterPanel.ScreenToClient(Mouse.CursorPos);
+
+  if (not FPanelDragActive) and IsDown and (not FPanelDragWasDown) then
+  begin
+    if PtInRect(CenterPanel.ClientRect, Pt) and
+       (Abs(Pt.Y - Splitter2.Top) > 4) and
+       (Abs(Pt.Y - Splitter3.Top) > 4) and
+       (Abs(Pt.Y - Splitter4.Top) > 4) then
+    begin
+      if Pt.Y < Splitter2.Top then HitPos := 0
+      else if Pt.Y < Splitter3.Top then HitPos := 1
+      else if Pt.Y < Splitter4.Top then HitPos := 2
+      else HitPos := 3;
+
+      FPanelDragLogicalSlot := FPanelOrder[HitPos];
+      FPanelDragActive := True;
+      FPanelDragMoved := False;
+      Screen.Cursor := crDrag;
+    end;
+  end
+  else if FPanelDragActive and IsDown then
+  begin
+    if (Pt.X >= -40) and (Pt.X <= CenterPanel.ClientWidth + 40) then
+    begin
+      if Pt.Y < Splitter2.Top then HitPos := 0
+      else if Pt.Y < Splitter3.Top then HitPos := 1
+      else if Pt.Y < Splitter4.Top then HitPos := 2
+      else HitPos := 3;
+
+      CurPos := -1;
+      for I := 0 to 3 do
+        if FPanelOrder[I] = FPanelDragLogicalSlot then
+        begin
+          CurPos := I;
+          Break;
+        end;
+
+      if (CurPos >= 0) and (HitPos <> CurPos) then
+      begin
+        StopPanelBounce(True);
+
+        { Identify the panel being displaced so we can bounce it into the vacated slot }
+        Swapped := Assigned(CurrentProject) and CurrentProject.Destination2Enabled and
+          (CurrentProject.ActiveDestination = 2);
+        DisplacedVisualSlot := FPanelOrder[HitPos];
+        if Swapped then
+        begin
+          if DisplacedVisualSlot = 1 then DisplacedVisualSlot := 2
+          else if DisplacedVisualSlot = 2 then DisplacedVisualSlot := 1;
+        end;
+        DisplacedBox := GetVerseScrollBoxBySlotId(DisplacedVisualSlot);
+        OldDispTop := DisplacedBox.Top;
+
+        { Swap immediately }
+        Tmp := FPanelOrder[CurPos];
+        FPanelOrder[CurPos] := FPanelOrder[HitPos];
+        FPanelOrder[HitPos] := Tmp;
+        FPanelDragMoved := True;
+
+        ApplyDestinationPanelOrder;
+        NewDispTop := DisplacedBox.Top;
+        NewDispH := DisplacedBox.Height;
+        StartPanelBounce(DisplacedBox, OldDispTop, NewDispTop, NewDispH);
+      end;
+    end;
+  end
+  else if FPanelDragActive and (not IsDown) then
+  begin
+    FPanelDragActive := False;
+    Screen.Cursor := crDefault;
+    if FPanelDragMoved then
+    begin
+      SavePanelOrder;
+      SetStatusMessage('Bible panel layout saved to project.');
+    end;
+  end;
+
+  FPanelDragWasDown := IsDown;
 end;
 
 procedure TMainForm.SetPanelEditMode(AEnabled: Boolean);
 begin
   FPanelEditMode := AEnabled;
   if FPanelEditMode then
+  begin
     EnsurePanelDragOverlays;
+    FPanelDragActive := False;
+    FPanelDragWasDown := (GetKeyState(VK_LBUTTON) and $8000) <> 0;
+    ApplyPanelEditCursors(True);
+    FPanelDragTimer.Enabled := True;
+  end
+  else
+  begin
+    FPanelDragActive := False;
+    Screen.Cursor := crDefault;
+    StopPanelBounce(True);
+    if Assigned(FPanelDragTimer) then
+      FPanelDragTimer.Enabled := False;
+    ApplyPanelEditCursors(False);
+  end;
   if Assigned(FActionTogglePanelEditMode) then
     FActionTogglePanelEditMode.Checked := FPanelEditMode;
   LayoutPanelDragOverlays;
   if FPanelEditMode then
-    SetStatusMessage('Edit Panel Mode: drag any Bible panel onto another to swap positions. Click the toggle again when done.')
+    SetStatusMessage('Edit Panel Mode: grab and drag any Bible panel over another to swap live. Click the toggle again when done.')
   else
     SetStatusMessage('');
 end;
@@ -5196,6 +5436,7 @@ procedure TMainForm.SplitterMoved(Sender: TObject);
 begin
   LayoutVersePanelLabels;
   LayoutPanelDragOverlays;
+  SaveProjectSplitterPositions;
 end;
 
 procedure TMainForm.ActionOpenProjectExecute(Sender: TObject);
@@ -5618,6 +5859,7 @@ begin
   SetStatusMessage('');
   UpdateStateHeader;
   UpdateStatusReviewPanel;
+  LoadSavedPanelOrder;
   ApplyDestinationPanelOrder;
   ReapplySkinAfterProjectChange;
 end;
@@ -6880,6 +7122,9 @@ begin
   opts.WriteInteger('leiaute', 'principal.treeview.largura', NavigationPanel.Width);
   opts.WriteInteger('leiaute', 'principal.splitter2.topo', Splitter2.Top);
   opts.WriteInteger('leiaute', 'principal.splitter3.topo', Splitter3.Top);
+  if Assigned(FPanelDragTimer) then
+    FPanelDragTimer.Enabled := False;
+  StopPanelBounce(False);
   opts.WriteInteger('leiaute', 'principal.splitter4.topo', Splitter4.Top);
   SavePanelOrder;
   opts.WriteInteger('leiaute', 'principal.panel3.height', BottomPanel.Height);
@@ -8389,6 +8634,8 @@ var
   wordSyncd: boolean;
 {$ENDIF}
 begin
+  if FPanelEditMode then
+    Exit;
   UpdateStateHeader;
   FChapterView.FocusTranslationMemoryForSyntagm(Sender);
   {$IFDEF WINDOWS}
@@ -9245,6 +9492,8 @@ begin
   UpdateCommandUI;
   UpdateStateHeader;
   UpdateStatusReviewPanel;
+  LoadSavedPanelOrder;
+  LoadProjectSplitterPositions;
   ApplyDestinationPanelOrder;
 
   {ScrollBoxRef1Verse.Visible := false;

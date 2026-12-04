@@ -273,8 +273,9 @@ const
     'flush-left \mi (<PI1>), mid-verse \m resets (<CM><PF0> / <CM><PI0><PF>), and <TS1..3> headings.' + LineEnding +
     '  - Unlimited Edit Mode Undo/Redo (WYSIWYG and Raw): Undo/Redo buttons beside Save plus Ctrl+Z / Ctrl+Y ' +
     'continue working even after saving and reopening a verse.' + LineEnding +
-    '  - View > Rearrange Bible panels (Edit Panel Mode toolbar button) lets you drag and drop the 4 Bible ' +
-    'panels into any slot, persisted across restarts and reset by View > Restore panel arrangement.' + LineEnding +
+    '  - View > Rearrange Bible panels (Edit Panel Mode toolbar button) keeps all 4 active Bible panels ' +
+    'fully visible with a hand/grab pointer: dragging over another panel immediately swaps it into the ' +
+    'vacated slot with a bounce animation, and saves the panel order and heights directly in each project file.' + LineEnding +
     '  - Every verse panel has a Raw Edit checkbox in its hover strip, and View > Show chapter panel toggles ' +
     'the right-hand panel by resizing the main window from its right edge.' + LineEnding +
     '  - Help > User Guide (Shift+F1) supports smooth 70%-220% zooming (Ctrl+Wheel, Ctrl++/Ctrl+-/Ctrl+0, footer buttons).' + LineEnding +
