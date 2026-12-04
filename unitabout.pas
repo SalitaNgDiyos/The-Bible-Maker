@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.068 (64-bit Edition) - 2026-12-04' + LineEnding +
+  '- Fixed: Linux KDE Plasma taskbar icon and hover thumbnail title now show The Bible Maker and its custom icon (set g_set_application_name and gdk_set_program_class in TheBibleMaker.lpr, matched StartupWMClass=The Bible Maker in app_updater.pas, and updated LoadApplicationIcon in ui_icons.pas to load TheBibleMaker.png / MAINICON instead of the legacy IBIBLIA_APP_ICO resource).' + LineEnding + LineEnding +
   'Version 2.0.0.067 (64-bit Edition) - 2026-12-04' + LineEnding +
   '- Fixed: Linux taskbar hover thumbnail now displays The Bible Maker instead of iBiblia (set Application.Title in TheBibleMaker.lpr and added StartupWMClass to ~/.local/share/applications/thebiblemaker.desktop in app_updater.pas).' + LineEnding + LineEnding +
   'Version 2.0.0.066 (64-bit Edition) - 2026-12-04' + LineEnding +

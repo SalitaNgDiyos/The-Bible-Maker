@@ -222,8 +222,32 @@ end;
 
 procedure LoadApplicationIcon(AIcon: TIcon);
 var
+  PngPath: string;
+  Png: TPortableNetworkGraphic;
   Stream: TResourceStream;
 begin
+  PngPath := ExtractFilePath(ParamStr(0)) + 'TheBibleMaker.png';
+  if FileExists(PngPath) then
+  begin
+    Png := TPortableNetworkGraphic.Create;
+    try
+      try
+        Png.LoadFromFile(PngPath);
+        AIcon.Assign(Png);
+        Exit;
+      except
+        // fall through to embedded MAINICON / fallback icon
+      end;
+    finally
+      Png.Free;
+    end;
+  end;
+  try
+    AIcon.LoadFromResourceName(HInstance, 'MAINICON');
+    Exit;
+  except
+    // fall through to legacy bundled resource if MAINICON is absent
+  end;
   Stream := TResourceStream.Create(HInstance, 'IBIBLIA_APP_ICO', RT_RCDATA);
   try
     AIcon.LoadFromStream(Stream);
