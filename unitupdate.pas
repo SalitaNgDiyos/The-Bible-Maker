@@ -31,6 +31,8 @@ type
     procedure StartTimerFired(Sender: TObject);
     procedure ShowRestartNotice;
     procedure RunCheck(AManual: Boolean);
+    procedure DeliverCheckThreadAsync(AData: PtrInt);
+    procedure DeliverStageThreadAsync(AData: PtrInt);
   public
     constructor Create(AIni: TIniFile);
     destructor Destroy; override;
@@ -145,9 +147,10 @@ constructor TCheckThread.Create(AManual: Boolean; const AChannel: string);
 begin
   FManual := AManual;
   FChannel := NormalizeUpdateChannel(AChannel);
-  inherited Create(False);
+  inherited Create(True);
   // not FreeOnTerminate: a thread that frees itself also discards its queued callback
   FreeOnTerminate := False;
+  Start;
 end;
 
 procedure TCheckThread.Execute;
@@ -157,20 +160,11 @@ begin
 end;
 
 procedure TCheckThread.Deliver;
-var
-  Manual, Ok: Boolean;
-  Info: TUpdateInfo;
-  Err: string;
 begin
-  // runs in the main thread: take the result, release the thread, then act on it
-  Manual := FManual;
-  Ok := FOk;
-  Info := FInfo;
-  Err := FErr;
-  WaitFor;
-  Free;
-  if Assigned(UpdateCoordinator) then
-    UpdateCoordinator.HandleResult(Manual, Info, Ok, Err);
+  // Defer freeing Self and opening modal dialogs onto the normal LCL event loop
+  // (outside TThread.Queue / CheckSynchronize) to prevent GTK2 re-entrancy crashes.
+  if Assigned(UpdateCoordinator) and Assigned(Application) and (not Application.Terminated) then
+    Application.QueueAsyncCall(@UpdateCoordinator.DeliverCheckThreadAsync, PtrInt(Self));
 end;
 
 { ------------------------------------------------------------ TStageThread -- }
@@ -179,8 +173,9 @@ constructor TStageThread.Create(const AInfo: TUpdateInfo; ANotifyCoordinator: Bo
 begin
   FInfo := AInfo;
   FNotifyCoordinator := ANotifyCoordinator;
-  inherited Create(False);
+  inherited Create(True);
   FreeOnTerminate := False;
+  Start;
 end;
 
 procedure TStageThread.Progress(ADone, ATotal: Int64);
@@ -198,17 +193,9 @@ begin
 end;
 
 procedure TStageThread.Deliver;
-var
-  GotOk: Boolean;
-  GotDir, GotErr: string;
 begin
-  GotOk := FOk;
-  GotDir := FStageDir;
-  GotErr := FErr;
-  WaitFor;
-  Free;
-  if Assigned(UpdateCoordinator) then
-    UpdateCoordinator.BackgroundStageDone(GotOk, GotDir, GotErr);
+  if Assigned(UpdateCoordinator) and Assigned(Application) and (not Application.Terminated) then
+    Application.QueueAsyncCall(@UpdateCoordinator.DeliverStageThreadAsync, PtrInt(Self));
 end;
 
 { --------------------------------------------------------- TRestartNotice -- }
@@ -462,8 +449,46 @@ end;
 
 destructor TUpdateCoordinator.Destroy;
 begin
+  if Assigned(Application) then
+    Application.RemoveAsyncCalls(Self);
   FStartTimer.Free;
   inherited Destroy;
+end;
+
+procedure TUpdateCoordinator.DeliverCheckThreadAsync(AData: PtrInt);
+var
+  Worker: TCheckThread;
+  Manual, Ok: Boolean;
+  Info: TUpdateInfo;
+  Err: string;
+begin
+  Worker := TCheckThread(Pointer(AData));
+  if Worker = nil then
+    Exit;
+  Manual := Worker.FManual;
+  Ok := Worker.FOk;
+  Info := Worker.FInfo;
+  Err := Worker.FErr;
+  Worker.WaitFor;
+  Worker.Free;
+  HandleResult(Manual, Info, Ok, Err);
+end;
+
+procedure TUpdateCoordinator.DeliverStageThreadAsync(AData: PtrInt);
+var
+  Worker: TStageThread;
+  GotOk: Boolean;
+  GotDir, GotErr: string;
+begin
+  Worker := TStageThread(Pointer(AData));
+  if Worker = nil then
+    Exit;
+  GotOk := Worker.FOk;
+  GotDir := Worker.FStageDir;
+  GotErr := Worker.FErr;
+  Worker.WaitFor;
+  Worker.Free;
+  BackgroundStageDone(GotOk, GotDir, GotErr);
 end;
 
 function TUpdateCoordinator.GetCheckAtStartup: Boolean;

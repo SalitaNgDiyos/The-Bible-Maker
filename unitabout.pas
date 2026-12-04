@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.066 (64-bit Edition) - 2026-12-04' + LineEnding +
+  '- Fixed: Access violation crash on Linux GTK2 when checking for updates and opening the update window (deferred update worker thread cleanup and modal dialog opening out of TThread.Queue / CheckSynchronize via Application.QueueAsyncCall, and started updater worker threads suspended before setting FreeOnTerminate := False).' + LineEnding + LineEnding +
   'Version 2.0.0.065 (64-bit Edition) - 2026-12-04' + LineEnding +
   '- Updated: Renamed remaining user-facing UI labels, sync menus, dialogs, User Guide strings, and English/Portuguese translation catalogs from iBiblia to The Bible Maker while preserving full upstream attribution to Rubio R. C. Terra (rubiot/ibiblia) in Help -> About, NOTICE.md, and README.md.' + LineEnding +
   '- Updated: Renamed only the project, resource, icon, and catalog files created or modified by The Bible Maker (TheBibleMaker.lpi, TheBibleMaker-linux.lpi, TheBibleMaker.lpr, TheBibleMaker.ico, TheBibleMaker.rc, TheBibleMaker.res, languages/TheBibleMaker.*), leaving all 50 untouched upstream iBiblia files under their original names.' + LineEnding + LineEnding +
