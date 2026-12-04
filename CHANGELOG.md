@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.071 (2026-12-04) - Individual Books / Chapters / Verses Separate-File GitHub Commits
+### 0. Version 2.0.0.072 (2026-12-04) - Fix Slow First-Instance File Picker on Linux
+* **Fast Linux File Chooser (`linux_gtk_fast_env.pas`, `TheBibleMaker.lpr`, `formprincipal.pas`):** Added `linux_gtk_fast_env` before `Interfaces` on Linux to set `GIO_USE_VFS=local`, `GIO_USE_VOLUME_MONITOR=unix`, and `NO_AT_BRIDGE=1` (without overriding user-set values) before `gtk_init`, eliminating the multi-second first-open stall caused by GVfs network/volume-monitor and AT-SPI2 D-Bus probing on KDE Plasma / Debian. Also initialized `OpenDialog1.InitialDir` to the active project or home directory so GTK2 does not stall scanning "Recently Used".
+
+### 0a. Version 2.0.0.071 (2026-12-04) - Individual Books / Chapters / Verses Separate-File GitHub Commits
 * **Individual Books GitHub Commit (`github_publisher.pas`, `form_github_publish.pas`, `FormExportSelection.pas`, `formprincipal.pas`):** Added **Individual Books / Chapters / Verses (separate file per book)** alongside **Entire Bible (single file)** in **Commit Destination Text to GitHub**. Click **Choose books...** to pick any combination of books, chapters, and verses using the familiar checkable Bible tree (Books -> Chapters -> Verses); each selected book is committed to its own separate file in one atomic commit (writing full books cleanly and merging partial chapter/verse selections into existing book files).
 * **In-App User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Updated Topic 16 (GitHub Publish & Live Sync) and illustrations through `v2.0.0.071`.
 
