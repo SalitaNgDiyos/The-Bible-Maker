@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.075 (2026-12-04) - Per-Project Panel Layout Persistence & Live-View Bounce Edit Mode
+### 0. Version 2.0.0.076 (2026-12-04) - Fix Linux GTK2 Repaint Artifacts During Panel Bounce Swap
+* **Clean Panel Repaint (`formprincipal.pas`):** Added recursive `RepaintAllVersePanels` invalidation across `CenterPanel` and all 4 Bible panels/children during bounce animation frames, on `StopPanelBounce`, and after `ApplyDestinationPanelOrder` (with subtle capped overshoot) to eliminate X11/GTK2 overlap pixmap artifacts.
+
+### 0a. Version 2.0.0.075 (2026-12-04) - Per-Project Panel Layout Persistence & Live-View Bounce Edit Mode
 * **Per-Project Panel Layout Persistence (`formprincipal.pas`):** Saved Bible panel order (`layout.panel_order`) and splitter heights (`layout.splitter_pos`) directly inside each project file so every project automatically restores its own saved panel arrangement when opened.
 * **Live-View Edit Panel Mode with Hand/Grab Pointer & Bounce Swap (`formprincipal.pas`):** Removed the opaque highlight overlay covering the 4 Bible panels so you can always see your active verses while rearranging, replaced it with a hand/grab pointer (`crHandPoint` -> `crDrag`), and made dragging a panel over another immediately move the displaced panel into the vacated slot with a smooth spring-bounce animation.
 * **In-App User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Updated Topic 17 and illustrations through `v2.0.0.075`.

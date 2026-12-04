@@ -620,6 +620,7 @@ type
     procedure PanelDragTimerTick(Sender: TObject);
     procedure StartPanelBounce(ABox: TScrollBox; AStartTop, AEndTop, AHeight: Integer);
     procedure StopPanelBounce(AReapplyAnchors: Boolean);
+    procedure RepaintAllVersePanels;
     procedure LoadProjectSplitterPositions;
     procedure SaveProjectSplitterPositions;
     procedure UpdateDestination2Menu;
@@ -2806,6 +2807,7 @@ begin
   end;
   LayoutVersePanelLabels;
   LayoutPanelDragOverlays;
+  RepaintAllVersePanels;
 end;
 
 procedure TMainForm.EnsurePanelDragOverlays;
@@ -2883,6 +2885,31 @@ begin
   FPanelDragTimer.Enabled := True;
 end;
 
+procedure TMainForm.RepaintAllVersePanels;
+  procedure InvalidateTree(AControl: TControl);
+  var
+    J: Integer;
+    WC: TWinControl;
+  begin
+    if not Assigned(AControl) then
+      Exit;
+    AControl.Invalidate;
+    if AControl is TWinControl then
+    begin
+      WC := TWinControl(AControl);
+      for J := 0 to WC.ControlCount - 1 do
+        InvalidateTree(WC.Controls[J]);
+    end;
+  end;
+var
+  I: Integer;
+begin
+  if Assigned(CenterPanel) then
+    CenterPanel.Invalidate;
+  for I := 0 to 3 do
+    InvalidateTree(GetVerseScrollBoxBySlotId(I));
+end;
+
 procedure TMainForm.StopPanelBounce(AReapplyAnchors: Boolean);
 begin
   if not FPanelBounceActive then
@@ -2891,6 +2918,7 @@ begin
   FPanelBounceBox := nil;
   if AReapplyAnchors then
     ApplyDestinationPanelOrder;
+  RepaintAllVersePanels;
   if Assigned(FPanelDragTimer) and (not FPanelEditMode) then
     FPanelDragTimer.Enabled := False;
 end;
@@ -2919,9 +2947,13 @@ begin
       T := FPanelBounceStep / BOUNCE_STEPS;
       U := T - 1.0;
       Ease := 1.0 + (OVERSHOOT_S + 1.0) * U * U * U + OVERSHOOT_S * U * U;
+      { Keep overshoot subtle (max ~10px past target) to avoid heavy sibling clipping on GTK2 }
+      if Ease > 1.05 then
+        Ease := 1.05;
       FPanelBounceBox.Top := Round(FPanelBounceStartTop +
         (FPanelBounceEndTop - FPanelBounceStartTop) * Ease);
       FPanelBounceBox.Height := FPanelBounceHeight;
+      RepaintAllVersePanels;
     end;
   end;
 
