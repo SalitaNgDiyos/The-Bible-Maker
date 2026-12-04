@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.077 (64-bit Edition) - 2026-12-05' + LineEnding +
+  '- Improved: Removed the "Remove associations?" confirmation dialog when saving a verse edit that removes associated word members (edits now apply immediately while preserving all unaffected word associations).' + LineEnding + LineEnding +
   'Version 2.0.0.076 (64-bit Edition) - 2026-12-04' + LineEnding +
   '- Fixed: Green/grey pixelated repaint artifacts in Bible panels during and after Edit Panel Mode bounce-swapping on Linux GTK2 (added recursive RepaintAllVersePanels invalidation on bounce frames, StopPanelBounce, and ApplyDestinationPanelOrder, and capped bounce overshoot).' + LineEnding + LineEnding +
   'Version 2.0.0.075 (64-bit Edition) - 2026-12-04' + LineEnding +

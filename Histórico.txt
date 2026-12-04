@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.077 (64-bit Edition) - 2026-12-05
+- Improved: Removed the "Remove associations?" confirmation warning dialog when saving verse edits (Project.pas).
+
 Version 2.0.0.076 (64-bit Edition) - 2026-12-04
 - Fixed: Pixelated repaint artifacts in Bible panels during and after Edit Panel Mode bounce-swapping on Linux GTK2 (formprincipal.pas).
 
