@@ -42,6 +42,7 @@ type
     FBodyRendered: Boolean;
     FLastSkinId: Integer;
     FMemo: TKMemo;
+    procedure SizeToContent(const AWork: TRect);
   public
     constructor Create(AOwner: TComponent); override;
     procedure AfterConstruction; override;
@@ -761,6 +762,117 @@ begin
   ApplyDialogStyle(Self);
 end;
 
+procedure TTranslatorNotePreviewWindow.SizeToContent(const AWork: TRect);
+var
+  Paragraphs: TStringList;
+  CurLine, ParaText, WordText, LineBuf: string;
+  Block: TKMemoBlock;
+  I, J, P, WordStart, LineH, MaxLineW, InnerW, WrapW, TotalLines,
+    MinInnerW, MaxInnerW, MinInnerH, MaxInnerH, NeededH, InnerH, Pad: Integer;
+  NeedScroll: Boolean;
+begin
+  Paragraphs := TStringList.Create;
+  try
+    CurLine := '';
+    for I := 0 to FMemo.Blocks.Count - 1 do
+    begin
+      Block := FMemo.Blocks[I];
+      if Block is TKMemoParagraph then
+      begin
+        Paragraphs.Add(CurLine);
+        CurLine := '';
+      end
+      else if Block is TKMemoTextBlock then
+        CurLine := CurLine + string(TKMemoTextBlock(Block).Text);
+    end;
+    if (CurLine <> '') or (Paragraphs.Count = 0) then
+      Paragraphs.Add(CurLine);
+    while (Paragraphs.Count > 1) and (Trim(Paragraphs[Paragraphs.Count - 1]) = '') do
+      Paragraphs.Delete(Paragraphs.Count - 1);
+
+    Canvas.Font.Assign(FMemo.TextStyle.Font);
+    if Canvas.Font.Size = 0 then
+      Canvas.Font.Size := 10;
+    LineH := Max(UIScale(Self, 18), Canvas.TextHeight('Ag') + UIScale(Self, 4));
+
+    MaxLineW := 0;
+    for I := 0 to Paragraphs.Count - 1 do
+      MaxLineW := Max(MaxLineW, Canvas.TextWidth(Paragraphs[I]));
+
+    MinInnerW := UIScale(Self, 100);
+    MaxInnerW := Min(UIScale(Self, 440), Max(UIScale(Self, 260), (AWork.Right - AWork.Left) div 2));
+    InnerW := EnsureRange(MaxLineW + UIScale(Self, 28), MinInnerW, MaxInnerW);
+
+    WrapW := Max(UIScale(Self, 60), InnerW - UIScale(Self, 20));
+    TotalLines := 0;
+    for I := 0 to Paragraphs.Count - 1 do
+    begin
+      ParaText := Paragraphs[I];
+      if ParaText = '' then
+      begin
+        Inc(TotalLines);
+        Continue;
+      end;
+      if Canvas.TextWidth(ParaText) <= WrapW then
+      begin
+        Inc(TotalLines);
+        Continue;
+      end;
+      LineBuf := '';
+      P := 1;
+      J := Length(ParaText);
+      while P <= J do
+      begin
+        while (P <= J) and (ParaText[P] = ' ') do
+          Inc(P);
+        if P > J then
+          Break;
+        WordStart := P;
+        while (P <= J) and (ParaText[P] <> ' ') do
+          Inc(P);
+        WordText := Copy(ParaText, WordStart, P - WordStart);
+        if LineBuf = '' then
+          LineBuf := WordText
+        else if Canvas.TextWidth(LineBuf + ' ' + WordText) <= WrapW then
+          LineBuf := LineBuf + ' ' + WordText
+        else
+        begin
+          Inc(TotalLines);
+          LineBuf := WordText;
+        end;
+      end;
+      if LineBuf <> '' then
+        Inc(TotalLines)
+      else
+        Inc(TotalLines);
+    end;
+    if TotalLines < 1 then
+      TotalLines := 1;
+
+    MinInnerH := LineH + UIScale(Self, 14);
+    MaxInnerH := Min(UIScale(Self, 300), Max(UIScale(Self, 140), (AWork.Bottom - AWork.Top) div 2));
+    NeededH := TotalLines * LineH + UIScale(Self, 18);
+    NeedScroll := NeededH > MaxInnerH;
+    if NeedScroll then
+    begin
+      FMemo.ScrollBars := ssAutoVertical;
+      InnerW := Min(MaxInnerW, InnerW + UIScale(Self, 18));
+      InnerH := MaxInnerH;
+    end
+    else
+    begin
+      FMemo.ScrollBars := ssNone;
+      InnerH := EnsureRange(NeededH, MinInnerH, MaxInnerH);
+    end;
+
+    Pad := FMemo.BorderSpacing.Around * 2;
+    ClientWidth := InnerW + Pad;
+    ClientHeight := InnerH + Pad;
+  finally
+    Paragraphs.Free;
+  end;
+end;
+
 procedure TTranslatorNotePreviewWindow.ShowNote(
   const ABodyRaw: UnicodeString; const AAnchorScreenRect: TRect);
 var
@@ -799,6 +911,7 @@ begin
     Work := TargetMonitor.WorkareaRect
   else
     Work := Screen.WorkAreaRect;
+  SizeToContent(Work);
   Left := EnsureRange(AAnchorScreenRect.Left, Work.Left,
     Max(Work.Left, Work.Right - Width));
   Top := AAnchorScreenRect.Bottom + 4;
