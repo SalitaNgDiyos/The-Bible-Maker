@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.068 (2026-12-04) - Fix Linux GTK2 WM_CLASS & Taskbar App Icon
+### 0. Version 2.0.0.069 (2026-12-04) - Auto-Size Comment Popup to Text & Fix Linux Build
+* **Compact Comment / Footnote Popup (`theword_translator_note_editor.pas`):** `TTranslatorNotePreviewWindow` now measures its rendered text lines and sizes itself snugly to the actual text width and height (up to 440x300, showing a vertical scrollbar only when needed) instead of a fixed 440x160 box.
+* **Linux Build Fix (`TheBibleMaker.lpr`):** Removed `g_set_application_name` / `glib2` (unavailable in FPC 3.2.2's `glib2` unit) while keeping `gdk_set_program_class('The Bible Maker')` so Linux builds cleanly with the updated KDE Plasma taskbar identity and custom icon.
+
+### 0a. Version 2.0.0.068 (2026-12-04) - Fix Linux GTK2 WM_CLASS & Taskbar App Icon
 * **X11 WM_CLASS & Taskbar Label (`TheBibleMaker.lpr`, `app_updater.pas`):** Call `g_set_application_name('The Bible Maker')` and `gdk_set_program_class('The Bible Maker')` under `LCLGTK2` right after `Application.Initialize` (and set `StartupWMClass=The Bible Maker` in `thebiblemaker.desktop`) so KDE Plasma displays **The Bible Maker** on the taskbar hover thumbnail instead of `iBiblia`.
 * **Runtime App Icon (`ui_icons.pas`):** Updated `LoadApplicationIcon` to load `TheBibleMaker.png` (or embedded `MAINICON`) instead of overwriting `Application.Icon` with the legacy `IBIBLIA_APP_ICO` resource at startup.
 
