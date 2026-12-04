@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.067 (64-bit Edition) - 2026-12-04' + LineEnding +
+  '- Fixed: Linux taskbar hover thumbnail now displays The Bible Maker instead of iBiblia (set Application.Title in TheBibleMaker.lpr and added StartupWMClass to ~/.local/share/applications/thebiblemaker.desktop in app_updater.pas).' + LineEnding + LineEnding +
   'Version 2.0.0.066 (64-bit Edition) - 2026-12-04' + LineEnding +
   '- Fixed: Access violation crash on Linux GTK2 when checking for updates and opening the update window (deferred update worker thread cleanup and modal dialog opening out of TThread.Queue / CheckSynchronize via Application.QueueAsyncCall, and started updater worker threads suspended before setting FreeOnTerminate := False).' + LineEnding + LineEnding +
   'Version 2.0.0.065 (64-bit Edition) - 2026-12-04' + LineEnding +

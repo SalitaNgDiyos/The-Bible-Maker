@@ -98,6 +98,7 @@ begin
     every Debian/Ubuntu system has the run-time library under this name. }
   SQLiteDefaultLibrary := 'libsqlite3.so.0';
   {$ENDIF}
+  Application.Title := 'The Bible Maker';
   Application.Initialize;
   InstallCrashTracker;
   {$IFDEF WINDOWS}

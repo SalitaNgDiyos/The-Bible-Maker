@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.066 (2026-12-04) - Fix Access Violation When Opening Update Dialog on Linux
+### 0. Version 2.0.0.067 (2026-12-04) - Fix Taskbar Thumbnail App Name on Linux
+* **Taskbar / Desktop Identity (`TheBibleMaker.lpr`, `app_updater.pas`):** Set `Application.Title := 'The Bible Maker'` before `Application.Initialize` and added `StartupWMClass` to `~/.local/share/applications/thebiblemaker.desktop` (refreshing existing desktop entries missing `StartupWMClass`) so KDE Plasma and other Linux desktops display **The Bible Maker** instead of `iBiblia` on taskbar hover thumbnails.
+
+### 0a. Version 2.0.0.066 (2026-12-04) - Fix Access Violation When Opening Update Dialog on Linux
 * **Updater Crash Fix (`unitupdate.pas`):** Fixed `EAccessViolation` on Linux GTK2 when checking for updates and opening the update dialog. `TCheckThread.Deliver` and `TStageThread.Deliver` previously freed `Self` and launched `TUpdateForm.ShowModal` directly inside `TThread.Queue` (`CheckSynchronize`), causing re-entrant event-loop / freed-thread crashes. Worker cleanup and modal dialog presentation are now deferred onto the normal LCL event loop via `Application.QueueAsyncCall`, and worker threads start suspended until `FreeOnTerminate := False` is set.
 
 ### 0a. Version 2.0.0.065 (2026-12-04) - Rebrand Remaining UI Labels & Modified Project Files to The Bible Maker
