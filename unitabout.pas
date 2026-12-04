@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.076 (64-bit Edition) - 2026-12-04' + LineEnding +
+  '- Fixed: Green/grey pixelated repaint artifacts in Bible panels during and after Edit Panel Mode bounce-swapping on Linux GTK2 (added recursive RepaintAllVersePanels invalidation on bounce frames, StopPanelBounce, and ApplyDestinationPanelOrder, and capped bounce overshoot).' + LineEnding + LineEnding +
   'Version 2.0.0.075 (64-bit Edition) - 2026-12-04' + LineEnding +
   '- Added: Per-project Bible panel layout persistence (panel order and splitter heights are now saved directly inside each project file and restored automatically whenever that project is opened).' + LineEnding +
   '- Improved: Live-view Edit Panel Mode now removes the opaque highlight overlay so all 4 active Bible panels stay fully visible, uses a hand/grab mouse pointer, and immediately swaps displaced panels into the vacated slot with a smooth spring-bounce animation as you drag.' + LineEnding +
