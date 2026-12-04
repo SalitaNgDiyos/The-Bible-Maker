@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.070 (64-bit Edition) - 2026-12-04' + LineEnding +
+  '- Fixed: Removed the intrusive "Unsaved changes" hover tooltip popup inside the verse editor (cleared FEditorPanel.Hint in VerseMemo.pas while keeping the toolbar status indicator).' + LineEnding + LineEnding +
   'Version 2.0.0.069 (64-bit Edition) - 2026-12-04' + LineEnding +
   '- Improved: Comment / footnote hover popup window (TTranslatorNotePreviewWindow) now automatically sizes itself snugly to the actual rendered text width and height instead of using a fixed 440x160 box (enabling scrolling only for long multi-line notes).' + LineEnding +
   '- Fixed: Linux FPC 3.2.2 build error in v2.0.0.068 (removed g_set_application_name from TheBibleMaker.lpr while keeping gdk_set_program_class for KDE Plasma taskbar naming).' + LineEnding + LineEnding +

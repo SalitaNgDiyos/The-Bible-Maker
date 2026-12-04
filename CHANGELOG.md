@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.069 (2026-12-04) - Auto-Size Comment Popup to Text & Fix Linux Build
+### 0. Version 2.0.0.070 (2026-12-04) - Remove Unsaved Changes Hover Tooltip in Verse Editor
+* **Editor Hover Tooltip (`VerseMemo.pas`):** Cleared `FEditorPanel.Hint` so child editor controls no longer pop up an intrusive `Unsaved changes` tooltip over the verse text while editing (the `Unsaved changes` label on the edit toolbar remains visible).
+
+### 0a. Version 2.0.0.069 (2026-12-04) - Auto-Size Comment Popup to Text & Fix Linux Build
 * **Compact Comment / Footnote Popup (`theword_translator_note_editor.pas`):** `TTranslatorNotePreviewWindow` now measures its rendered text lines and sizes itself snugly to the actual text width and height (up to 440x300, showing a vertical scrollbar only when needed) instead of a fixed 440x160 box.
 * **Linux Build Fix (`TheBibleMaker.lpr`):** Removed `g_set_application_name` / `glib2` (unavailable in FPC 3.2.2's `glib2` unit) while keeping `gdk_set_program_class('The Bible Maker')` so Linux builds cleanly with the updated KDE Plasma taskbar identity and custom icon.
 
