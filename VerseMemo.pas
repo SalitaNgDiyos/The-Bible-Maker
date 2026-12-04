@@ -935,7 +935,7 @@ begin
   else
     FStatusLabel.Caption := SEditApplyFailed;
   FStatusLabel.Font.Color := clRed;
-  FEditorPanel.Hint := FStatusLabel.Caption;
+  FEditorPanel.Hint := '';
   LayoutEditorToolbar;
 end;
 
@@ -984,7 +984,7 @@ begin
     FStatusLabel.Caption := SEditModeSaved;
     FStatusLabel.Font.Color := UITextMutedColor;
   end;
-  FEditorPanel.Hint := FStatusLabel.Caption;
+  FEditorPanel.Hint := '';
 end;
 
 procedure TVerseMemo.UpdateEditorState;
