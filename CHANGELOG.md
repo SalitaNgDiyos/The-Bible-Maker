@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.072 (2026-12-04) - Fix Slow First-Instance File Picker on Linux
+### 0. Version 2.0.0.073 (2026-12-04) - Fast Large-Project Switching & Reliable Bible Panel Persistence
+* **Fast Project Switching (`Project.pas`):** Wrapped `FArvore.Items.Clear` in `CloseProject` inside `BeginUpdate`/`EndUpdate` with `OnChange`/`OnSelectionChanged` temporarily detached (and batched `OpenProject` tree updates), eliminating the multi-second GTK2 lag when closing large 30,000+ verse LXX/OT projects to switch to another project.
+* **Reliable Bible Panel Order Persistence (`formprincipal.pas`):** Cleared `Align = alTop` / `alBottom` on `ScrollBoxSrcVerse` / `ScrollBoxRef2Verse` and removed circular `Splitter2..4` bottom anchors inside `ApplyDestinationPanelOrder`, re-applied panel order after restoring splitters in `FormShow`, and saved panel order on `FormDestroy` so rearranged Bible panels stay put across project switches and restarts.
+
+### 0a. Version 2.0.0.072 (2026-12-04) - Fix Slow First-Instance File Picker on Linux
 * **Fast Linux File Chooser (`linux_gtk_fast_env.pas`, `TheBibleMaker.lpr`, `formprincipal.pas`):** Added `linux_gtk_fast_env` before `Interfaces` on Linux to set `GIO_USE_VFS=local`, `GIO_USE_VOLUME_MONITOR=unix`, and `NO_AT_BRIDGE=1` (without overriding user-set values) before `gtk_init`, eliminating the multi-second first-open stall caused by GVfs network/volume-monitor and AT-SPI2 D-Bus probing on KDE Plasma / Debian. Also initialized `OpenDialog1.InitialDir` to the active project or home directory so GTK2 does not stall scanning "Recently Used".
 
 ### 0a. Version 2.0.0.071 (2026-12-04) - Individual Books / Chapters / Verses Separate-File GitHub Commits

@@ -2672,7 +2672,12 @@ begin
     B[I] := GetVerseScrollBoxBySlotId(Eff[I]);
   end;
 
-  if (B[0].AnchorSideTop.Control = CenterPanel) and
+  if (B[0].Align = alNone) and (B[1].Align = alNone) and
+     (B[2].Align = alNone) and (B[3].Align = alNone) and
+     (Splitter2.AnchorSideBottom.Control = nil) and
+     (Splitter3.AnchorSideBottom.Control = nil) and
+     (Splitter4.AnchorSideBottom.Control = nil) and
+     (B[0].AnchorSideTop.Control = CenterPanel) and
      (B[0].AnchorSideBottom.Control = Splitter2) and
      (B[1].AnchorSideTop.Control = Splitter2) and
      (B[1].AnchorSideBottom.Control = Splitter3) and
@@ -2688,26 +2693,40 @@ begin
 
   CenterPanel.DisableAutoSizing;
   try
+    { Remove alTop / alBottom from ScrollBoxSrcVerse / ScrollBoxRef2Verse so LCL
+      never snaps swapped panels back to top/bottom on resize, restart, or project switch,
+      and break any circular anchor between Splitter2..4 and B[1..3]. }
+    Splitter2.AnchorSideTop.Control := nil;
+    Splitter2.AnchorSideBottom.Control := nil;
+    Splitter3.AnchorSideTop.Control := nil;
+    Splitter3.AnchorSideBottom.Control := nil;
+    Splitter4.AnchorSideTop.Control := nil;
+    Splitter4.AnchorSideBottom.Control := nil;
+
+    for I := 0 to 3 do
+    begin
+      B[I].Align := alNone;
+      B[I].Anchors := [akTop, akLeft, akRight, akBottom];
+      B[I].AnchorSideLeft.Control := CenterPanel;
+      B[I].AnchorSideLeft.Side := asrLeft;
+      B[I].AnchorSideRight.Control := CenterPanel;
+      B[I].AnchorSideRight.Side := asrRight;
+    end;
+
     B[0].AnchorSideTop.Control := CenterPanel;
     B[0].AnchorSideTop.Side := asrTop;
     B[0].AnchorSideBottom.Control := Splitter2;
     B[0].AnchorSideBottom.Side := asrTop;
-    Splitter2.AnchorSideTop.Control := nil;
-    Splitter2.AnchorSideBottom.Control := B[1];
 
     B[1].AnchorSideTop.Control := Splitter2;
     B[1].AnchorSideTop.Side := asrBottom;
     B[1].AnchorSideBottom.Control := Splitter3;
     B[1].AnchorSideBottom.Side := asrTop;
-    Splitter3.AnchorSideTop.Control := nil;
-    Splitter3.AnchorSideBottom.Control := B[2];
 
     B[2].AnchorSideTop.Control := Splitter3;
     B[2].AnchorSideTop.Side := asrBottom;
     B[2].AnchorSideBottom.Control := Splitter4;
     B[2].AnchorSideBottom.Side := asrTop;
-    Splitter4.AnchorSideTop.Control := nil;
-    Splitter4.AnchorSideBottom.Control := B[3];
 
     B[3].AnchorSideTop.Control := Splitter4;
     B[3].AnchorSideTop.Side := asrBottom;
@@ -6862,6 +6881,7 @@ begin
   opts.WriteInteger('leiaute', 'principal.splitter2.topo', Splitter2.Top);
   opts.WriteInteger('leiaute', 'principal.splitter3.topo', Splitter3.Top);
   opts.WriteInteger('leiaute', 'principal.splitter4.topo', Splitter4.Top);
+  SavePanelOrder;
   opts.WriteInteger('leiaute', 'principal.panel3.height', BottomPanel.Height);
   if ContextPanel.Visible or (FChapterPanelWidth <= 0) then
     opts.WriteInteger('leiaute', 'principal.contextpanel.width', ContextPanel.Width)
@@ -6972,6 +6992,7 @@ begin
   Splitter2.Top := opts.ReadInteger('leiaute', 'principal.splitter2.topo', Splitter2.Top);
   Splitter3.Top := opts.ReadInteger('leiaute', 'principal.splitter3.topo', Splitter3.Top);
   Splitter4.Top := opts.ReadInteger('leiaute', 'principal.splitter4.topo', Splitter4.Top);
+  ApplyDestinationPanelOrder;
   BottomPanel.Visible := False;
   Splitter5.Visible := False;
   ContextPanel.Width := opts.ReadInteger('leiaute', 'principal.contextpanel.width', ContextPanel.Width);
