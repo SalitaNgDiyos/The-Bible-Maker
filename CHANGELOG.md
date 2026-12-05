@@ -6,6 +6,9 @@
 
 ## Version History
 
+### 0. Version 2.0.0.080 (2026-12-05) - Fix Exporting Over Existing USFM / USFX Modules
+* **Fix USFM/USFX Overwrite Export (`project_exporter.pas`):** Added `ExportPublishModeForFile` so replacing an existing `.usfm`, `.sfm`, `.usfx`, `.xml`, or USFM `.zip` file uses text/file replacement instead of `epSQLiteModule`, fixing the `file is not a database (SQLite 26)` error.
+
 ### 0. Version 2.0.0.079 (2026-12-05) - Fix F9 Work Text Edit Mode Shortcut & Work Text Labels
 * **Fix F9 Shortcut (`formprincipal.pas`):** Registered `FActionEditWorkPanel` with `ActionList1`, attached a menu item to `MainMenu1`, and wired `KeyPreview` `FormKeyDown` so pressing `F9` reliably enables Edit Mode on the current Work Text panel on Linux GTK2 and Windows.
 * **Work Text Labels:** Updated `"Work"` UI text labels to `"Work Text"` (`Work Text`, `Work Text 1`, `Work Text 2`) across panels, Chapter Panel tabs, menus, dialogs, and English localization.
