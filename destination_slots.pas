@@ -88,8 +88,8 @@ uses
   sqlite3conn, sqldb, db;
 
 resourcestring
-  SDest2NotEnabled = 'Destination 2 is not turned on in this project.';
-  SDest2SwitchBackFirst = 'Switch back to Destination 1 before turning Destination 2 off.';
+  SDest2NotEnabled = 'Work 2 is not turned on in this project.';
+  SDest2SwitchBackFirst = 'Switch back to Work 1 before turning Work 2 off.';
 
 procedure GetDestinationSlotKeyPairs(Pairs: TStrings);
 var

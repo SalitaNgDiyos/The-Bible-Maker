@@ -276,8 +276,9 @@ const
     '  - View > Rearrange Bible panels (Edit Panel Mode toolbar button) keeps all 4 active Bible panels ' +
     'fully visible with a hand/grab pointer: dragging over another panel immediately swaps it into the ' +
     'vacated slot with a bounce animation, and saves the panel order and heights directly in each project file.' + LineEnding +
-    '  - Every verse panel has a Raw Edit checkbox in its hover strip, and View > Show chapter panel toggles ' +
-    'the right-hand panel by resizing the main window from its right edge.' + LineEnding +
+    '  - Every verse panel has a Raw Edit checkbox in its hover strip, press F9 to enable Edit Mode on the ' +
+    'current Work panel (formerly labeled Destination), and View > Show chapter panel toggles the right-hand ' +
+    'panel from its right edge; the Chapter Panel reflects all edits and word associations from the 4 verse panels in real time.' + LineEnding +
     '  - Help > User Guide (Shift+F1) supports smooth 70%-220% zooming (Ctrl+Wheel, Ctrl++/Ctrl+-/Ctrl+0, footer buttons).' + LineEnding +
     '  - Association Memory self-heals drifted deltas on Save, and batch replaces reload the active verse before saving.');
 

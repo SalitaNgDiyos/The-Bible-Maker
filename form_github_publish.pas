@@ -349,13 +349,13 @@ begin
 
   FLblDestSlot := TLabel.Create(Self);
   FLblDestSlot.Parent := FGrpRepo;
-  FLblDestSlot.Caption := 'Destination text:';
+  FLblDestSlot.Caption := 'Work text:';
 
   FComboDestSlot := TComboBox.Create(Self);
   FComboDestSlot.Parent := FGrpRepo;
   FComboDestSlot.Style := csDropDownList;
-  FComboDestSlot.Items.Add('Destination 1');
-  FComboDestSlot.Items.Add('Destination 2');
+  FComboDestSlot.Items.Add('Work 1');
+  FComboDestSlot.Items.Add('Work 2');
   FComboDestSlot.ItemIndex := 0;
   FComboDestSlot.OnChange := @DestSlotChangeHandler;
 
@@ -384,7 +384,7 @@ begin
   FComboTextKind := TComboBox.Create(Self);
   FComboTextKind.Parent := FGrpContent;
   FComboTextKind.Style := csDropDownList;
-  FComboTextKind.Items.Add('Destination text (tagged with Strong''s & morphology)');
+  FComboTextKind.Items.Add('Work text (tagged with Strong''s & morphology)');
   FComboTextKind.Items.Add('Source text (interlinear)');
   FComboTextKind.Items.Add('Source text (plain)');
   FComboTextKind.OnChange := @RefreshPreviews;
@@ -577,7 +577,7 @@ begin
 
   FGrpBookCommitCfg := TGroupBox.Create(Self);
   FGrpBookCommitCfg.Parent := FTabConnection;
-  FGrpBookCommitCfg.Caption := 'Book Code Commit (Toolbar Button - Plain Destination Text, No Release)';
+  FGrpBookCommitCfg.Caption := 'Book Code Commit (Toolbar Button - Plain Work Text, No Release)';
 
   FLblBookCommitBranch := TLabel.Create(Self);
   FLblBookCommitBranch.Parent := FGrpBookCommitCfg;
@@ -834,12 +834,12 @@ begin
   if Assigned(FProject) and FProject.Destination2Enabled then
   begin
     if Assigned(FComboDestSlot) and (FComboDestSlot.ItemIndex = 1) then
-      Result := 'Destination 2'
+      Result := 'Work 2'
     else
-      Result := 'Destination 1';
+      Result := 'Work 1';
   end
   else
-    Result := 'Destination';
+    Result := 'Work';
 end;
 
 procedure TGitHubPublishForm.DestSlotChangeHandler(Sender: TObject);
@@ -890,8 +890,8 @@ var
 begin
   if Assigned(FProject) and FProject.Destination2Enabled and Assigned(FComboDestSlot) then
   begin
-    FComboDestSlot.Items[0] := 'Destination 1' + IfThen(FProject.ActiveDestination = 1, ' (Active)', '');
-    FComboDestSlot.Items[1] := 'Destination 2' + IfThen(FProject.ActiveDestination = 2, ' (Active)', '');
+    FComboDestSlot.Items[0] := 'Work 1' + IfThen(FProject.ActiveDestination = 1, ' (Active)', '');
+    FComboDestSlot.Items[1] := 'Work 2' + IfThen(FProject.ActiveDestination = 2, ' (Active)', '');
     if FProject.ActiveDestination = 2 then
       FComboDestSlot.ItemIndex := 1
     else
@@ -1426,7 +1426,7 @@ begin
   FSelectedTreeTotal := 0;
   FLink := LoadGitHubProjectLink(FProject);
 
-  Caption := 'Commit Destination Text to GitHub';
+  Caption := 'Commit Work Text to GitHub';
   BorderStyle := bsDialog;
   Position := poOwnerFormCenter;
   ClientWidth := UIScale(Self, 560);
@@ -1615,7 +1615,7 @@ begin
     BranchLabel := 'default branch';
 
   if Assigned(FProject) and FProject.Destination2Enabled then
-    DestLabel := Format('Destination %d  |  ', [FProject.ActiveDestination])
+    DestLabel := Format('Work %d  |  ', [FProject.ActiveDestination])
   else
     DestLabel := '';
 

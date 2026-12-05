@@ -383,12 +383,14 @@ type
     FChapterPanelSeparator: TToolButton;
     FChapterPanelToolButton: TToolButton;
     FActionTogglePanelEditMode: TAction;
+    FActionEditWorkPanel: TAction;
     FPanelEditModeMenuItem: TMenuItem;
     FPanelEditModeToolButton: TToolButton;
     FPanelEditMode: Boolean;
     FPanelOrder: array[0..3] of Integer;
     FPanelDragOverlays: array[0..3] of TPanel;
     FPanelDragTimer: TTimer;
+    FLiveChapterRefreshTimer: TTimer;
     FPanelDragActive: Boolean;
     FPanelDragWasDown: Boolean;
     FPanelDragLogicalSlot: Integer;
@@ -610,6 +612,7 @@ type
     function GetVerseScrollBoxBySlotId(SlotId: Integer): TScrollBox;
     function GetPanelDisplayTitle(SlotId: Integer): string;
     procedure ActionTogglePanelEditModeExecute(Sender: TObject);
+    procedure ActionEditWorkPanelExecute(Sender: TObject);
     procedure SetPanelEditMode(AEnabled: Boolean);
     procedure EnsurePanelDragOverlays;
     procedure LayoutPanelDragOverlays;
@@ -618,6 +621,7 @@ type
     procedure PanelOverlayDragDrop(Sender, Source: TObject; X, Y: Integer);
     procedure ApplyPanelEditCursors(AEnabled: Boolean);
     procedure PanelDragTimerTick(Sender: TObject);
+    procedure LiveChapterRefreshTimerTick(Sender: TObject);
     procedure StartPanelBounce(ABox: TScrollBox; AStartTop, AEndTop, AHeight: Integer);
     procedure StopPanelBounce(AReapplyAnchors: Boolean);
     procedure RepaintAllVersePanels;
@@ -700,7 +704,7 @@ resourcestring
                                                'Associations in other verses will not be changed.'#13#10#13#10 +
                                                'Continue?';
   SSourceText = 'Source';
-  SDestinationText = 'Destination';
+  SDestinationText = 'Work';
   SReference1Text = 'Reference1';
   SReference2Text = 'Reference2';
   SInterlinearText = 'Interlinear';
@@ -713,7 +717,7 @@ resourcestring
   SDefaultVerseModeAssociation = 'Association';
   SDefaultVerseModeAssociationHint = 'Open each verse in association mode';
   SDefaultVerseModeEditing = 'WYSIWYG editing';
-  SDefaultVerseModeEditingHint = 'Open Destination in the WYSIWYG editor when navigating to a verse';
+  SDefaultVerseModeEditingHint = 'Open Work in the WYSIWYG editor when navigating to a verse';
   SRegisterFileAssociationSuccess = 'Successfully registered file association for .tbm files';
   SRegisterFileAssociationFailure = 'Failed to register file association for .tbm files';
   SUnregisterFileAssociationSuccess = 'Successfully removed file association for .tbm files';
@@ -734,7 +738,7 @@ resourcestring
   SGuideModeHint = 'Show contextual guidance for the main workflow';
   SHideGuideButton = 'Hide guide';
   SGuideNoProjectTitle = 'Guide: start a project';
-  SGuideNoProjectText = 'Create or open a project. Association projects copy Strong''s and morphology from Source to Destination; translation projects let you write Destination first.';
+  SGuideNoProjectText = 'Create or open a project. Association projects copy Strong''s and morphology from Source to Work; translation projects let you write Work first.';
   SGuideAssociationTitle = 'Guide: associate words';
   SGuideAssociationNoSelectionText = 'Click a word in the source text to begin.';
   SGuideAssociationSelectedTitle = 'Guide: complete the association';
@@ -746,7 +750,7 @@ resourcestring
   SGuideAssociationExistingAddText = 'To add words to the association, hold Ctrl+Shift and select new words.';
   SGuideAssociationExistingRemoveText = 'To remove words from the association, press Ctrl+Shift and click the word.';
   SGuideTranslationTitle = 'Guide: translate the verse';
-  SGuideTranslationText = 'Double-click an empty area in Destination to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Destination has text, the guide will switch to association.';
+  SGuideTranslationText = 'Double-click an empty area in Work (or press F9) to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Work has text, the guide will switch to association.';
   SKeyboardShortcutsMenu = '&Keyboard shortcuts...';
   SKeyboardShortcutsHint = 'Show keyboard shortcuts';
   SKeyboardShortcutsTitle = 'Keyboard shortcuts';
@@ -802,9 +806,12 @@ resourcestring
   SResetLayoutMenu = '&Restore panel arrangement';
   SResetLayoutHint = 'Restore the default panel layout';
   SToggleChapterPanelMenu = 'Show &chapter panel';
-  SToggleChapterPanelHint = 'Show or hide the chapter panel (Source, Destination, Reference)';
+  SToggleChapterPanelHint = 'Show or hide the chapter panel (Source, Work, Reference)';
   STogglePanelEditModeMenu = 'Rearrange Bible &panels (drag && drop)';
   STogglePanelEditModeHint = 'Toggle Edit Panel Mode to drag and drop Bible panels between the 4 positions';
+  SEditWorkPanelMenu = 'Edit current &Work panel';
+  SEditWorkPanelHint = 'Enable edit mode on the current Work panel (F9)';
+  SShortcutEditWorkPanel = 'Enable edit mode on the current Work panel';
   SProjectMenu = '&Project';
   SEditMenu = '&Edit';
   SNavigationMenu = '&Navigation';
@@ -817,7 +824,7 @@ resourcestring
   SCloseProjectMenu = '&Close';
   SProjectSettingsMenu = 'Project &settings...';
   SExportProjectMenu = '&Export project...';
-  SExportReferenceNotSupported = 'Reference texts cannot be exported as a Bible module. Right-click the Source or Destination panel instead.';
+  SExportReferenceNotSupported = 'Reference texts cannot be exported as a Bible module. Right-click the Source or Work panel instead.';
   SCreatePatchMenu = 'Create &patch...';
   SApplyPatchMenu = '&Apply patch...';
   SMaintenanceMenu = '&Maintenance';
@@ -882,13 +889,13 @@ resourcestring
   SAIConfigurationPendingText = 'Configure AI for this project before using AI suggestions.';
   SConfigureAIButton = 'Configure AI...';
   SPanelLabelSource = 'Source';
-  SPanelLabelDestination = 'Destination';
+  SPanelLabelDestination = 'Work';
   SPanelLabelReference1 = 'Reference 1';
-  SPanelLabelDestination1 = 'Destination 1';
-  SPanelLabelDestination2 = 'Destination 2';
-  SPanelLabelDestination1Idle = 'Destination 1 (F6 to work on it)';
-  SPanelLabelDestination2Idle = 'Destination 2 (F6 to work on it)';
-  SDest2EnableCaption = 'Use Reference 1 as &Destination 2';
+  SPanelLabelDestination1 = 'Work 1';
+  SPanelLabelDestination2 = 'Work 2';
+  SPanelLabelDestination1Idle = 'Work 1 (F6 to work on it)';
+  SPanelLabelDestination2Idle = 'Work 2 (F6 to work on it)';
+  SDest2EnableCaption = 'Use Reference 1 as &Work 2';
   SConvertToLXXMenu = 'Convert to &LXX, Catholic or Orthodox verses...';
   SConvertToLXXTitle = 'Convert verse layout';
   SConvertToLXXChoose = 'Which Old Testament verse layout should the converted copy follow?' + LineEnding + LineEnding +
@@ -913,18 +920,18 @@ resourcestring
   SImportLinksSummaryFmt =
     'Copied links for %d verse(s) (%d exact match, %d flagged for review).' +
     LineEnding + 'Skipped: %d already linked, %d empty source, %d unmatched, %d failed.';
-  SDest2SwitchTo2Caption = 'Work on Destination &2';
-  SDest2SwitchTo1Caption = 'Work on Destination &1';
-  SDest2Title = 'Destination 2';
-  SDest2EnableConfirm = 'The Reference 1 Bible becomes Destination 2, with its own word links, ' +
+  SDest2SwitchTo2Caption = 'Switch to Work &2';
+  SDest2SwitchTo1Caption = 'Switch to Work &1';
+  SDest2Title = 'Work 2';
+  SDest2EnableConfirm = 'The Reference 1 Bible becomes Work 2, with its own word links, ' +
     'verse status and export settings. Its current text is kept as the starting text.'#13#10#13#10 +
     'The project is saved and reopened. Continue?';
-  SDest2DisableConfirm = 'Destination 2 goes back to being Reference 1. Its text, word links and ' +
+  SDest2DisableConfirm = 'Work 2 goes back to being Reference 1. Its text, word links and ' +
     'status stay in the project, so turning it on again brings them back.'#13#10#13#10 +
     'The project is saved and reopened. Continue?';
-  SDest2SwitchFailed = 'Could not change the destination:'#13#10'%s';
-  SDest2Switching = 'Switching destination...';
-  SShortcutSwitchDestination = 'Switch between Destination 1 and Destination 2 (when Reference 1 is used as Destination 2)';
+  SDest2SwitchFailed = 'Could not change the Work panel:'#13#10'%s';
+  SDest2Switching = 'Switching Work panel...';
+  SShortcutSwitchDestination = 'Switch between Work 1 and Work 2 (when Reference 1 is used as Work 2)';
   SPanelLabelReference2 = 'Reference 2';
   SPanelLabelComments = 'Editorial comments';
   STreeLegendTitle = 'Tree legend';
@@ -1084,7 +1091,7 @@ resourcestring
   SCloseProject = 'Close project';
   SSaveChanges = 'Would you like to save your changes?';
   SSource = 'source';
-  SDestination = 'destination';
+  SDestination = 'work';
   SReference1 = 'reference 1';
   SReference2 = 'reference 2';
   SNewAssociationProject = 'New association project';
@@ -1093,7 +1100,7 @@ resourcestring
   SNewProjectProgressTitle = 'Creating project';
   SCreatingProjectProgress = 'Creating project...';
   SLoadingSourceTextProgress = 'Loading source text...';
-  SLoadingDestinationTextProgress = 'Loading destination text...';
+  SLoadingDestinationTextProgress = 'Loading work text...';
   SLoadingReference1TextProgress = 'Loading reference 1 text...';
   SLoadingReference2TextProgress = 'Loading reference 2 text...';
   SNewProjectNotCreatedTitle = 'Project not created';
@@ -1905,7 +1912,7 @@ begin
   if FCommitBookGitHubItem = nil then
   begin
     FCommitBookGitHubItem := TMenuItem.Create(MainMenu1);
-    FCommitBookGitHubItem.Caption := '&Commit Destination Text to GitHub...';
+    FCommitBookGitHubItem.Caption := '&Commit Work Text to GitHub...';
     FCommitBookGitHubItem.OnClick := @CommitBookGitHubClick;
   end
   else if Assigned(FCommitBookGitHubItem.Parent) then
@@ -3079,6 +3086,16 @@ begin
   SetPanelEditMode(not FPanelEditMode);
 end;
 
+procedure TMainForm.ActionEditWorkPanelExecute(Sender: TObject);
+begin
+  if (CurrentProject = nil) or not CurrentProject.Ativo then
+    Exit;
+  CloseProps(tbDestino);
+  if not CurrentProject.IsVerseEditorActive(tbDestino) then
+    CurrentProject.EditVerse(tbDestino, True);
+  UpdateVersePanelStrips;
+end;
+
 procedure TMainForm.PanelOverlayDragOver(Sender, Source: TObject; X, Y: Integer;
   State: TDragState; var Accept: Boolean);
 begin
@@ -3200,6 +3217,7 @@ begin
     AddActionShortcut(FActionPreviousFilteredVerse, SShortcutPreviousFilteredVerse);
 
     AddSection(SShortcutEditingSection);
+    AddActionShortcut(FActionEditWorkPanel, SShortcutEditWorkPanel);
     AddActionShortcut(ActionClearAssociations, SShortcutClearAssociations);
     AddActionShortcut(ActionSuggestAssociation, SShortcutAutoAssociate);
     AddActionShortcut(ActionRollbackCurrentVerse, SShortcutRollback);
@@ -5836,6 +5854,8 @@ begin
       TTipoTextoBiblico(ChapterViewTabCtrl.TabIndex);
   if not CurrentProject.CloseProject(SaveChanges) then
     Exit;
+  if Assigned(FLiveChapterRefreshTimer) then
+    FLiveChapterRefreshTimer.Enabled := False;
   if Assigned(FChapterView) then
     FChapterView.Project := nil;
   if Assigned(FrmProjectProperties) then
@@ -6365,7 +6385,7 @@ begin
       Request := TBookImportRequest(Requests[Index]);
       case TTipoTextoBiblico(Request.TextIndex) of
         tbOrigem: BookTextLabel := 'Source';
-        tbDestino: BookTextLabel := 'Destination';
+        tbDestino: BookTextLabel := 'Work';
         tbConsulta1: BookTextLabel := 'Reference 1';
         tbConsulta2: BookTextLabel := 'Reference 2';
       else
@@ -7054,6 +7074,12 @@ begin
   FPanelEditModeMenuItem.Action := FActionTogglePanelEditMode;
   LoadSavedPanelOrder;
 
+  FActionEditWorkPanel := TAction.Create(ActionList1);
+  FActionEditWorkPanel.Caption := SEditWorkPanelMenu;
+  FActionEditWorkPanel.Hint := SEditWorkPanelHint;
+  FActionEditWorkPanel.ShortCut := ShortCut(VK_F9, []);
+  FActionEditWorkPanel.OnExecute := @ActionEditWorkPanelExecute;
+
   ActionGuideMode := TAction.Create(ActionList1);
   ActionGuideMode.Caption := SGuideModeMenu;
   ActionGuideMode.Hint := SGuideModeHint;
@@ -7156,6 +7182,8 @@ begin
   opts.WriteInteger('leiaute', 'principal.splitter3.topo', Splitter3.Top);
   if Assigned(FPanelDragTimer) then
     FPanelDragTimer.Enabled := False;
+  if Assigned(FLiveChapterRefreshTimer) then
+    FLiveChapterRefreshTimer.Enabled := False;
   StopPanelBounce(False);
   opts.WriteInteger('leiaute', 'principal.splitter4.topo', Splitter4.Top);
   SavePanelOrder;
@@ -7560,16 +7588,16 @@ begin
     BookName := '';
 
   if CurrentProject.Destination2Enabled then
-    DestLabel := Format('Destination %d', [CurrentProject.ActiveDestination])
+    DestLabel := Format('Work %d', [CurrentProject.ActiveDestination])
   else
-    DestLabel := 'Destination';
+    DestLabel := 'Work';
 
   Link := LoadGitHubProjectLink(CurrentProject);
   Tok := ResolveGitHubToken(opts, SourceLbl);
 
   if (not ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo)) or (Tok = '') then
   begin
-    if ThemedMessageDlg('Commit Destination Text to GitHub',
+    if ThemedMessageDlg('Commit Work Text to GitHub',
          Format('Configure the GitHub repository URL for %s and your sign-in token in Publish to GitHub first.', [DestLabel]) +
          LineEnding + LineEnding + 'Open Publish to GitHub settings now?',
          mtInformation, [mbYes, mbNo], 0) = mrYes then
@@ -7589,7 +7617,7 @@ begin
     Tok := ResolveGitHubToken(opts, SourceLbl);
     if (not ParseGitHubOwnerRepo(Link.RepoUrl, RepoOwner, Repo)) or (Tok = '') then
     begin
-      ThemedMessageDlg('Commit Destination Text to GitHub',
+      ThemedMessageDlg('Commit Work Text to GitHub',
         Format('Configure a valid GitHub repository URL for %s and sign-in token first.', [DestLabel]),
         mtWarning, [mbOK], 0);
       Exit;
@@ -7603,7 +7631,7 @@ begin
            RepoPath, FinalBranch, CommitUrl, VerseCount, ChangedLines,
            NoChanges, ErrMsg, False, CustomRefsSpec, SelectedTreeRefs) then
       begin
-        ThemedMessageDlg('Commit Destination Text to GitHub',
+        ThemedMessageDlg('Commit Work Text to GitHub',
           'Could not commit ' + RepoPath + ':' + LineEnding + LineEnding + ErrMsg,
           mtError, [mbOK], 0);
         Exit;
@@ -7618,7 +7646,7 @@ begin
   if NoChanges then
   begin
     MarkGitHubChangesCommitted(CurrentProject);
-    ThemedMessageDlg('Commit Destination Text to GitHub',
+    ThemedMessageDlg('Commit Work Text to GitHub',
       Format('%s (%d verse(s)) is already up to date on %s/%s (%s).' + LineEnding +
         'No changes to commit.',
         [RepoPath, VerseCount, RepoOwner, Repo, FinalBranch]),
@@ -7634,9 +7662,9 @@ begin
     Format('Committed %s (%s) to %s/%s (%s)', [RepoPath, DestLabel, RepoOwner, Repo, FinalBranch]),
     Format('%d verse(s), %d changed line(s): %s', [VerseCount, ChangedLines, CommitUrl]));
 
-  ThemedMessageDlg('Commit Destination Text to GitHub',
+  ThemedMessageDlg('Commit Work Text to GitHub',
     Format('Committed %s successfully!' + LineEnding + LineEnding +
-      'Destination: %s' + LineEnding +
+      'Work: %s' + LineEnding +
       'Repository: %s/%s (%s)' + LineEnding +
       'Verses exported: %d (%d line(s) changed)' + LineEnding +
       'Commit: %s',
@@ -8697,10 +8725,36 @@ begin
   {$ENDIF}
 end;
 
+procedure TMainForm.LiveChapterRefreshTimerTick(Sender: TObject);
+begin
+  if Sender = nil then ;
+  if Assigned(FLiveChapterRefreshTimer) then
+    FLiveChapterRefreshTimer.Enabled := False;
+  if ApplicationShuttingDown or (not Assigned(CurrentProject)) or
+     (not Assigned(FChapterView)) or (not ContextPanel.Visible) then
+    Exit;
+  if FChapterView.ViewMode = cvmChapterText then
+    FChapterView.LoadChapter
+  else if FChapterView.ViewMode = cvmTranslationMemory then
+    FChapterView.RefreshTranslationMemory;
+end;
+
 procedure TMainForm.VerseChanged;
 begin
   SetStatusMessage('');
   UpdateStateHeader;
+  if ApplicationShuttingDown or (not Assigned(CurrentProject)) or
+     (not Assigned(FChapterView)) or (not ContextPanel.Visible) then
+    Exit;
+  if FLiveChapterRefreshTimer = nil then
+  begin
+    FLiveChapterRefreshTimer := TTimer.Create(Self);
+    FLiveChapterRefreshTimer.Interval := 80;
+    FLiveChapterRefreshTimer.Enabled := False;
+    FLiveChapterRefreshTimer.OnTimer := @LiveChapterRefreshTimerTick;
+  end;
+  FLiveChapterRefreshTimer.Enabled := False;
+  FLiveChapterRefreshTimer.Enabled := True;
 end;
 
 procedure TMainForm.UpdateRecentProjects(m: TMenuItem;
@@ -9297,6 +9351,11 @@ begin
   begin
     FActionTogglePanelEditMode.Caption := STogglePanelEditModeMenu;
     FActionTogglePanelEditMode.Hint := STogglePanelEditModeHint;
+  end;
+  if Assigned(FActionEditWorkPanel) then
+  begin
+    FActionEditWorkPanel.Caption := SEditWorkPanelMenu;
+    FActionEditWorkPanel.Hint := SEditWorkPanelHint;
   end;
   if Assigned(ActionTheWordHighlighterColors) then
     ActionTheWordHighlighterColors.Caption := STheWordEditorAppearance;

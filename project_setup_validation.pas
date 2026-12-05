@@ -40,7 +40,7 @@ resourcestring
   SScopeWholeBible = 'Whole Bible';
   SScopeUnknown = 'Unknown scope';
   STextSource = 'Source';
-  STextDestination = 'Destination';
+  STextDestination = 'Work';
   STextReference1 = 'Reference 1';
   STextReference2 = 'Reference 2';
   SProjectNameRequired = 'Please choose a name for the project.';
@@ -48,7 +48,7 @@ resourcestring
   SProjectFileExtension = 'The project file must use the .tbm (or legacy .bib) extension.';
   SProjectFileExists = 'A project file already exists at this location.';
   SSourceRequired = 'Please choose the source Bible text.';
-  SDestinationRequired = 'Please choose the destination Bible text for an association project.';
+  SDestinationRequired = 'Please choose the work Bible text for an association project.';
   SStatusCatalogInvalid = 'Status catalog is invalid: %s';
   SModuleOptional = 'Optional.';
   SModuleRequired = 'Required module was not selected.';

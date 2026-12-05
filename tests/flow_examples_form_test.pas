@@ -136,7 +136,7 @@ begin
         AssertCaption(Form, TTabSheet, 'Visual preview');
         AssertCaption(Form, TTabSheet, 'Prompt response');
         AssertCaption(Form, TLabel, 'Source text');
-        AssertCaption(Form, TLabel, 'Destination / translation');
+        AssertCaption(Form, TLabel, 'Work / translation');
         AssertButton(Form, 'Add current verse',
           'Add or replace an example using the current source and destination verses.');
         AssertButton(Form, 'Move up', 'Move the selected example earlier in the prompt.');

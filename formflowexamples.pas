@@ -76,7 +76,7 @@ resourcestring
   rsVisualPreview = 'Visual preview';
   rsPromptResponse = 'Prompt response';
   rsSourceText = 'Source text';
-  rsDestinationText = 'Destination / translation';
+  rsDestinationText = 'Work / translation';
   rsNoExamples = 'No saved examples.';
   rsReplaceExampleTitle = 'Example already exists';
   rsReplaceExamplePrompt = 'This verse is already saved as an example for the %s flow.'#13#10#13#10 +

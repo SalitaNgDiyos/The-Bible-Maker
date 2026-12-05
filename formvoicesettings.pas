@@ -64,7 +64,7 @@ resourcestring
   SVoiceGroupVoices = 'Voice Selection (Installed Windows Voices)';
   SVoiceLabelSource = 'Source Voice (Hebrew / Greek original text):';
   SVoiceButtonTestSource = 'Test Source';
-  SVoiceLabelDest = 'Translation Voice (English / Destination text):';
+  SVoiceLabelDest = 'Translation Voice (English / Work text):';
   SVoiceButtonTestDest = 'Test Translation';
   SVoiceGroupAudio = 'Speech Tuning';
   SVoiceLabelSpeed = 'Speech Rate (Speed):';

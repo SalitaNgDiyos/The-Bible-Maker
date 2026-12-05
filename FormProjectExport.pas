@@ -136,7 +136,7 @@ var
   ProjectExportForm: TProjectExportForm;
 
 resourcestring
-  SExportTaggedDestinationTab = 'Tagged destination text';
+  SExportTaggedDestinationTab = 'Tagged work text';
   SExportInterlinearSourceTab = 'Interlinear source text';
   SExportConcordanceTab = 'Strong''s concordance';
   SExportModuleProperties = 'Module properties';
@@ -161,7 +161,7 @@ resourcestring
   SAnalyticalConcordance = 'AnalyticalConcordance';
   SSyntheticConcordance = 'SyntheticConcordance';
   SExportTaggedDestinationTitle = 'Export project';
-  SExportTaggedDestinationProgress = 'Exporting tagged destination text...';
+  SExportTaggedDestinationProgress = 'Exporting tagged work text...';
   SExportInterlinearTitle = 'Export project';
   SExportInterlinearProgress = 'Exporting interlinear source text...';
   SExportConcordanceTitle = 'Export project';
@@ -198,10 +198,10 @@ resourcestring
   SExportPropsRawTab = 'Raw (Edit)';
   SExportPropsPreviewHint = 'Actual preview of module properties (double-click to edit raw HTML tags)';
   SExportDestinationChoice = 'Export';
-  SExportDestination1 = 'Destination 1';
-  SExportDestination2 = 'Destination 2';
+  SExportDestination1 = 'Work 1';
+  SExportDestination2 = 'Work 2';
   SExportBothDestinations = 'Both';
-  SSaveDestinationModuleAs = 'Save Destination %d module as...';
+  SSaveDestinationModuleAs = 'Save Work %d module as...';
 
 implementation
 

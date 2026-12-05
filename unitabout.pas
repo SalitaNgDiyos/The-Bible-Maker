@@ -139,6 +139,11 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.078 (64-bit Edition) - 2026-12-05' + LineEnding +
+  '- Added: Real-time Chapter Panel updates for all 4 verse panels (Source, Work, Reference 1, Reference 2, plus Interlinear and Translation Memory): edits, live typing in Edit Mode, and word associations immediately reflect in the Chapter Panel without needing to save or leave the verse.' + LineEnding +
+  '- Added: F9 keyboard shortcut to enable Edit Mode on the current Work panel (listed in Help -> Keyboard Shortcuts).' + LineEnding +
+  '- Changed: Renamed all "Destination" UI text labels to "Work" (Work, Work 1, Work 2, Work text, Tagged work text) across the main panels, Chapter Panel tabs, menus, dialogs, and English localization.' + LineEnding +
+  '- Updated: In-app User Guide (unitabout.pas and FormNewFeaturesGuide.pas) through v2.0.0.078.' + LineEnding + LineEnding +
   'Version 2.0.0.077 (64-bit Edition) - 2026-12-05' + LineEnding +
   '- Improved: Removed the "Remove associations?" confirmation dialog when saving a verse edit that removes associated word members (edits now apply immediately while preserving all unaffected word associations).' + LineEnding + LineEnding +
   'Version 2.0.0.076 (64-bit Edition) - 2026-12-04' + LineEnding +
@@ -985,6 +990,7 @@ const
     '  * Added custom vector icons for all theWord paragraph and inline tags (<CI>, <CM>, <CL>, <PI0..7>, <PF0..7>, <center>, <TS1..3>, <_CM>, <FI>, <FR>, <FO>, <FU>, <b>, <i>, <u>, <sup>, <sub>, <RF>, Clear Tags).' + sLineBreak +
     '  * Added Return (<CI> tight paragraph), Double Return (<CM> spaced paragraph), and Shift+Return (<CL> line break) keyboard shortcuts with visual line-wrapping in Edit mode and automatic single-line flattening on save.' + sLineBreak +
     '  * Upgraded right-side Context Panel (TChapterView) to render all theWord paragraph, indentation, heading, and inline formatting tags in real time.' + sLineBreak +
+        '     • Quick Work Panel Edit Shortcut (F9) & Work Label: press F9 anywhere in the main window to enable Edit Mode on the current Work panel (formerly labeled Destination; all Destination UI labels are now named Work / Work 1 / Work 2).' + sLineBreak +
     '' + sLineBreak +
     'Version 1.0.1.000 (64-bit Edition) - 2026-10-24' + sLineBreak +
     '-------------------------------------------------------------------------------' + sLineBreak +
@@ -1585,7 +1591,7 @@ begin
   lblHeaderTitle.Font.Name := 'Segoe UI';
   lblHeaderTitle.Font.Height := -17;
   lblHeaderTitle.Font.Style := [fsBold];
-  lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.075)';
+  lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.078)';
 
   lblHeaderSub := TLabel.Create(pnlHeader);
   lblHeaderSub.Parent := pnlHeader;
@@ -1833,8 +1839,8 @@ begin
     13: Result := 'v2.0.0.006 - v2.0.0.024 Dest 2';
     14: Result := 'v2.0.0.011 - v2.0.0.050 Versif.';
     15: Result := 'v1.1.0.100 - v2.0.0.071 GitHub';
-    16: Result := 'v2.0.0.018 - v2.0.0.075 Workflow';
-    17: Result := 'All Features (v1.0.0.70 - v2.0.0.075)';
+    16: Result := 'v2.0.0.018 - v2.0.0.078 Workflow';
+    17: Result := 'All Features (v1.0.0.70 - v2.0.0.078)';
   else
     Result := '';
   end;
@@ -1860,7 +1866,7 @@ begin
     14: Result := '15. Versification Profiles: KJV, LXX (Rahlfs/Swete/Brenton), Catholic & Orthodox';
     15: Result := '16. Direct GitHub Publishing, Scoped Code Commits, Auto-Commit & Startup Sync';
     16: Result := '17. Lossless USFM/USFX, Edit Undo/Redo, Rearrange Panels & Zoomable Guide';
-    17: Result := '18. Complete Quick-Reference Summary of All Features (v1.0.0.70 - v2.0.0.075)';
+    17: Result := '18. Complete Quick-Reference Summary of All Features (v1.0.0.70 - v2.0.0.078)';
   else
     Result := '';
   end;
@@ -2158,7 +2164,7 @@ begin
 
     16:
       Result :=
-        'FEATURE OVERVIEW (v2.0.0.018 - v2.0.0.075)' + sLineBreak +
+        'FEATURE OVERVIEW (v2.0.0.018 - v2.0.0.078)' + sLineBreak +
         'Round-trip USFM 3.0 and USFX paragraphs losslessly, use unlimited Undo/Redo inside Edit Mode even after saving, drag-and-drop rearrange the 4 Bible panels, zoom this User Guide smoothly, and rely on rock-solid editing and memory safety.' + sLineBreak + sLineBreak +
         'HOW TO USE:' + sLineBreak +
         '  1. Lossless theWord <-> USFM 3.0 & USFX Paragraph Round-Trips (v2.0.0.029 - v2.0.0.043):' + sLineBreak +
@@ -2169,7 +2175,7 @@ begin
         '     • Edit Mode (both WYSIWYG and Raw) includes unlimited Undo and Redo buttons right next to Save (plus Ctrl+Z / Ctrl+Y) that persist per verse even after saving and reopening the verse.' + sLineBreak + sLineBreak +
         '  3. Rearrange Bible Panels (Edit Panel Mode), Chapter Panel Toggle & Zoomable User Guide (v2.0.0.050 - v2.0.0.064):' + sLineBreak +
         '     • Toggle View > Rearrange Bible panels (or the toolbar button) to grab and drag any visible Bible panel with a hand pointer directly over another panel; the displaced panel immediately swaps into the vacated slot with a smooth bounce animation while all 4 active panels stay fully visible. Each project saves its own panel order and heights directly inside the project file (reset anytime via View > Restore panel arrangement).' + sLineBreak +
-        '     • Click the Chapter Panel toolbar button (or View > Show chapter panel) to hide or show the right-hand panel by resizing the main window from its right edge without shrinking the 4 verse panels.' + sLineBreak +
+        '     • Click the Chapter Panel toolbar button (or View > Show chapter panel) to hide or show the right-hand panel by resizing the main window from its right edge without shrinking the 4 verse panels. Any edit, keystroke, or word association made in any of the 4 verse panels updates the Chapter Panel in real time.' + sLineBreak +
         '     • Open this guide directly from Help > User Guide (Shift+F1) and zoom between 70% and 220% using Ctrl+Mouse Wheel, Ctrl++ / Ctrl+- / Ctrl+0, or the footer - / 100% / + buttons.' + sLineBreak + sLineBreak +
         '  4. Editing, Memory & Export Reliability:' + sLineBreak +
         '     • Association Memory self-heals drifted replay deltas on Save (v2.0.0.036 - v2.0.0.037), and batch replaces reload the active verse before saving (v2.0.0.052).' + sLineBreak +
@@ -3077,7 +3083,7 @@ var
     C.Font.Size := 8;
     C.Font.Style := [fsBold];
     C.Font.Color := hdrCol;
-    C.TextOut(26, 42, 'COMPLETE FEATURES MAP (v1.0.0.70 - v2.0.0.075) - QUICK SHORTCUT REFERENCE');
+    C.TextOut(26, 42, 'COMPLETE FEATURES MAP (v1.0.0.70 - v2.0.0.078) - QUICK SHORTCUT REFERENCE');
 
     DrawBadge(C, 26,  64, 'Mouse Wheel Up / Down : Select Source Word Left / Right', hiBg, hiTxt, hdrCol, True);
     DrawBadge(C, 26,  94, 'Hold Ctrl+Shift + Click : Associate Multiple Words Together', ptBg, ptTxt, borderCol, True);
@@ -3246,7 +3252,7 @@ begin
   begin
     Caption := 'The Bible Maker — Guia de Novos Recursos (Desde v1.0.0.71)';
     if Assigned(lblHeaderTitle) then
-      lblHeaderTitle.Caption := 'Guia do Usuário do The Bible Maker (v1.0.0.71 - v2.0.0.075)';
+      lblHeaderTitle.Caption := 'Guia do Usuário do The Bible Maker (v1.0.0.71 - v2.0.0.078)';
     if Assigned(lblHeaderSub) then
       lblHeaderSub.Caption := 'Janela Flutuante Interativa — Mantenha aberta enquanto pratica os recursos no aplicativo.';
     if Assigned(btnPrev) then btnPrev.Caption := '< Anterior';
@@ -3258,7 +3264,7 @@ begin
   begin
     Caption := 'The Bible Maker — New Features User Guide (Since v1.0.0.71)';
     if Assigned(lblHeaderTitle) then
-      lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.075)';
+      lblHeaderTitle.Caption := 'The Bible Maker User Guide (v1.0.0.71 - v2.0.0.078)';
     if Assigned(lblHeaderSub) then
       lblHeaderSub.Caption := 'Floating Interactive Guide — Keep this window open while practicing features directly in The Bible Maker.';
     if Assigned(btnPrev) then btnPrev.Caption := '< Previous Topic';

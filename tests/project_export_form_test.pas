@@ -716,7 +716,7 @@ const
     'Marcar números de Strong reutilizados',
     'Marcar números de Strong não traduzidos', 'Exportar', 'Abreviação', 'Cancelar');
   English: array[0..11] of string = (
-    'Tagged destination text', 'Interlinear source text', 'Strong''s concordance',
+    'Tagged work text', 'Interlinear source text', 'Strong''s concordance',
     'Module properties', 'Export unassociated words as added words (italics)',
     'Export morphology tags', 'Export editorial comments as translator notes',
     'Mark reused Strong''s numbers', 'Mark untranslated Strong''s numbers',

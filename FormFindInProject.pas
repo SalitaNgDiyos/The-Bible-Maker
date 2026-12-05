@@ -221,7 +221,7 @@ resourcestring
   SFindSearching = 'Searching project...';
   SFindCountFmt = '%d occurrence(s) in %d verse(s) [%s]';
   SFindNoMatches = '0 occurrences found.';
-  SReplaceNotEditable = 'Replace works on Destination text, Source text, Reference text 1, or Reference text 2. Please select one of those fields in "Look in".';
+  SReplaceNotEditable = 'Replace works on Work text, Source text, Reference text 1, or Reference text 2. Please select one of those fields in "Look in".';
   SReplaceAllConfirmFmt = 'Replace %d occurrence(s) across %d verse(s) in %s (%s)?' + LineEnding + LineEnding + '%s';
   SReplaceAllAssocKeep = 'Existing word associations will be preserved wherever words remain intact, and changes will be saved to the project.';
   SReplaceAllAssocClear = 'Warning: "Keep word associations" is unchecked. Associations in modified verses may be cleared.';
@@ -247,14 +247,14 @@ resourcestring
   SUndoErrorFmt = 'Undo completed with error: %s';
   SRedoErrorFmt = 'Redo completed with error: %s';
   SRegexErrorFmt = 'Invalid regular expression: %s';
-  SFindScopeDestination = 'Destination text';
+  SFindScopeDestination = 'Work text';
   SFindScopeSource = 'Source text';
   SFindScopeReference1 = 'Reference text 1';
   SFindScopeReference2 = 'Reference text 2';
   SFindScopeStrongs = 'Strong''s / morphology tags';
   SFindScopeComments = 'Comments';
   SFindScopeAll = 'All fields';
-  SFindScopeUnassocDest = 'Unassociated Destination words';
+  SFindScopeUnassocDest = 'Unassociated Work words';
   SFindScopeUnassocSource = 'Unassociated Source words';
   SRangeWholeProject = 'Whole project';
   SRangeCurrentBook = 'Current book';

@@ -44,8 +44,8 @@ resourcestring
   SImportLinksOnlyCheck = 'Copy &links only (keep existing text in target and remap links)';
   SImportLinksStatusCheck = 'Copy verse &status (Exact matches keep source status; changed verses marked Needs review)';
   SImportLinksOverwriteCheck = '&Overwrite verses that already have links in the target slot';
-  SImportLinksDest1 = 'Destination 1';
-  SImportLinksDest2 = 'Destination 2';
+  SImportLinksDest1 = 'Work 1';
+  SImportLinksDest2 = 'Work 2';
   SImportLinksDestFmt = '%s (%s — %d linked)';
   SImportLinksDestEmptyFmt = '%s (%d linked)';
 
@@ -345,7 +345,7 @@ begin
     FSourceStatusLbl.Caption := Format('Ready (%d linked in Dest 1, %d in Dest 2)',
       [FSourceInfo.Dest1LinkedCount, FSourceInfo.Dest2LinkedCount])
   else
-    FSourceStatusLbl.Caption := Format('Ready (%d linked verse(s) in Destination 1)',
+    FSourceStatusLbl.Caption := Format('Ready (%d linked verse(s) in Work 1)',
       [FSourceInfo.Dest1LinkedCount]);
 end;
 
