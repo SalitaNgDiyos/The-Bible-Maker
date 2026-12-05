@@ -518,6 +518,19 @@ begin
      TESwordModule.IsUSFMZipFileName(FileName));
 end;
 
+function ExportPublishModeForFile(const FileName: string): TExportPublishMode;
+begin
+  if TESwordModule.IsUSFMZipFileName(FileName) then
+    Result := epReplaceFile
+  else if TESwordModule.IsUSFMOrUSFXFileName(FileName) then
+    Result := epTextModule
+  else if SameText(ExtractFileExt(FileName), '.mybible') or
+          TESwordModule.IsESwordFileName(FileName) then
+    Result := epSQLiteModule
+  else
+    Result := epTextModule;
+end;
+
 class function TProjectExporter.IsApocryphaReference(const ReferenceID: string): Boolean;
 var
   CommaPos: Integer;
@@ -788,11 +801,7 @@ begin
         WriteTheWordBible(Lines, Staging.StagingFileName, Options.Properties,
           Options.Direction);
       end;
-    if SameText(ExtractFileExt(FileName), '.mybible') or
-       TESwordModule.IsESwordFileName(FileName) then
-      Staging.Publish(epSQLiteModule)
-    else
-      Staging.Publish(epTextModule);
+    Staging.Publish(ExportPublishModeForFile(FileName));
     Result.OutputFileName := Staging.FinalFileName;
     CompleteExport(Result, Errors, Options.ErrorReportFileName);
     except
@@ -918,11 +927,7 @@ begin
       else
         WriteTheWordBible(Lines, Staging.StagingFileName, Options.Properties,
           Options.Direction);
-    if SameText(ExtractFileExt(FileName), '.mybible') or
-       TESwordModule.IsESwordFileName(FileName) then
-      Staging.Publish(epSQLiteModule)
-    else
-      Staging.Publish(epTextModule);
+    Staging.Publish(ExportPublishModeForFile(FileName));
     Result.OutputFileName := Staging.FinalFileName;
     CompleteExport(Result, Errors, Options.ErrorReportFileName);
     except
@@ -1007,11 +1012,7 @@ begin
       else
         WriteTheWordBible(Lines, Staging.StagingFileName, Properties, Direction);
 
-      if SameText(ExtractFileExt(FileName), '.mybible') or
-         TESwordModule.IsESwordFileName(FileName) then
-        Staging.Publish(epSQLiteModule)
-      else
-        Staging.Publish(epTextModule);
+      Staging.Publish(ExportPublishModeForFile(FileName));
       Result.OutputFileName := Staging.FinalFileName;
       CompleteExport(Result, nil, '');
     except
