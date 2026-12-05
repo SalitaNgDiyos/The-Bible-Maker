@@ -86,7 +86,7 @@ object FrmProjectProperties: TFrmProjectProperties
     TabIndex = 0
     Tabs.Strings = (
       'Source'
-      'Destination'
+      'Work'
       'Reference 1'
       'Reference 2'
     )

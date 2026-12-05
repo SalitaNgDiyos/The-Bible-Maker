@@ -604,7 +604,7 @@ begin
     Exit;
   if (Options.SourceSlot = 2) and not SourceInfo.HasDestination2 then
   begin
-    ErrorMessage := 'The source project does not have Destination 2 enabled.';
+    ErrorMessage := 'The source project does not have Work 2 enabled.';
     Exit;
   end;
 
@@ -745,7 +745,7 @@ begin
 
       if (Options.TargetSlot = 2) and not TargetDest2Enabled then
       begin
-        Res.ErrorMessage := 'Target project does not have Destination 2 enabled.';
+        Res.ErrorMessage := 'Target project does not have Work 2 enabled.';
         Trans.Rollback;
         Exit(False);
       end;
@@ -895,7 +895,7 @@ begin
   end;
   if (Options.TargetSlot = 2) and not TargetDest2Enabled then
   begin
-    Res.ErrorMessage := 'Destination 2 is not enabled in the current project.';
+    Res.ErrorMessage := 'Work 2 is not enabled in the current project.';
     Exit;
   end;
   if not LoadSourceRows(Options, SrcInfo, SrcRows, Res.ErrorMessage) then

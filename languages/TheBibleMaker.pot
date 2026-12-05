@@ -816,7 +816,7 @@ msgstr ""
 
 #: formfindinproject.sfindscopedestination
 msgctxt "formfindinproject.sfindscopedestination"
-msgid "Destination text"
+msgid "Work text"
 msgstr ""
 
 #: formfindinproject.sfindscopereference1
@@ -1168,7 +1168,7 @@ msgid "Choose a theWord Bible module"
 msgstr ""
 
 #: formnewproject.schoosedestinationtext
-msgid "Please choose a destination Bible text for an association project"
+msgid "Please choose a work Bible text for an association project"
 msgstr ""
 
 #: formnewproject.schoosedictionarymoduletitle
@@ -1180,11 +1180,11 @@ msgid "Please choose a .bib project file"
 msgstr ""
 
 #: formnewproject.sdestinationtextlabeloptional
-msgid "Destination text (optional)"
+msgid "Work text (optional)"
 msgstr ""
 
 #: formnewproject.sdestinationtextlabelrequired
-msgid "Destination text (required)"
+msgid "Work text (required)"
 msgstr ""
 
 #: formnewproject.sdictionariesstep
@@ -1607,7 +1607,7 @@ msgid "WYSIWYG editing"
 msgstr ""
 
 #: formprincipal.sdefaultversemodeeditinghint
-msgid "Open Destination in the WYSIWYG editor when navigating to a verse"
+msgid "Open Work in the WYSIWYG editor when navigating to a verse"
 msgstr ""
 
 #: formprincipal.sdefaultversemodehint
@@ -1620,12 +1620,12 @@ msgstr ""
 
 #: formprincipal.sdestination
 msgctxt "formprincipal.sdestination"
-msgid "destination"
+msgid "work"
 msgstr ""
 
 #: formprincipal.sdestinationtext
 msgctxt "formprincipal.sdestinationtext"
-msgid "Destination"
+msgid "Work"
 msgstr ""
 
 #: formprincipal.sdisablebothsyncdirections
@@ -1710,7 +1710,7 @@ msgid "&Contextual guide"
 msgstr ""
 
 #: formprincipal.sguidenoprojecttext
-msgid "Create or open a project. Association projects copy Strong's and morphology from Source to Destination; translation projects let you write Destination first."
+msgid "Create or open a project. Association projects copy Strong's and morphology from Source to Work; translation projects let you write Work first."
 msgstr ""
 
 #: formprincipal.sguidenoprojecttitle
@@ -1718,7 +1718,7 @@ msgid "Guide: start a project"
 msgstr ""
 
 #: formprincipal.sguidetranslationtext
-msgid "Double-click an empty area in Destination to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Destination has text, the guide will switch to association."
+msgid "Double-click an empty area in Work (or press F9) to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Work has text, the guide will switch to association."
 msgstr ""
 
 #: formprincipal.sguidetranslationtitle
@@ -1864,7 +1864,7 @@ msgid "Tokens: unavailable"
 msgstr ""
 
 #: formprincipal.sloadingdestinationtextprogress
-msgid "Loading destination text..."
+msgid "Loading work text..."
 msgstr ""
 
 #: formprincipal.sloadingfile
@@ -2002,7 +2002,7 @@ msgstr ""
 
 #: formprincipal.spanellabeldestination
 msgctxt "formprincipal.spanellabeldestination"
-msgid "Destination"
+msgid "Work"
 msgstr ""
 
 #: formprincipal.spanellabelreference1
@@ -2688,12 +2688,12 @@ msgid "Warnings report: %s"
 msgstr ""
 
 #: formprojectexport.sexporttaggeddestinationprogress
-msgid "Exporting tagged destination text..."
+msgid "Exporting tagged work text..."
 msgstr ""
 
 #: formprojectexport.sexporttaggeddestinationtab
 msgctxt "formprojectexport.sexporttaggeddestinationtab"
-msgid "Tagged destination text"
+msgid "Tagged work text"
 msgstr ""
 
 #: formprojectexport.sexporttaggeddestinationtitle
@@ -2870,12 +2870,12 @@ msgstr ""
 
 #: formprojectproperties.sdestinationtab
 msgctxt "formprojectproperties.sdestinationtab"
-msgid "Destination"
+msgid "Work"
 msgstr ""
 
 #: formprojectproperties.sdestinationtextscope
 msgctxt "formprojectproperties.sdestinationtextscope"
-msgid "destination"
+msgid "work"
 msgstr ""
 
 #: formprojectproperties.sdictionariestab
@@ -3458,7 +3458,7 @@ msgstr ""
 
 #: formvoicesettings.svoicelabeldest
 msgctxt "formvoicesettings.svoicelabeldest"
-msgid "Translation Voice (English / Destination text):"
+msgid "Translation Voice (English / Work text):"
 msgstr ""
 
 #: formvoicesettings.svoicelabelsource
@@ -4390,7 +4390,7 @@ msgid "Strong's Dictionary"
 msgstr ""
 
 #: project.sswitchdestinationandreference1texts
-msgid "Switch destination with reference 1 in this verse"
+msgid "Switch work with reference 1 in this verse"
 msgstr ""
 
 #: project.sswitchdestinationandreference1textsconfirmation
@@ -4721,7 +4721,7 @@ msgstr ""
 
 #: tfrmapplypatch.labeldsttext.caption
 msgctxt "tfrmapplypatch.labeldsttext.caption"
-msgid "Destination text"
+msgid "Work text"
 msgstr ""
 
 #: tfrmapplypatch.labelsrctext.caption
@@ -4832,7 +4832,7 @@ msgstr ""
 
 #: tfrmnewproject.editdestinationtext.editlabel.caption
 msgctxt "tfrmnewproject.editdestinationtext.editlabel.caption"
-msgid "Destination"
+msgid "Work"
 msgstr ""
 
 #: tfrmnewproject.editprojectname.editlabel.caption
@@ -4942,7 +4942,7 @@ msgstr ""
 
 #: tfrmprojectexport.tabsheet1.caption
 msgctxt "tfrmprojectexport.tabsheet1.caption"
-msgid "Tagged destination text"
+msgid "Tagged work text"
 msgstr ""
 
 #: tfrmprojectexport.tabsheet2.caption
@@ -5171,7 +5171,7 @@ msgid "Exit the program"
 msgstr ""
 
 #: tmainform.actionexportdestinationwithstrongs.caption
-msgid "Export destination text"
+msgid "Export work text"
 msgstr ""
 
 #: tmainform.actionexportinterlineartext.caption
@@ -5929,7 +5929,7 @@ msgstr ""
 
 #: formflowexamples.rsdestinationtext
 msgctxt "formflowexamples.rsdestinationtext"
-msgid "Destination / translation"
+msgid "Work / translation"
 msgstr ""
 
 #: formflowexamples.rsnoexamples

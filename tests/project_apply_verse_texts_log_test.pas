@@ -118,7 +118,7 @@ begin
     AssertTrue('summary line: ' + Details,
       Pos('Verses changed (2 of 3 applied, 1 already identical):', Details) > 0);
     AssertTrue('changed verse 2 listed: ' + Details,
-      Pos(FormatReadableVerseRef('40,1,2') + ' (Destination text):', Details) > 0);
+      Pos(FormatReadableVerseRef('40,1,2') + ' (Work text):', Details) > 0);
     AssertTrue('before text of verse 2', Pos('Before: Old two', Details) > 0);
     AssertTrue('after text of verse 2', Pos('After:  New two', Details) > 0);
     AssertTrue('before text of verse 3', Pos('Before: Old three', Details) > 0);
@@ -193,7 +193,7 @@ begin
     { the application logs after saving, so the file is not locked }
     FProject.SaveProject;
     AssertTrue('log write: ' + Err, RecordProjectChange(FDatabaseFile, 'Replace',
-      'Replaced in Destination text: Matthew (1 verse(s))',
+      'Replaced in Work text: Matthew (1 verse(s))',
       FProject.WithLastApplyChanges('Source file: x.usfm', tbDestino), Err));
     Entries := LoadProjectChangeLog(FDatabaseFile);
     AssertTrue('an entry was stored', Length(Entries) >= 1);
@@ -215,7 +215,7 @@ begin
   FProject.SaveProject;
   Long := 'Verses changed (400 of 400 applied, 0 already identical):';
   for I := 1 to 400 do
-    Long := Long + LineEnding + Format('  - Genesis 1:%d (Destination text):', [I]) +
+    Long := Long + LineEnding + Format('  - Genesis 1:%d (Work text):', [I]) +
       LineEnding + '      Before: old text of the verse ' + IntToStr(I) +
       LineEnding + '      After:  new text of the verse ' + IntToStr(I);
   AssertTrue(RecordProjectChange(FDatabaseFile, 'Replace', 'Replaced', Long, Err));

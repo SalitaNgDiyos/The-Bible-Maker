@@ -145,7 +145,7 @@ object FrmAIProcessing: TFrmAIProcessing
       Top = 8
       Width = 170
       AutoSize = False
-      Caption = 'Destination text'
+      Caption = 'Work text'
       Color = 16316147
       Font.Color = 3616551
       ParentColor = False

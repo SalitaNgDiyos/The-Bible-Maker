@@ -3,6 +3,12 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.078 (64-bit Edition) - 2026-12-05
+- Added: Real-time Chapter Panel updates reflecting live edits, typing, and word associations across all 4 verse panels (Project.pas, chapterview.pas, formprincipal.pas).
+- Added: F9 keyboard shortcut to enable Edit Mode on the current Work panel.
+- Changed: Renamed all "Destination" UI text labels to "Work" (Work, Work 1, Work 2, Work text, Tagged work text) across panels, Chapter Panel tabs, menus, dialogs, and English localization.
+- Updated: In-app User Guide (unitabout.pas and FormNewFeaturesGuide.pas) through v2.0.0.078.
+
 Version 2.0.0.077 (64-bit Edition) - 2026-12-05
 - Improved: Removed the "Remove associations?" confirmation warning dialog when saving verse edits (Project.pas).
 
@@ -507,7 +513,7 @@ Version 1.1.0.043 (64-bit Edition) - 2026-11-17
 - Linux: settings (default dictionaries, skin, etc.) are now kept in the .config/iBiblia folder of your user account instead of next to the program, so unpacking a new version in another folder no longer loses them. An existing iBiblia.ini next to the program is copied there the first time.
 
 Version 1.1.0.042 (64-bit Edition) - 2026-11-17
-- The bar at the bottom of each Bible panel (Source, Destination, Reference 1, Reference 2) no longer has its own background colour or top line: it takes the panel's colour, so only the panel name, status circles, Edit and Properties show.
+- The bar at the bottom of each Bible panel (Source, Work, Reference 1, Reference 2) no longer has its own background colour or top line: it takes the panel's colour, so only the panel name, status circles, Edit and Properties show.
 
 Version 1.1.0.041 (64-bit Edition) - 2026-11-17
 - Linux: the Classic skin is now always light, even when the desktop (KDE) theme is dark. Controls, menus, message boxes and the window title bar use light colours with Classic; other skins use their own colours as before.
@@ -770,7 +776,7 @@ Version 1.0.1.027 (64-bit Edition) - 2026-10-27 16:38
 
 Version 1.0.1.026 (64-bit Edition) - 2026-10-27 12:23
 * Made verse navigation chevron arrows (‹ ›) appear only while the mouse cursor is hovering inside the Bible panel where they belong (unitskins.pas, versiculo.pas, syntagm.pas, projeto.pas, formprincipal.pas):
-  - Added IsMouseCursorInControl in unitskins.pas using GetWindowRect, WindowFromPoint, IsChild, and THintWindow tooltip awareness to determine which of the 4 Bible panels (Source, Destination, Reference 1, Reference 2) currently contains the mouse cursor.
+  - Added IsMouseCursorInControl in unitskins.pas using GetWindowRect, WindowFromPoint, IsChild, and THintWindow tooltip awareness to determine which of the 4 Bible panels (Source, Work, Reference 1, Reference 2) currently contains the mouse cursor.
   - Added FMouseInPanel, UpdateNavHoverState, and an on-demand 40ms FNavHoverTimer in TVersiculo (versiculo.pas), hooked across FPanel, word labels (TSyntagm), FNavPanel, FTranslationPanel, FStatusBarPanel, FTabPanel, and Application.OnIdle (OnAppIdleCheckAutoSelect) so hovering inside any Bible panel immediately shows its chevron arrows while hiding chevron arrows in all other Bible panels.
 
 Version 1.0.1.025 (64-bit Edition) - 2026-10-27 11:57
@@ -807,7 +813,7 @@ Version 1.0.1.020 (64-bit Edition) - 2026-10-27 07:58
 
 1.0.1.017
 - Added "English Word / Bible Dictionary (*.dct.twm)" option under Default Dictionaries Settings (saved as default_english_dict / global_english_dict in iBiblia.ini).
-- Added automatic mouse-hover English dictionary lookup (ObterDefinicaoPalavraIngles / BuscarDefinicaoPalavraInglesNaQuery) across all 4 Bible panels (Source, Destination, Reference 1, Reference 2) for any English word or proper name without a Strong's number tag, including case-insensitive headword matching, possessive/inflectional stem fallbacks, and compressed/redirect topic support.
+- Added automatic mouse-hover English dictionary lookup (ObterDefinicaoPalavraIngles / BuscarDefinicaoPalavraInglesNaQuery) across all 4 Bible panels (Source, Work, Reference 1, Reference 2) for any English word or proper name without a Strong's number tag, including case-insensitive headword matching, possessive/inflectional stem fallbacks, and compressed/redirect topic support.
 
 Versão 1.0.1.016 (2026-10-26)
 - Fix (unitskins.pas, formpropprojeto.pas): Fixed TTabControl dark mode rendering in Project -> Settings (Properties, TFormPropProjeto) where the internal LCL FNoteBook (TCustomTabControl) and outer TTabControl container previously overlapped double-drawn tab headers and left the entire body area below y=30 painted stark white (#F9F9F9) with unreadable light-grey labels.
@@ -1345,19 +1351,19 @@ Version 1.0.0.78 (64-bit Edition) - 2026-10-21
 Version 1.0.0.77 (64-bit Edition) - 2026-10-21
 -------------------------------------------------------------------------------
 * Translation Name Display per Bible Window:
-  - Displays the active Bible module's Translation Name at the bottom-left of each box (Source, Destination, Ref 1, Ref 2).
+  - Displays the active Bible module's Translation Name at the bottom-left of each box (Source, Work, Ref 1, Ref 2).
   - Automatically resolves title, short title, or description from loaded theWord module properties or project text description.
   - Dynamically adapts its width to share the bottom bar seamlessly with the section tab radio buttons, providing full-title tooltip hints.
 
 Version 1.0.0.76 (64-bit Edition) - 2026-10-21
 -------------------------------------------------------------------------------
 * Section Tabs via Radio Buttons (Assoc., Edit, Properties):
-  - Added dedicated 3-radio-button tab control (Assoc., Edit, Properties) anchored to the bottom-right corner of each Bible window (Source, Destination, Ref 1, Ref 2).
+  - Added dedicated 3-radio-button tab control (Assoc., Edit, Properties) anchored to the bottom-right corner of each Bible window (Source, Work, Ref 1, Ref 2).
   - "Assoc.": Default word alignment and association mode.
   - "Edit": Directly activates the in-place verse text editor (replacing/enhancing double left-click) with auto-save on tab exit.
   - "Properties": Displays the complete theWord module properties, headers, verse rules, and description, allowing direct inspection and editing.
 * Complete Bible Module Export via Context Menu:
-  - Right-clicking any Bible module window (Source, Destination, Ref 1, or Ref 2) now provides "Export as Bible module..." in addition to raw text saving.
+  - Right-clicking any Bible module window (Source, Work, Ref 1, or Ref 2) now provides "Export as Bible module..." in addition to raw text saving.
   - Preserves 100% of module metadata, headers, footers, verse rules, and properties from when it was loaded into iBiblia (zero data loss).
   - Intelligently detects and defaults to the correct theWord module extension (.ont, .ot, or .nt) and pre-selects the appropriate save filter.
   - Canonical verse padding ensures exact required line counts (31,102 for .ont, 23,145 for .ot, 7,957 for .nt) with UTF-8 BOM.

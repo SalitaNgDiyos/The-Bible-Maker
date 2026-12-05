@@ -399,7 +399,7 @@ object MainForm: TMainForm
         TabIndex = 0
         Tabs.Strings = (
           'Source'
-          'Destination'
+          'Work'
           'Reference1'
           'Reference2'
         )

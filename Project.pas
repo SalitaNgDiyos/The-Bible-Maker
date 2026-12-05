@@ -622,6 +622,7 @@ type
       pb: TProgressBar; out Res: TLinkImportResult): Boolean;
     function GetChapterText: TStringList;
     function GetChapterSnapshot: TChapterSnapshot;
+    function GetLiveChapterRevision: QWord;
     procedure CompileInterlinearVerseRules(var rulesRx: TRegexList; var replaceTo: TStringList; mode: TInterlinearMode; exporting: boolean);
     procedure Translate;
     procedure ToggleDisplayTags;
@@ -720,6 +721,7 @@ type
     property ScrollEventsEnabled: boolean read FScrollEventsEnabled write FScrollEventsEnabled;
     property ChapterViewText: TTipoTextoBiblico read GetChapterViewText write SetChapterViewText;
     property ChapterViewMode: TChapterViewMode read GetChapterViewMode write SetChapterViewMode;
+    property LiveChapterRevision: QWord read GetLiveChapterRevision;
     property InterlinearMode: TInterlinearMode read GetInterlinearMode write SetInterlinearMode;
     property ParagraphMode: TParagraphMode read GetParagraphMode write SetParagraphMode;
     property TokenizerVersion: Integer read GetTokenizerVersion write SetTokenizerVersion;
@@ -776,7 +778,7 @@ resourcestring
   SUseVerseAsAssociationExample = 'In association flow';
   SUseVerseAsTranslationExample = 'In translation flow';
   SCopyAssociationExample = 'Copy association example for AI instructions';
-  SSwitchDestinationAndReference1Texts = 'Switch destination with reference 1 in this verse';
+  SSwitchDestinationAndReference1Texts = 'Switch work with reference 1 in this verse';
   SSwitchDestinationAndReference1TextsConfirmation = 'This will change text only in the current verse (%s).'#13#10#13#10 +
                                                      'The destination text will be replaced by reference 1 text. The previous destination text will be moved to reference 1 with the "(KJF original)" prefix.'#13#10#13#10 +
                                                      'Text and associations in other verses will not be changed.'#13#10#13#10 +
@@ -2800,6 +2802,17 @@ begin
   FreeAndNil(FChapterSnapshot);
 end;
 
+function TProject.GetLiveChapterRevision: QWord;
+var
+  Snapshot: TChapterSnapshot;
+begin
+  Snapshot := GetChapterSnapshot;
+  if not Assigned(Snapshot) then
+    Exit(0);
+  Result := Snapshot.ContentRevision xor (FCurrentVerseDirtyGeneration shl 20) xor
+    (FCurrentVerseDirtyGeneration * QWord(2654435761));
+end;
+
 procedure TProject.SyncChapterSnapshotCurrentVerse;
 var
   ReferenceID: string;
@@ -2886,7 +2899,24 @@ function TProject.GetChapterText: TStringList;
     SourceSlot: Integer;
     DestinationSlot: Integer;
     SelectedSlot: Integer;
+    SrcText, DstText, AssocStr: string;
+    IsCurrentEntry: Boolean;
+
+    function LivePanelText(AType: TTipoTextoBiblico; ASlot: Integer): string;
+    begin
+      if IsCurrentEntry and Assigned(FAVersiculo[AType]) then
+      begin
+        if Assigned(FVerseMemo) and FVerseMemo.IsActiveFor(FAVersiculo[AType]) then
+          Exit(string(FVerseMemo.Text).Replace(#239#187#191, ''));
+        if FAVersiculo[AType].Modified or FAVersiculo[AType].XMLModified then
+          Exit(FAVersiculo[AType].Text.Replace(#239#187#191, ''));
+      end;
+      Result := Entry.Texts[ASlot].Replace(#239#187#191, '');
+    end;
+
   begin
+    IsCurrentEntry := (FLastLoadedReferenceID <> '') and
+      (Entry.ReferenceID = FLastLoadedReferenceID);
     case ChapterViewText of
       tbOrigem, tbDestino, tbConsulta1, tbConsulta2:
       begin
@@ -2894,7 +2924,7 @@ function TProject.GetChapterText: TStringList;
           FACamposTexto[ChapterViewText]);
         if SelectedSlot < 0 then
           Exit('');
-        result := Entry.Texts[SelectedSlot].Replace(#239#187#191, '');
+        result := LivePanelText(ChapterViewText, SelectedSlot);
       end;
       tbInterlinear:
       begin
@@ -2904,15 +2934,23 @@ function TProject.GetChapterText: TStringList;
           FACamposTexto[tbDestino]);
         if (SourceSlot < 0) or (DestinationSlot < 0) then
           Exit('');
-        if Entry.Associations.IsEmpty then
-          result := Entry.Texts[SourceSlot]
+        SrcText := LivePanelText(tbOrigem, SourceSlot);
+        DstText := LivePanelText(tbDestino, DestinationSlot);
+        AssocStr := Entry.Associations;
+        if IsCurrentEntry and Assigned(FAVersiculo[tbOrigem]) and
+           (FAVersiculo[tbOrigem].Modified or FAVersiculo[tbOrigem].XMLModified or
+            (Assigned(FAVersiculo[tbDestino]) and
+             (FAVersiculo[tbDestino].Modified or FAVersiculo[tbDestino].XMLModified))) then
+          AssocStr := FAVersiculo[tbOrigem].Pairs;
+        if AssocStr.IsEmpty then
+          result := SrcText
         else
         begin
           if InterlinearMode = imInterlinear then
           begin
             if not FVerseRenderBuffer.TryBuildInterlinearLine(
-                Entry.Texts[SourceSlot], Entry.Texts[DestinationSlot],
-                Entry.Associations,
+                SrcText, DstText,
+                AssocStr,
                 rimMySword,
                 result,
                 corruptionDetails) then
@@ -2920,7 +2958,7 @@ function TProject.GetChapterText: TStringList;
               // Chapter rendering is a secondary view and must never block
               // saving or correcting the selected Verse Pair. The rebuild
               // follows the same policy and skips corrupt canonical rows.
-              result := Entry.Texts[SourceSlot];
+              result := SrcText;
               DebugLn(Format('Ignoring invalid associations in chapter view ' +
                 '[%s]: %s', [Entry.ReferenceID,
                 corruptionDetails]));
@@ -2929,13 +2967,13 @@ function TProject.GetChapterText: TStringList;
           else if InterlinearMode = imIntralinear then
           begin
             if not FVerseRenderBuffer.TryBuildInterlinearLine(
-                Entry.Texts[SourceSlot], Entry.Texts[DestinationSlot],
-                Entry.Associations,
+                SrcText, DstText,
+                AssocStr,
                 rimTheWord,
                 result,
                 corruptionDetails) then
             begin
-              result := Entry.Texts[SourceSlot];
+              result := SrcText;
               DebugLn(Format('Ignoring invalid associations in chapter view ' +
                 '[%s]: %s', [Entry.ReferenceID,
                 corruptionDetails]));
@@ -3905,7 +3943,7 @@ begin
           if NewVerseText <> OldVerseText then
           begin
             case texto of
-              tbDestino: FieldLabel := 'Destination text';
+              tbDestino: FieldLabel := 'Work text';
               tbConsulta1: FieldLabel := 'Reference 1 text';
               tbConsulta2: FieldLabel := 'Reference 2 text';
             else
@@ -4741,7 +4779,7 @@ begin
   FAVersiculo[tbConsulta1].Text := '(KJF original) ' + destinationText;
   if FChangeLogSuppressDepth = 0 then
     LogProjectChange('Replace',
-      Format('Switched Destination and Reference 1 text at %s', [FormattedReference]));
+      Format('Switched Work and Reference 1 text at %s', [FormattedReference]));
 end;
 
 procedure TProject.AttachProjectVersePopupMenu(texto: TTipoTextoBiblico);
@@ -8335,7 +8373,7 @@ begin
     if UseInactiveDestination then
     begin
       if not Destination2Enabled then
-        raise Exception.Create('Destination 2 is not turned on in this project.');
+        raise Exception.Create('Work 2 is not turned on in this project.');
       { the same raw setting the Destination uses, in the Reference 1 place }
       Options.Properties := ReadInfo(PropInfoKeyForText(tbConsulta1));
       Options.Direction := GetTextDirection(tbConsulta1);
@@ -8680,7 +8718,7 @@ var
 begin
   case texto of
     tbOrigem: ScopeLabel := 'Source';
-    tbDestino: ScopeLabel := 'Destination';
+    tbDestino: ScopeLabel := 'Work';
     tbConsulta1: ScopeLabel := 'Reference 1';
     tbConsulta2: ScopeLabel := 'Reference 2';
   else
@@ -9229,7 +9267,7 @@ begin
   UpdateTree;
   if Result and (Res.CopiedCount > 0) then
     LogProjectChange('Import links',
-      Format('Copied links for %d verse(s) from %s (Destination %d -> Destination %d)',
+      Format('Copied links for %d verse(s) from %s (Work %d -> Work %d)',
         [Res.CopiedCount, ExtractFileName(Options.SourceProjectFile),
          Options.SourceSlot, Options.TargetSlot]));
 end;

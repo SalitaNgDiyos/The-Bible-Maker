@@ -236,16 +236,16 @@ resourcestring
   SChooseDictionary = 'Choose';
   SOpenDictionary = 'Please choose an unencrypted theWord dictionary module...';
   SSourceTab = 'Source';
-  SDestinationTab = 'Destination';
+  SDestinationTab = 'Work';
   SReference1Tab = 'Reference 1';
   SReference2Tab = 'Reference 2';
   SSourceTextScope = 'source';
-  SDestinationTextScope = 'destination';
+  SDestinationTextScope = 'work';
   SReference1TextScope = 'reference 1';
-  SDestination1TextScope = 'Destination 1';
-  SDestination2TextScope = 'Destination 2';
-  SDestination1Tab = 'Destination 1';
-  SDestination2Tab = 'Destination 2';
+  SDestination1TextScope = 'Work 1';
+  SDestination2TextScope = 'Work 2';
+  SDestination1Tab = 'Work 1';
+  SDestination2Tab = 'Work 2';
   SReference2TextScope = 'reference 2';
   SReplaceTextInProjectAction = 'Replace %s text in whole project';
   SClearTextInProjectAction = 'Clear %s text in whole project';
@@ -2307,7 +2307,7 @@ var
   begin
     case ATextType of
       tbOrigem: Result := 'Source';
-      tbDestino: Result := 'Destination';
+      tbDestino: Result := 'Work';
       tbConsulta1: Result := 'Reference 1';
       tbConsulta2: Result := 'Reference 2';
     else

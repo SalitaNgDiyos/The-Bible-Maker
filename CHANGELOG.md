@@ -6,7 +6,11 @@
 
 ## Version History
 
-### 0. Version 2.0.0.077 (2026-12-05) - Remove "Remove associations?" Warning Dialog on Verse Edit
+### 0. Version 2.0.0.078 (2026-12-05) - Real-Time Chapter Panel Updates From All 4 Verse Panels
+* **Real-Time Chapter Panel Sync (`Project.pas`, `chapterview.pas`, `formprincipal.pas`):** Added `LiveChapterRevision` and live current-verse substitution inside `TProject.GetChapterText` (reading live `FVerseMemo.Text` while typing in Edit Mode and live in-memory `FAVersiculo[...].Text`/`.Pairs` for Source, Destination, Reference 1, Reference 2, and Interlinear) driven by an 80ms debounced refresh from `TMainForm.VerseChanged`.
+* **In-App User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Updated Topic 17 through `v2.0.0.078`.
+
+### 0a. Version 2.0.0.077 (2026-12-05) - Remove "Remove associations?" Warning Dialog on Verse Edit
 * **Direct Verse Edit Save (`Project.pas`):** Removed the `Remove associations?` (`This edit will remove N associated text member(s). Continue?`) confirmation prompt when saving edits to Source or Destination text; edits now apply directly while still preserving all unaffected word associations.
 
 ### 0a. Version 2.0.0.076 (2026-12-04) - Fix Linux GTK2 Repaint Artifacts During Panel Bounce Swap
@@ -70,7 +74,7 @@
 * **Build fix (`VerseMemo.pas`):** Moved `uses unitskins, ui_style, performance_debug;` immediately after `implementation` before `type TVerseEditHistoryBucket` so Linux and Windows builds compile cleanly.
 
 ### 0a. Version 2.0.0.059 (2026-12-03) - Drag-and-Drop 4-Panel Rearrangement with Edit Panel Mode Toggle
-* **Edit Panel Mode & Drag-and-Drop Panel Swapping (`formprincipal.pas`):** Added a toggleable Edit Panel Mode (**View -> Rearrange Bible panels (drag & drop)** and a matching toolbar toggle button beside the Chapter Panel button). While enabled, high-contrast drag overlays appear on all 4 Bible panels (Source, Destination, Reference 1, Reference 2) so you can drag any panel onto another to swap their positions cleanly without interfering with normal word-clicking. Custom panel order is saved in `TheBibleMaker.ini` (`leiaute.panel_order`) across restarts and restored to default by **View -> Restore panel arrangement**.
+* **Edit Panel Mode & Drag-and-Drop Panel Swapping (`formprincipal.pas`):** Added a toggleable Edit Panel Mode (**View -> Rearrange Bible panels (drag & drop)** and a matching toolbar toggle button beside the Chapter Panel button). While enabled, high-contrast drag overlays appear on all 4 Bible panels (Source, Work, Reference 1, Reference 2) so you can drag any panel onto another to swap their positions cleanly without interfering with normal word-clicking. Custom panel order is saved in `TheBibleMaker.ini` (`leiaute.panel_order`) across restarts and restored to default by **View -> Restore panel arrangement**.
 
 ### 0a. Version 2.0.0.058 (2026-12-03) - Unlimited Edit Mode Undo/Redo (Even After Saving)
 * **Unlimited Edit Mode Undo/Redo (`VerseMemo.pas`, `theword_wysiwyg_editor_control.pas`):** Added unlimited per-verse, per-panel undo/redo history that persists across saves, editor close/reopen, and WYSIWYG/Raw mode switches. Added **Undo** and **Redo** buttons directly beside **Save** in the edit toolbar, wired to **Ctrl+Z** and **Ctrl+Y** (and **Ctrl+Shift+Z**) in both WYSIWYG and Raw modes.
@@ -83,6 +87,8 @@
 * **Main Help Menu (`formprincipal.pas`, `FormNewFeaturesGuide.pas`):** Moved the User Guide to the top of the main **Help** menu as **Help -> User Guide** (`Shift+F1`).
 
 ### 0a. Version 2.0.0.055 (2026-12-03) - Comprehensive User Guide Update (v1.0.0.71 - v2.0.0.055)
+- Added: `F9` keyboard shortcut to enable Edit Mode on the current Work panel.
+- Changed: Renamed all "Destination" UI text labels to "Work" (Work, Work 1, Work 2, Work text, Tagged work text) across panels, Chapter Panel tabs, menus, dialogs, and English localization.
 * **In-app User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Expanded the Shift+F1 User Guide from 14 to 18 topics with 4 new custom visual illustrations covering Dual Destinations & Linked Association Memory, all 6 Versification Profiles (KJV, LXX Rahlfs/Swete/Brenton Greek master, Catholic, Orthodox) & Brenton import guard, Direct GitHub Publishing / Scoped Commits / Auto-Commit on Verse Change / Startup Diff Check / Close Guard, Lossless USFM/USFX paragraph round-trips, Raw Edit on all 4 panels, Chapter Panel right-edge toggle, Change Log verse diffs, Safe Restore, and Association Memory self-heal.
 
 ### 0a. Version 2.0.0.054 (2026-12-03) - Fix v2.0.0.053 Build Errors
@@ -264,7 +270,7 @@
 
 ### 0a. Version 2.0.0.019 (2026-11-29) — Raw Edit Checkbox on All 4 Panels & Fix Docked Dictionary Popup Position
 
-* **All 4 Bible panels (`formprincipal.pas`):** Clicking the bottom **Edit** check box on any of the 4 Bible panels (Source, Destination, Reference 1, Reference 2) now opens the verse editor directly in **Raw** editing mode (while double-clicking continues to open Visual mode).
+* **All 4 Bible panels (`formprincipal.pas`):** Clicking the bottom **Edit** check box on any of the 4 Bible panels (Source, Work, Reference 1, Reference 2) now opens the verse editor directly in **Raw** editing mode (while double-clicking continues to open Visual mode).
 * **Docked dictionary popup position (`FormDictionaryPopup.pas`, `formprincipal.pas`):** Fixed right-edge (and left-edge) docked `TFrmDictionaryPopup` placement so it always docks cleanly flush against the main window edge (with workarea clamping) — stopped corrupted move-event offsets (`popup.dock.offset.*`) from drifting the docked position off-edge, added `ApplyWindowBounds` + GTK2 post-map re-application (`gtk_window_move`/`gtk_window_resize` and idle `QueueAsyncCall`) so X11/KWin/Mutter cannot misplace the popup when mapped, and updated `StateHeaderResize` to refresh either edge dock.
 
 ### 0a. Version 2.0.0.018 (2026-11-29) — Open Raw Editor from Destination Edit Checkbox
@@ -469,7 +475,7 @@
 ### 0a. Version 1.1.0.083 (2026-11-22) — Before/After Details in Project Change Log for Dictionaries & Raw Edits
 
 * **Detailed Settings & Dictionary Change Log Entries (`FormProjectProperties.pas`):** Changing default or per-module dictionaries now logs the exact action (`Replaced`, `Set`, or `Cleared`), dictionary filename in the summary, and full **Before** and **After** file paths in the details pane (plus Before/After values for project name, short titles, workflow settings, and fonts).
-* **Before/After Raw Data Diffs (`project_persistence.pas`):** Saving edits to raw verse texts (Source, Destination, Reference 1/2), associations, comments, status, or raw module properties now records both **Before** and **After** values in the Project Change Log details pane so every raw edit is auditable at a glance.
+* **Before/After Raw Data Diffs (`project_persistence.pas`):** Saving edits to raw verse texts (Source, Work, Reference 1/2), associations, comments, status, or raw module properties now records both **Before** and **After** values in the Project Change Log details pane so every raw edit is auditable at a glance.
 * Files: FormProjectProperties.pas, project_persistence.pas, unitabout.pas.
 
 ### 0a. Version 1.1.0.082 (2026-11-22) — Fix SQLite `database schema has changed` Crash on Older Projects
@@ -718,7 +724,7 @@
 
 ### 0z. Version 1.1.0.042 (2026-11-17) — Transparent Panel Bottom Bar
 
-* The bar at the bottom of each Bible panel (Source, Destination, Reference 1, Reference 2) no longer has its own background colour or top line: it takes the panel's colour, so only the panel name, status circles, Edit and Properties show.
+* The bar at the bottom of each Bible panel (Source, Work, Reference 1, Reference 2) no longer has its own background colour or top line: it takes the panel's colour, so only the panel name, status circles, Edit and Properties show.
 * Files: `verse_panel_strip.pas`.
 
 ### 0y. Version 1.1.0.041 (2026-11-17) — Classic Skin Always Light (Linux)

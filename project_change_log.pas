@@ -382,7 +382,7 @@ begin
   if FieldName = 'pare_texto_origem' then
     Result := 'Source text'
   else if FieldName = 'pare_texto_destino' then
-    Result := 'Destination text'
+    Result := 'Work text'
   else if FieldName = 'pare_texto_consulta1' then
     Result := 'Reference 1 text'
   else if FieldName = 'pare_texto_consulta2' then
@@ -401,7 +401,7 @@ function FriendlyTextSlotLabel(SlotChar: Char): string;
 begin
   case SlotChar of
     '0': Result := 'Source';
-    '1': Result := 'Destination';
+    '1': Result := 'Work';
     '2': Result := 'Reference 1';
     '3': Result := 'Reference 2';
   else
@@ -441,7 +441,7 @@ begin
   else if InfoKey = 'short.title.origem' then
     Result := 'Source short title'
   else if InfoKey = 'short.title.destino' then
-    Result := 'Destination short title'
+    Result := 'Work short title'
   else if InfoKey = 'short.title.referencia1' then
     Result := 'Reference 1 short title'
   else if InfoKey = 'short.title.referencia2' then
@@ -449,7 +449,7 @@ begin
   else if InfoKey = 'propriedades.origem' then
     Result := 'Source module properties'
   else if InfoKey = 'propriedades.destino' then
-    Result := 'Destination module properties'
+    Result := 'Work module properties'
   else if InfoKey = 'propriedades.referencia1' then
     Result := 'Reference 1 module properties'
   else if InfoKey = 'propriedades.referencia2' then

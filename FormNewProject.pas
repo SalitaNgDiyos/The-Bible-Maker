@@ -138,7 +138,7 @@ resourcestring
   SNewTranslationProjectName = 'New translation project';
   SChooseAName = 'Please choose a name for your project';
   SChooseAtLeastOneText = 'Please choose a source Bible text';
-  SChooseDestinationText = 'Please choose a destination Bible text for an association project';
+  SChooseDestinationText = 'Please choose a work Bible text for an association project';
   SChooseProjectFile = 'Please choose a .tbm project file';
   SProjectFileExtension = 'The project file must use the .tbm (or legacy .bib) extension';
   SProjectFileAlreadyExists = 'A project file already exists at this location';
@@ -184,8 +184,8 @@ resourcestring
   SScopeLabel = 'Scope';
   SVersificationLabel = 'OT Versification';
   SSourceTextLabel = 'Source text';
-  SDestinationTextLabelRequired = 'Destination text (required)';
-  SDestinationTextLabelOptional = 'Destination text (optional)';
+  SDestinationTextLabelRequired = 'Work text (required)';
+  SDestinationTextLabelOptional = 'Work text (optional)';
   SReference1TextLabel = 'Reference 1 text (optional)';
   SReference2TextLabel = 'Reference 2 text (optional)';
   SStrongDictionaryLabel = '%s Strong dictionary';

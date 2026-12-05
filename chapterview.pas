@@ -3546,7 +3546,7 @@ begin
 
   Snapshot := FProject.GetChapterSnapshot;
   Result := Assigned(Snapshot) and
-    (FRenderedChapterContentRevision = Snapshot.ContentRevision);
+    (FRenderedChapterContentRevision = FProject.LiveChapterRevision);
 end;
 
 function TChapterView.ChapterRenderIdentityMatches(
@@ -3578,7 +3578,7 @@ begin
   FRenderedChapterProject := FProject;
   FRenderedChapterBookID := FProject.BookID;
   FRenderedChapterChapter := FProject.Chapter;
-  FRenderedChapterContentRevision := Snapshot.ContentRevision;
+  FRenderedChapterContentRevision := FProject.LiveChapterRevision;
   FRenderedChapterTextType := GetTextType;
   FRenderedChapterParagraphMode := GetParagraphMode;
   FRenderedChapterInterlinearMode := GetInterlinearMode;

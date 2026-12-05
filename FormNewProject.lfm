@@ -40,7 +40,7 @@ object FrmNewProject: TFrmNewProject
       Width = 384
       EditLabel.Height = 15
       EditLabel.Width = 384
-      EditLabel.Caption = 'Destination'
+      EditLabel.Caption = 'Work'
       EditLabel.ParentColor = False
       ReadOnly = True
       TabOrder = 1
