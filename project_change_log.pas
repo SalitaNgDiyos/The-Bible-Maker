@@ -401,7 +401,7 @@ function FriendlyTextSlotLabel(SlotChar: Char): string;
 begin
   case SlotChar of
     '0': Result := 'Source';
-    '1': Result := 'Work';
+    '1': Result := 'Work Text';
     '2': Result := 'Reference 1';
     '3': Result := 'Reference 2';
   else

@@ -198,10 +198,10 @@ resourcestring
   SExportPropsRawTab = 'Raw (Edit)';
   SExportPropsPreviewHint = 'Actual preview of module properties (double-click to edit raw HTML tags)';
   SExportDestinationChoice = 'Export';
-  SExportDestination1 = 'Work 1';
-  SExportDestination2 = 'Work 2';
+  SExportDestination1 = 'Work Text 1';
+  SExportDestination2 = 'Work Text 2';
   SExportBothDestinations = 'Both';
-  SSaveDestinationModuleAs = 'Save Work %d module as...';
+  SSaveDestinationModuleAs = 'Save Work Text %d module as...';
 
 implementation
 

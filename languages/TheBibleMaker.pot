@@ -1607,7 +1607,7 @@ msgid "WYSIWYG editing"
 msgstr ""
 
 #: formprincipal.sdefaultversemodeeditinghint
-msgid "Open Work in the WYSIWYG editor when navigating to a verse"
+msgid "Open Work Text in the WYSIWYG editor when navigating to a verse"
 msgstr ""
 
 #: formprincipal.sdefaultversemodehint
@@ -1625,7 +1625,7 @@ msgstr ""
 
 #: formprincipal.sdestinationtext
 msgctxt "formprincipal.sdestinationtext"
-msgid "Work"
+msgid "Work Text"
 msgstr ""
 
 #: formprincipal.sdisablebothsyncdirections
@@ -1710,7 +1710,7 @@ msgid "&Contextual guide"
 msgstr ""
 
 #: formprincipal.sguidenoprojecttext
-msgid "Create or open a project. Association projects copy Strong's and morphology from Source to Work; translation projects let you write Work first."
+msgid "Create or open a project. Association projects copy Strong's and morphology from Source to Work Text; translation projects let you write Work Text first."
 msgstr ""
 
 #: formprincipal.sguidenoprojecttitle
@@ -1718,7 +1718,7 @@ msgid "Guide: start a project"
 msgstr ""
 
 #: formprincipal.sguidetranslationtext
-msgid "Double-click an empty area in Work (or press F9) to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Work has text, the guide will switch to association."
+msgid "Double-click an empty area in Work Text (or press F9) to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Work Text has text, the guide will switch to association."
 msgstr ""
 
 #: formprincipal.sguidetranslationtitle
@@ -2002,7 +2002,7 @@ msgstr ""
 
 #: formprincipal.spanellabeldestination
 msgctxt "formprincipal.spanellabeldestination"
-msgid "Work"
+msgid "Work Text"
 msgstr ""
 
 #: formprincipal.spanellabelreference1
@@ -2870,7 +2870,7 @@ msgstr ""
 
 #: formprojectproperties.sdestinationtab
 msgctxt "formprojectproperties.sdestinationtab"
-msgid "Work"
+msgid "Work Text"
 msgstr ""
 
 #: formprojectproperties.sdestinationtextscope
@@ -4832,7 +4832,7 @@ msgstr ""
 
 #: tfrmnewproject.editdestinationtext.editlabel.caption
 msgctxt "tfrmnewproject.editdestinationtext.editlabel.caption"
-msgid "Work"
+msgid "Work Text"
 msgstr ""
 
 #: tfrmnewproject.editprojectname.editlabel.caption

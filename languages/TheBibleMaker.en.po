@@ -1652,8 +1652,8 @@ msgid "WYSIWYG editing"
 msgstr "WYSIWYG editing"
 
 #: formprincipal.sdefaultversemodeeditinghint
-msgid "Open Work in the WYSIWYG editor when navigating to a verse"
-msgstr "Open Work in the WYSIWYG editor when navigating to a verse"
+msgid "Open Work Text in the WYSIWYG editor when navigating to a verse"
+msgstr "Open Work Text in the WYSIWYG editor when navigating to a verse"
 
 #: formprincipal.sdefaultversemodehint
 msgid "Choose how verses open by default"
@@ -1670,8 +1670,8 @@ msgstr "work"
 
 #: formprincipal.sdestinationtext
 msgctxt "formprincipal.sdestinationtext"
-msgid "Work"
-msgstr "Work"
+msgid "Work Text"
+msgstr "Work Text"
 
 #: formprincipal.sdisablebothsyncdirections
 msgid "Disable both"
@@ -1757,16 +1757,16 @@ msgid "&Contextual guide"
 msgstr "Guide mode"
 
 #: formprincipal.sguidenoprojecttext
-msgid "Create or open a project. Association projects copy Strong's and morphology from Source to Work; translation projects let you write Work first."
-msgstr "Create or open a project. Association projects copy Strong's and morphology from Source to Work; translation projects let you write Work first."
+msgid "Create or open a project. Association projects copy Strong's and morphology from Source to Work Text; translation projects let you write Work Text first."
+msgstr "Create or open a project. Association projects copy Strong's and morphology from Source to Work Text; translation projects let you write Work Text first."
 
 #: formprincipal.sguidenoprojecttitle
 msgid "Guide: start a project"
 msgstr "Guide: start a project"
 
 #: formprincipal.sguidetranslationtext
-msgid "Double-click an empty area in Work (or press F9) to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Work has text, the guide will switch to association."
-msgstr "Double-click an empty area in Work (or press F9) to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Work has text, the guide will switch to association."
+msgid "Double-click an empty area in Work Text (or press F9) to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Work Text has text, the guide will switch to association."
+msgstr "Double-click an empty area in Work Text (or press F9) to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Work Text has text, the guide will switch to association."
 
 #: formprincipal.sguidetranslationtitle
 msgid "Guide: translate the verse"
@@ -2054,8 +2054,8 @@ msgstr "Comments"
 
 #: formprincipal.spanellabeldestination
 msgctxt "formprincipal.spanellabeldestination"
-msgid "Work"
-msgstr "Work"
+msgid "Work Text"
+msgstr "Work Text"
 
 #: formprincipal.spanellabelreference1
 msgctxt "formprincipal.spanellabelreference1"
@@ -2979,8 +2979,8 @@ msgstr ""
 
 #: formprojectproperties.sdestinationtab
 msgctxt "formprojectproperties.sdestinationtab"
-msgid "Work"
-msgstr "Work"
+msgid "Work Text"
+msgstr "Work Text"
 
 #: formprojectproperties.sdestinationtextscope
 msgctxt "formprojectproperties.sdestinationtextscope"
@@ -5098,8 +5098,8 @@ msgstr ""
 #: tfrmnewproject.editdestinationtext.editlabel.caption
 #, fuzzy
 msgctxt "tfrmnewproject.editdestinationtext.editlabel.caption"
-msgid "Work"
-msgstr "Work"
+msgid "Work Text"
+msgstr "Work Text"
 
 #: tfrmnewproject.editprojectname.editlabel.caption
 #, fuzzy

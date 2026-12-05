@@ -40,7 +40,7 @@ resourcestring
   SScopeWholeBible = 'Whole Bible';
   SScopeUnknown = 'Unknown scope';
   STextSource = 'Source';
-  STextDestination = 'Work';
+  STextDestination = 'Work Text';
   STextReference1 = 'Reference 1';
   STextReference2 = 'Reference 2';
   SProjectNameRequired = 'Please choose a name for the project.';

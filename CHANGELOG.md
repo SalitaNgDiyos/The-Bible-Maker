@@ -6,6 +6,10 @@
 
 ## Version History
 
+### 0. Version 2.0.0.079 (2026-12-05) - Fix F9 Work Text Edit Mode Shortcut & Work Text Labels
+* **Fix F9 Shortcut (`formprincipal.pas`):** Registered `FActionEditWorkPanel` with `ActionList1`, attached a menu item to `MainMenu1`, and wired `KeyPreview` `FormKeyDown` so pressing `F9` reliably enables Edit Mode on the current Work Text panel on Linux GTK2 and Windows.
+* **Work Text Labels:** Updated `"Work"` UI text labels to `"Work Text"` (`Work Text`, `Work Text 1`, `Work Text 2`) across panels, Chapter Panel tabs, menus, dialogs, and English localization.
+
 ### 0. Version 2.0.0.078 (2026-12-05) - Real-Time Chapter Panel Updates From All 4 Verse Panels
 * **Real-Time Chapter Panel Sync (`Project.pas`, `chapterview.pas`, `formprincipal.pas`):** Added `LiveChapterRevision` and live current-verse substitution inside `TProject.GetChapterText` (reading live `FVerseMemo.Text` while typing in Edit Mode and live in-memory `FAVersiculo[...].Text`/`.Pairs` for Source, Destination, Reference 1, Reference 2, and Interlinear) driven by an 80ms debounced refresh from `TMainForm.VerseChanged`.
 * **In-App User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Updated Topic 17 through `v2.0.0.078`.
