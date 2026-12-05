@@ -508,7 +508,7 @@ begin
     end
     else
       SlotNum := Project.ActiveDestination;
-    RepoSummary := Format('Work %d (%s/%s)', [SlotNum, RepoOwner, Repo]);
+    RepoSummary := Format('Work Text %d (%s/%s)', [SlotNum, RepoOwner, Repo]);
   end
   else
     RepoSummary := RepoOwner + '/' + Repo;

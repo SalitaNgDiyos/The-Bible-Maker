@@ -8373,7 +8373,7 @@ begin
     if UseInactiveDestination then
     begin
       if not Destination2Enabled then
-        raise Exception.Create('Work 2 is not turned on in this project.');
+        raise Exception.Create('Work Text 2 is not turned on in this project.');
       { the same raw setting the Destination uses, in the Reference 1 place }
       Options.Properties := ReadInfo(PropInfoKeyForText(tbConsulta1));
       Options.Direction := GetTextDirection(tbConsulta1);
@@ -8718,7 +8718,7 @@ var
 begin
   case texto of
     tbOrigem: ScopeLabel := 'Source';
-    tbDestino: ScopeLabel := 'Work';
+    tbDestino: ScopeLabel := 'Work Text';
     tbConsulta1: ScopeLabel := 'Reference 1';
     tbConsulta2: ScopeLabel := 'Reference 2';
   else
@@ -9267,7 +9267,7 @@ begin
   UpdateTree;
   if Result and (Res.CopiedCount > 0) then
     LogProjectChange('Import links',
-      Format('Copied links for %d verse(s) from %s (Work %d -> Work %d)',
+      Format('Copied links for %d verse(s) from %s (Work Text %d -> Work Text %d)',
         [Res.CopiedCount, ExtractFileName(Options.SourceProjectFile),
          Options.SourceSlot, Options.TargetSlot]));
 end;

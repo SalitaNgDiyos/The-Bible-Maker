@@ -384,6 +384,7 @@ type
     FChapterPanelToolButton: TToolButton;
     FActionTogglePanelEditMode: TAction;
     FActionEditWorkPanel: TAction;
+    FEditWorkPanelMenuItem: TMenuItem;
     FPanelEditModeMenuItem: TMenuItem;
     FPanelEditModeToolButton: TToolButton;
     FPanelEditMode: Boolean;
@@ -613,6 +614,7 @@ type
     function GetPanelDisplayTitle(SlotId: Integer): string;
     procedure ActionTogglePanelEditModeExecute(Sender: TObject);
     procedure ActionEditWorkPanelExecute(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure SetPanelEditMode(AEnabled: Boolean);
     procedure EnsurePanelDragOverlays;
     procedure LayoutPanelDragOverlays;
@@ -704,7 +706,7 @@ resourcestring
                                                'Associations in other verses will not be changed.'#13#10#13#10 +
                                                'Continue?';
   SSourceText = 'Source';
-  SDestinationText = 'Work';
+  SDestinationText = 'Work Text';
   SReference1Text = 'Reference1';
   SReference2Text = 'Reference2';
   SInterlinearText = 'Interlinear';
@@ -717,7 +719,7 @@ resourcestring
   SDefaultVerseModeAssociation = 'Association';
   SDefaultVerseModeAssociationHint = 'Open each verse in association mode';
   SDefaultVerseModeEditing = 'WYSIWYG editing';
-  SDefaultVerseModeEditingHint = 'Open Work in the WYSIWYG editor when navigating to a verse';
+  SDefaultVerseModeEditingHint = 'Open Work Text in the WYSIWYG editor when navigating to a verse';
   SRegisterFileAssociationSuccess = 'Successfully registered file association for .tbm files';
   SRegisterFileAssociationFailure = 'Failed to register file association for .tbm files';
   SUnregisterFileAssociationSuccess = 'Successfully removed file association for .tbm files';
@@ -738,7 +740,7 @@ resourcestring
   SGuideModeHint = 'Show contextual guidance for the main workflow';
   SHideGuideButton = 'Hide guide';
   SGuideNoProjectTitle = 'Guide: start a project';
-  SGuideNoProjectText = 'Create or open a project. Association projects copy Strong''s and morphology from Source to Work; translation projects let you write Work first.';
+  SGuideNoProjectText = 'Create or open a project. Association projects copy Strong''s and morphology from Source to Work Text; translation projects let you write Work Text first.';
   SGuideAssociationTitle = 'Guide: associate words';
   SGuideAssociationNoSelectionText = 'Click a word in the source text to begin.';
   SGuideAssociationSelectedTitle = 'Guide: complete the association';
@@ -750,7 +752,7 @@ resourcestring
   SGuideAssociationExistingAddText = 'To add words to the association, hold Ctrl+Shift and select new words.';
   SGuideAssociationExistingRemoveText = 'To remove words from the association, press Ctrl+Shift and click the word.';
   SGuideTranslationTitle = 'Guide: translate the verse';
-  SGuideTranslationText = 'Double-click an empty area in Work (or press F9) to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Work has text, the guide will switch to association.';
+  SGuideTranslationText = 'Double-click an empty area in Work Text (or press F9) to write the translation. Use Save to apply or Cancel to discard; Esc also discards and closes. Once Work Text has text, the guide will switch to association.';
   SKeyboardShortcutsMenu = '&Keyboard shortcuts...';
   SKeyboardShortcutsHint = 'Show keyboard shortcuts';
   SKeyboardShortcutsTitle = 'Keyboard shortcuts';
@@ -806,12 +808,12 @@ resourcestring
   SResetLayoutMenu = '&Restore panel arrangement';
   SResetLayoutHint = 'Restore the default panel layout';
   SToggleChapterPanelMenu = 'Show &chapter panel';
-  SToggleChapterPanelHint = 'Show or hide the chapter panel (Source, Work, Reference)';
+  SToggleChapterPanelHint = 'Show or hide the chapter panel (Source, Work Text, Reference)';
   STogglePanelEditModeMenu = 'Rearrange Bible &panels (drag && drop)';
   STogglePanelEditModeHint = 'Toggle Edit Panel Mode to drag and drop Bible panels between the 4 positions';
-  SEditWorkPanelMenu = 'Edit current &Work panel';
-  SEditWorkPanelHint = 'Enable edit mode on the current Work panel (F9)';
-  SShortcutEditWorkPanel = 'Enable edit mode on the current Work panel';
+  SEditWorkPanelMenu = 'Edit current &Work Text panel';
+  SEditWorkPanelHint = 'Enable edit mode on the current Work Text panel (F9)';
+  SShortcutEditWorkPanel = 'Enable edit mode on the current Work Text panel';
   SProjectMenu = '&Project';
   SEditMenu = '&Edit';
   SNavigationMenu = '&Navigation';
@@ -824,7 +826,7 @@ resourcestring
   SCloseProjectMenu = '&Close';
   SProjectSettingsMenu = 'Project &settings...';
   SExportProjectMenu = '&Export project...';
-  SExportReferenceNotSupported = 'Reference texts cannot be exported as a Bible module. Right-click the Source or Work panel instead.';
+  SExportReferenceNotSupported = 'Reference texts cannot be exported as a Bible module. Right-click the Source or Work Text panel instead.';
   SCreatePatchMenu = 'Create &patch...';
   SApplyPatchMenu = '&Apply patch...';
   SMaintenanceMenu = '&Maintenance';
@@ -889,13 +891,13 @@ resourcestring
   SAIConfigurationPendingText = 'Configure AI for this project before using AI suggestions.';
   SConfigureAIButton = 'Configure AI...';
   SPanelLabelSource = 'Source';
-  SPanelLabelDestination = 'Work';
+  SPanelLabelDestination = 'Work Text';
   SPanelLabelReference1 = 'Reference 1';
-  SPanelLabelDestination1 = 'Work 1';
-  SPanelLabelDestination2 = 'Work 2';
-  SPanelLabelDestination1Idle = 'Work 1 (F6 to work on it)';
-  SPanelLabelDestination2Idle = 'Work 2 (F6 to work on it)';
-  SDest2EnableCaption = 'Use Reference 1 as &Work 2';
+  SPanelLabelDestination1 = 'Work Text 1';
+  SPanelLabelDestination2 = 'Work Text 2';
+  SPanelLabelDestination1Idle = 'Work Text 1 (F6 to work on it)';
+  SPanelLabelDestination2Idle = 'Work Text 2 (F6 to work on it)';
+  SDest2EnableCaption = 'Use Reference 1 as &Work Text 2';
   SConvertToLXXMenu = 'Convert to &LXX, Catholic or Orthodox verses...';
   SConvertToLXXTitle = 'Convert verse layout';
   SConvertToLXXChoose = 'Which Old Testament verse layout should the converted copy follow?' + LineEnding + LineEnding +
@@ -920,18 +922,18 @@ resourcestring
   SImportLinksSummaryFmt =
     'Copied links for %d verse(s) (%d exact match, %d flagged for review).' +
     LineEnding + 'Skipped: %d already linked, %d empty source, %d unmatched, %d failed.';
-  SDest2SwitchTo2Caption = 'Switch to Work &2';
-  SDest2SwitchTo1Caption = 'Switch to Work &1';
-  SDest2Title = 'Work 2';
-  SDest2EnableConfirm = 'The Reference 1 Bible becomes Work 2, with its own word links, ' +
+  SDest2SwitchTo2Caption = 'Switch to Work Text &2';
+  SDest2SwitchTo1Caption = 'Switch to Work Text &1';
+  SDest2Title = 'Work Text 2';
+  SDest2EnableConfirm = 'The Reference 1 Bible becomes Work Text 2, with its own word links, ' +
     'verse status and export settings. Its current text is kept as the starting text.'#13#10#13#10 +
     'The project is saved and reopened. Continue?';
-  SDest2DisableConfirm = 'Work 2 goes back to being Reference 1. Its text, word links and ' +
+  SDest2DisableConfirm = 'Work Text 2 goes back to being Reference 1. Its text, word links and ' +
     'status stay in the project, so turning it on again brings them back.'#13#10#13#10 +
     'The project is saved and reopened. Continue?';
-  SDest2SwitchFailed = 'Could not change the Work panel:'#13#10'%s';
-  SDest2Switching = 'Switching Work panel...';
-  SShortcutSwitchDestination = 'Switch between Work 1 and Work 2 (when Reference 1 is used as Work 2)';
+  SDest2SwitchFailed = 'Could not change the Work Text panel:'#13#10'%s';
+  SDest2Switching = 'Switching Work Text panel...';
+  SShortcutSwitchDestination = 'Switch between Work Text 1 and Work Text 2 (when Reference 1 is used as Work Text 2)';
   SPanelLabelReference2 = 'Reference 2';
   SPanelLabelComments = 'Editorial comments';
   STreeLegendTitle = 'Tree legend';
@@ -3094,6 +3096,15 @@ begin
   if not CurrentProject.IsVerseEditorActive(tbDestino) then
     CurrentProject.EditVerse(tbDestino, True);
   UpdateVersePanelStrips;
+end;
+
+procedure TMainForm.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if (Key = VK_F9) and (Shift = []) then
+  begin
+    ActionEditWorkPanelExecute(Self);
+    Key := 0;
+  end;
 end;
 
 procedure TMainForm.PanelOverlayDragOver(Sender, Source: TObject; X, Y: Integer;
@@ -6385,7 +6396,7 @@ begin
       Request := TBookImportRequest(Requests[Index]);
       case TTipoTextoBiblico(Request.TextIndex) of
         tbOrigem: BookTextLabel := 'Source';
-        tbDestino: BookTextLabel := 'Work';
+        tbDestino: BookTextLabel := 'Work Text';
         tbConsulta1: BookTextLabel := 'Reference 1';
         tbConsulta2: BookTextLabel := 'Reference 2';
       else
@@ -7075,10 +7086,15 @@ begin
   LoadSavedPanelOrder;
 
   FActionEditWorkPanel := TAction.Create(ActionList1);
+  FActionEditWorkPanel.ActionList := ActionList1;
   FActionEditWorkPanel.Caption := SEditWorkPanelMenu;
   FActionEditWorkPanel.Hint := SEditWorkPanelHint;
   FActionEditWorkPanel.ShortCut := ShortCut(VK_F9, []);
   FActionEditWorkPanel.OnExecute := @ActionEditWorkPanelExecute;
+  FEditWorkPanelMenuItem := TMenuItem.Create(MainMenu1);
+  FEditWorkPanelMenuItem.Action := FActionEditWorkPanel;
+  MenuItem5.Add(FEditWorkPanelMenuItem);
+  OnKeyDown := @FormKeyDown;
 
   ActionGuideMode := TAction.Create(ActionList1);
   ActionGuideMode.Caption := SGuideModeMenu;
@@ -7588,9 +7604,9 @@ begin
     BookName := '';
 
   if CurrentProject.Destination2Enabled then
-    DestLabel := Format('Work %d', [CurrentProject.ActiveDestination])
+    DestLabel := Format('Work Text %d', [CurrentProject.ActiveDestination])
   else
-    DestLabel := 'Work';
+    DestLabel := 'Work Text';
 
   Link := LoadGitHubProjectLink(CurrentProject);
   Tok := ResolveGitHubToken(opts, SourceLbl);
@@ -7664,7 +7680,7 @@ begin
 
   ThemedMessageDlg('Commit Work Text to GitHub',
     Format('Committed %s successfully!' + LineEnding + LineEnding +
-      'Work: %s' + LineEnding +
+      'Work Text: %s' + LineEnding +
       'Repository: %s/%s (%s)' + LineEnding +
       'Verses exported: %d (%d line(s) changed)' + LineEnding +
       'Commit: %s',

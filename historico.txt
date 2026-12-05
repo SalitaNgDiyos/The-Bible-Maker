@@ -3,6 +3,10 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.079 (64-bit Edition) - 2026-12-05
+- Fixed: F9 keyboard shortcut for enabling Edit Mode on the current Work Text panel now fires reliably on Linux GTK2 and Windows.
+- Changed: Updated "Work" UI text labels to "Work Text" (Work Text, Work Text 1, Work Text 2) across panels, Chapter Panel tabs, menus, dialogs, and English localization.
+
 Version 2.0.0.078 (64-bit Edition) - 2026-12-05
 - Added: Real-time Chapter Panel updates reflecting live edits, typing, and word associations across all 4 verse panels (Project.pas, chapterview.pas, formprincipal.pas).
 - Added: F9 keyboard shortcut to enable Edit Mode on the current Work panel.

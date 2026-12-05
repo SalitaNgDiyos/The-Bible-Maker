@@ -354,8 +354,8 @@ begin
   FComboDestSlot := TComboBox.Create(Self);
   FComboDestSlot.Parent := FGrpRepo;
   FComboDestSlot.Style := csDropDownList;
-  FComboDestSlot.Items.Add('Work 1');
-  FComboDestSlot.Items.Add('Work 2');
+  FComboDestSlot.Items.Add('Work Text 1');
+  FComboDestSlot.Items.Add('Work Text 2');
   FComboDestSlot.ItemIndex := 0;
   FComboDestSlot.OnChange := @DestSlotChangeHandler;
 
@@ -834,12 +834,12 @@ begin
   if Assigned(FProject) and FProject.Destination2Enabled then
   begin
     if Assigned(FComboDestSlot) and (FComboDestSlot.ItemIndex = 1) then
-      Result := 'Work 2'
+      Result := 'Work Text 2'
     else
-      Result := 'Work 1';
+      Result := 'Work Text 1';
   end
   else
-    Result := 'Work';
+    Result := 'Work Text';
 end;
 
 procedure TGitHubPublishForm.DestSlotChangeHandler(Sender: TObject);
@@ -890,8 +890,8 @@ var
 begin
   if Assigned(FProject) and FProject.Destination2Enabled and Assigned(FComboDestSlot) then
   begin
-    FComboDestSlot.Items[0] := 'Work 1' + IfThen(FProject.ActiveDestination = 1, ' (Active)', '');
-    FComboDestSlot.Items[1] := 'Work 2' + IfThen(FProject.ActiveDestination = 2, ' (Active)', '');
+    FComboDestSlot.Items[0] := 'Work Text 1' + IfThen(FProject.ActiveDestination = 1, ' (Active)', '');
+    FComboDestSlot.Items[1] := 'Work Text 2' + IfThen(FProject.ActiveDestination = 2, ' (Active)', '');
     if FProject.ActiveDestination = 2 then
       FComboDestSlot.ItemIndex := 1
     else
@@ -1615,7 +1615,7 @@ begin
     BranchLabel := 'default branch';
 
   if Assigned(FProject) and FProject.Destination2Enabled then
-    DestLabel := Format('Work %d  |  ', [FProject.ActiveDestination])
+    DestLabel := Format('Work Text %d  |  ', [FProject.ActiveDestination])
   else
     DestLabel := '';
 
