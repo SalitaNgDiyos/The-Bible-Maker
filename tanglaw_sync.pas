@@ -76,8 +76,12 @@ begin
 end;
 {$ELSE}
 function CurrentUnixMs: Int64;
+var
+  Tv: TTimeVal;
 begin
-  Result := DateTimeToUnix(Now, False) * 1000 + MilliSecondOf(Now);
+  FillChar(Tv, SizeOf(Tv), 0);
+  fpGetTimeOfDay(@Tv, nil);
+  Result := Int64(Tv.tv_sec) * 1000 + Int64(Tv.tv_usec div 1000);
 end;
 {$ENDIF}
 
@@ -283,15 +287,18 @@ begin
       if (Pid <= 0) or (Pid = Integer(fpGetPid)) then
         Continue;
       Comm := LowerCase(Trim(ReadSmallFile('/proc/' + SR.Name + '/comm')));
+      if (Pos('ibiblia', Comm) > 0) or (Pos('thebiblemaker', Comm) > 0) then
+        Continue;
       if (Pos('timotheos', Comm) = 0) and (Pos('tanglaw', Comm) = 0) then
       begin
-        Cmd := ReadSmallFile('/proc/' + SR.Name + '/cmdline');
-        Exe := LowerCase(ExtractFileName(Copy(Cmd, 1, Pos(#0, Cmd + #0) - 1)));
-        if (Pos('timotheos', Exe) = 0) and (Pos('tanglaw', Exe) = 0) then
+        Cmd := LowerCase(StringReplace(ReadSmallFile('/proc/' + SR.Name + '/cmdline'), #0, ' ', [rfReplaceAll]));
+        if (Pos('ibiblia', Cmd) > 0) or (Pos('thebiblemaker', Cmd) > 0) then
+          Continue;
+        Exe := ExtractFileName(Copy(Cmd, 1, Pos(' ', Cmd + ' ') - 1));
+        if (Pos('timotheos', Exe) = 0) and (Pos('tanglaw', Exe) = 0) and
+           (Pos('timotheos', Cmd) = 0) and (Pos('tanglaw', Cmd) = 0) then
           Continue;
       end;
-      if Pos('ibiblia', Comm) > 0 then
-        Continue;
       Result := PtrUInt(Pid);
       Break;
     until FindNext(SR) <> 0;
@@ -376,7 +383,7 @@ procedure GetTanglawUserDataDirs(Dirs: TStrings);
 var
   Home, DataHome, ConfigHome, Base, Exe, ExeDir, Name: string;
   Pid: PtrUInt;
-  Names: array[0..4] of string;
+  Names: array[0..6] of string;
   Bases: array[0..3] of string;
   i, j: Integer;
 
@@ -421,8 +428,10 @@ begin
   Names[0] := 'org.timotheos.bible';
   Names[1] := 'Timotheos';
   Names[2] := 'timotheos';
-  Names[3] := 'Tanglaw Bible';
-  Names[4] := 'tanglaw-bible';
+  Names[3] := 'Timotheos Study Bible';
+  Names[4] := 'timotheos-study-bible';
+  Names[5] := 'Tanglaw Bible';
+  Names[6] := 'tanglaw-bible';
   Bases[0] := DataHome;
   Bases[1] := ConfigHome;
   Bases[2] := Home + '.var/app/org.timotheos.bible/data';
@@ -832,8 +841,8 @@ begin
         TsMatch := TsRegex.Match(Json);
         if TsMatch.Success then
           Score := StrToInt64Def(TsMatch.Groups[1].Value, 0);
-        if Score <= 0 then
-          Score := FileAge(OutPath);
+        if (Score <= 0) or (Score > CurrentUnixMs + 60000) then
+          Score := Int64(FileAge(OutPath)) * 1000;
 
         CandBookName := '';
         NameMatch := NameRegex.Match(Json);
