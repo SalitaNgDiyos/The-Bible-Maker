@@ -6,6 +6,9 @@
 
 ## Version History
 
+### 0. Version 2.0.0.081 (2026-12-07) - Fix Timotheos Bidirectional Verse Synchronization on Linux
+* **Fix Timotheos Sync (`tanglaw_sync.pas`):** Fixed `CurrentUnixMs` on Linux to return true UTC epoch milliseconds via `fpGetTimeOfDay` (matching Node.js `Date.now()` instead of local-time `DateTimeToUnix`, which wrote future-dated timestamps that blocked Timotheos -> TBM sync across multi-folder setups), clamped leftover future-dated `ibiblia-sync-out.json` timestamps, broadened `/proc` process detection to full `cmdline`, and added `Timotheos Study Bible` candidate folders.
+
 ### 0. Version 2.0.0.080 (2026-12-05) - Fix Exporting Over Existing USFM / USFX Modules
 * **Fix USFM/USFX Overwrite Export (`project_exporter.pas`):** Added `ExportPublishModeForFile` so replacing an existing `.usfm`, `.sfm`, `.usfx`, `.xml`, or USFM `.zip` file uses text/file replacement instead of `epSQLiteModule`, fixing the `file is not a database (SQLite 26)` error.
 

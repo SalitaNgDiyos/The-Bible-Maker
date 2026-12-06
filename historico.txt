@@ -3,6 +3,9 @@ Independent offshoot originally derived from iBiblia by Rúbio R. C. Terra.
 Not an official continuation of upstream iBiblia (rubiot/ibiblia).
 Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker
 
+Version 2.0.0.081 (64-bit Edition) - 2026-12-07
+- Fixed: Timotheos bidirectional verse synchronization on Linux (UTC timestamp fix via fpGetTimeOfDay, future-timestamp guard, and full /proc cmdline detection).
+
 Version 2.0.0.080 (64-bit Edition) - 2026-12-05
 - Fixed: Exporting over an existing USFM (.usfm/.sfm), USFX (.usfx/.xml), or USFM ZIP module no longer fails with "file is not a database (SQLite 26)".
 
