@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.082 (64-bit Edition) - 2026-12-07' + LineEnding +
+  '- Non-destructive Timotheos word-correction .ibpatch import: Apply patch now detects word-correction patches, updates only the target word(s) in Destination 1, appends the correction note to existing verse comments, and leaves Source text, word associations, and verse status untouched.' + LineEnding +
   'Version 2.0.0.081 (64-bit Edition) - 2026-12-07' + LineEnding +
   '- Fixed: Timotheos bidirectional verse synchronization on Linux (tanglaw_sync.pas now uses UTC fpGetTimeOfDay for CurrentUnixMs instead of local-time DateTimeToUnix, clamps leftover future-dated sync timestamps, inspects full /proc cmdline for Electron Timotheos processes, and includes Timotheos Study Bible data folders).' + LineEnding + LineEnding +
   'Version 2.0.0.080 (64-bit Edition) - 2026-12-05' + LineEnding +

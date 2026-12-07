@@ -27,6 +27,8 @@ type
     procedure SelectedModeAppliesOnlyChosenVerse;
     procedure MissingReferencesDoNotCountAsApplied;
     procedure ProjectRejectsEmptySelectionBeforePersistence;
+    procedure WordCorrectionPatchPreservesSourcePairsAndStatus;
+    procedure WordCorrectionPatchLeavesDestinationUntouchedWhenTargetNotFound;
   end;
 
 implementation
@@ -154,6 +156,57 @@ begin
   finally
     Indexes.Free;
     EmptyProject.Free;
+  end;
+end;
+
+procedure TProjectPatchApplierTests.WordCorrectionPatchPreservesSourcePairsAndStatus;
+var
+  CorrPatch: TPatchFile;
+  NoteText: string;
+begin
+  NoteText :=
+    'Bible: AMB' + #10 +
+    'Verse: Gen 1:1' + #10 +
+    'Target word(s): destination' + #10 +
+    'New word(s): revised' + #10 +
+    'Reason: clearer wording';
+  CorrPatch := TPatchFile.Create;
+  try
+    CorrPatch.Add('1,1,1', 'plain phone text', 'plain phone revised', '', NoteText, 0);
+    AssertEquals(1, FApplier.ApplyPatch(CorrPatch, psmAll, nil));
+    AssertTrue(FPersistence.LocateReference('1,1,1'));
+    AssertEquals('source', FPersistence.CurrentFieldAsString('pare_texto_origem'));
+    AssertEquals('revised', FPersistence.CurrentFieldAsString('pare_texto_destino'));
+    AssertEquals('pairs', FPersistence.CurrentFieldAsString('pare_pares'));
+    AssertEquals(2, FPersistence.CurrentFieldAsInteger('pare_situacao'));
+    AssertTrue(Pos('comments', FPersistence.CurrentFieldAsString('pare_comentarios')) = 1);
+    AssertTrue(Pos('Reason: clearer wording', FPersistence.CurrentFieldAsString('pare_comentarios')) > 0);
+  finally
+    CorrPatch.Free;
+  end;
+end;
+
+procedure TProjectPatchApplierTests.WordCorrectionPatchLeavesDestinationUntouchedWhenTargetNotFound;
+var
+  CorrPatch: TPatchFile;
+  NoteText: string;
+begin
+  NoteText :=
+    'Target word(s): nonexistent' + #10 +
+    'New word(s): replacement' + #10 +
+    'Reason: test missing word';
+  CorrPatch := TPatchFile.Create;
+  try
+    CorrPatch.Add('1,1,2', 'plain phone text', 'plain phone replacement', '', NoteText, 0);
+    AssertEquals(1, FApplier.ApplyPatch(CorrPatch, psmAll, nil));
+    AssertTrue(FPersistence.LocateReference('1,1,2'));
+    AssertEquals('source', FPersistence.CurrentFieldAsString('pare_texto_origem'));
+    AssertEquals('destination', FPersistence.CurrentFieldAsString('pare_texto_destino'));
+    AssertEquals('pairs', FPersistence.CurrentFieldAsString('pare_pares'));
+    AssertEquals(2, FPersistence.CurrentFieldAsInteger('pare_situacao'));
+    AssertTrue(Pos('Reason: test missing word', FPersistence.CurrentFieldAsString('pare_comentarios')) > 0);
+  finally
+    CorrPatch.Free;
   end;
 end;
 

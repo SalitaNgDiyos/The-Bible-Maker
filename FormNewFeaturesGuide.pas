@@ -171,7 +171,12 @@ const
     'TIMOTHEOS (TANGLAW)' + LineEnding +
     'Tools > Synchronization with Timotheos (Tanglaw) sends the verse you are on to ' +
     'Timotheos, and follows it when you move there. The books are matched by name, so ' +
-    'the Apocrypha books work too.',
+    'the Apocrypha books work too.' + LineEnding + LineEnding +
+    'WORD-CORRECTION PATCHES FROM TIMOTHEOS (v2.0.0.082)' + LineEnding +
+    'Applying a word-correction .ibpatch sent from Timotheos updates only the target ' +
+    'word(s) in Destination 1 and appends the correction note to the verse comments. ' +
+    'Your Source text (e.g. Greek), word associations, verse status, and existing ' +
+    'comments remain untouched.',
     // 10
     'VISUAL WYSIWYG & RAW ONT EDITOR (1.1.0.0)' + LineEnding + LineEnding +
     'Write and format verses visually with titles, added words (<FI>...<Fi>), Words of ' +
