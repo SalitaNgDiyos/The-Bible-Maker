@@ -99,7 +99,11 @@ begin
 
   Lines := TStringList.Create;
   try
-    Lines.Text := StringReplace(Comments, #13#10, #10, [rfReplaceAll]);
+    Lines.Text := StringReplace(
+      StringReplace(
+        StringReplace(Comments, '<crlf/>', #10, [rfReplaceAll]),
+        '<lf/>', #10, [rfReplaceAll]),
+      #13#10, #10, [rfReplaceAll]);
     for I := 0 to Lines.Count - 1 do
     begin
       Line := Trim(Lines[I]);
@@ -146,14 +150,19 @@ end;
 
 class function TProjectPatchApplier.MergeCorrectionComments(
   const ExistingComments, PatchComments: string): string;
+var
+  NormalizedPatch: string;
 begin
-  if Trim(PatchComments) = '' then
+  NormalizedPatch := StringReplace(
+    StringReplace(PatchComments, '<crlf/>', sLineBreak, [rfReplaceAll]),
+    '<lf/>', sLineBreak, [rfReplaceAll]);
+  if Trim(NormalizedPatch) = '' then
     Exit(ExistingComments);
   if Trim(ExistingComments) = '' then
-    Exit(PatchComments);
-  if Pos(PatchComments, ExistingComments) > 0 then
+    Exit(NormalizedPatch);
+  if Pos(NormalizedPatch, ExistingComments) > 0 then
     Exit(ExistingComments);
-  Result := ExistingComments + sLineBreak + '---' + sLineBreak + PatchComments;
+  Result := ExistingComments + sLineBreak + '---' + sLineBreak + NormalizedPatch;
 end;
 
 procedure TProjectPatchApplier.ApplyPatchEntry(Patch: TPatchFile; Index: Integer);

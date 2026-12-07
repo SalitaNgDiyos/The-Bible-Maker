@@ -1,3 +1,6 @@
+Version 2.0.0.083 - 2026-12-07
+- Fixed <lf/>/<crlf/> handling in Timotheos word-correction patch detection.
+
 Version 2.0.0.082 - 2026-12-07
 - Non-destructive Timotheos word-correction .ibpatch import (preserves Source text, word associations, status, and existing comments).
 
