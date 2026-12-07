@@ -7,7 +7,7 @@ interface
 uses
   ui_style, Classes, SysUtils, LResources, Forms, Controls, Graphics, Dialogs, StdCtrls,
   ComCtrls, ExtCtrls, BibleTreeView, PatchFile, Verse, Project, CommentsView,
-  ONTTokenizer;
+  ONTTokenizer, project_patch_applier;
 
 type
 
@@ -181,6 +181,8 @@ begin
 end;
 
 procedure TFrmApplyPatch.TabControlPreviewChange(Sender: TObject);
+var
+  TargetWords, NewWords: string;
 
   procedure SetLabelColor(lbl: TLabel; isEqual: boolean);
   begin
@@ -208,11 +210,28 @@ begin
     0: LoadControlsFromPatch;
     1: LoadControlsFromProject;
   end;
-  SetLabelColor(LabelSrcText,      CurrentProject.GetVerseText(FPatch.Reference[FIndex], tbOrigem ) = FPatch.SourceText[FIndex]);
-  SetLabelColor(LabelDstText,      CurrentProject.GetVerseText(FPatch.Reference[FIndex], tbDestino) = FPatch.DestinationText[FIndex]);
-  SetLabelColor(LabelAssociations, CurrentProject.GetPairs           (FPatch.Reference[FIndex]           ) = FPatch.Pairs[FIndex]);
-  SetLabelColor(LabelComments,     CurrentProject.GetComments        (FPatch.Reference[FIndex]           ) = FPatch.Comments[FIndex]);
-  SetLabelColor(LabelStatus,       IntToStr(CurrentProject.GetStatus(FPatch.Reference[FIndex])           ) = FPatch.Status[FIndex]);
+  if TProjectPatchApplier.IsWordCorrectionPatch(FPatch.Comments[FIndex], TargetWords, NewWords) then
+  begin
+    SetLabelColor(LabelSrcText, True);
+    SetLabelColor(LabelDstText,
+      CurrentProject.GetVerseText(FPatch.Reference[FIndex], tbDestino) =
+      TProjectPatchApplier.ApplyWordCorrectionText(
+        CurrentProject.GetVerseText(FPatch.Reference[FIndex], tbDestino), TargetWords, NewWords));
+    SetLabelColor(LabelAssociations, True);
+    SetLabelColor(LabelComments,
+      CurrentProject.GetComments(FPatch.Reference[FIndex]) =
+      TProjectPatchApplier.MergeCorrectionComments(
+        CurrentProject.GetComments(FPatch.Reference[FIndex]), FPatch.Comments[FIndex]));
+    SetLabelColor(LabelStatus, True);
+  end
+  else
+  begin
+    SetLabelColor(LabelSrcText,      CurrentProject.GetVerseText(FPatch.Reference[FIndex], tbOrigem ) = FPatch.SourceText[FIndex]);
+    SetLabelColor(LabelDstText,      CurrentProject.GetVerseText(FPatch.Reference[FIndex], tbDestino) = FPatch.DestinationText[FIndex]);
+    SetLabelColor(LabelAssociations, CurrentProject.GetPairs           (FPatch.Reference[FIndex]           ) = FPatch.Pairs[FIndex]);
+    SetLabelColor(LabelComments,     CurrentProject.GetComments        (FPatch.Reference[FIndex]           ) = FPatch.Comments[FIndex]);
+    SetLabelColor(LabelStatus,       IntToStr(CurrentProject.GetStatus(FPatch.Reference[FIndex])           ) = FPatch.Status[FIndex]);
+  end;
 end;
 
 procedure TFrmApplyPatch.OnVerseChange(index: integer);
@@ -226,11 +245,25 @@ begin
 end;
 
 procedure TFrmApplyPatch.LoadControlsFromPatch;
+var
+  TargetWords, NewWords: string;
 begin
-  FSrcVerse.Text := FPatch.SourceText[FIndex];
-  FDstVerse.Text := FPatch.DestinationText[FIndex];
-  FSrcVerse.Pairs := FPatch.Pairs[FIndex];
-  FActualCommentsMemo.SetCommentsText(FPatch.Comments[FIndex]);
+  if TProjectPatchApplier.IsWordCorrectionPatch(FPatch.Comments[FIndex], TargetWords, NewWords) then
+  begin
+    FSrcVerse.Text := CurrentProject.GetVerseText(FPatch.Reference[FIndex], tbOrigem);
+    FDstVerse.Text := TProjectPatchApplier.ApplyWordCorrectionText(
+      CurrentProject.GetVerseText(FPatch.Reference[FIndex], tbDestino), TargetWords, NewWords);
+    FSrcVerse.Pairs := CurrentProject.GetPairs(FPatch.Reference[FIndex]);
+    FActualCommentsMemo.SetCommentsText(TProjectPatchApplier.MergeCorrectionComments(
+      CurrentProject.GetComments(FPatch.Reference[FIndex]), FPatch.Comments[FIndex]));
+  end
+  else
+  begin
+    FSrcVerse.Text := FPatch.SourceText[FIndex];
+    FDstVerse.Text := FPatch.DestinationText[FIndex];
+    FSrcVerse.Pairs := FPatch.Pairs[FIndex];
+    FActualCommentsMemo.SetCommentsText(FPatch.Comments[FIndex]);
+  end;
 end;
 
 procedure TFrmApplyPatch.LoadControlsFromProject;
