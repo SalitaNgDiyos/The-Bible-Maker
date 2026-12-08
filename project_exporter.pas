@@ -127,6 +127,9 @@ type
   public
     class procedure WriteTheWordBible(Verses: TStringList; const FileName,
       Properties: string; Direction: TTextDirection); static;
+    { USFM in an LXX / Catholic project's own versification }
+    procedure WritePublishedUSFM(RowLines, RowRefs: TStringList;
+      const FileName, FinalFileName, Properties: string; ZipOnly: Boolean);
     { e-Sword (.bblx/.bbli), USFM 3.0 (.usfm/.sfm, with a per-book folder, or a
       .zip of per-book files) or USFX (.usfx) by extension }
     { ExtraVerses / ExtraRefIDs: apocrypha lines ("b,c,v", book 67+), written
@@ -539,6 +542,91 @@ begin
   Result := (CommaPos > 1) and (StrToIntDef(Copy(ReferenceID, 1, CommaPos - 1), 0) >= 67);
 end;
 
+{ USFM in the project's published versification: the books in the layout's
+  order (file numbers follow it; books outside the layout come after, by
+  number), each book's chapters and rows as the project holds them, and the
+  printed verse numbers (Gen 31:50a stays \v 50a). }
+procedure TProjectExporter.WritePublishedUSFM(RowLines, RowRefs: TStringList;
+  const FileName, FinalFileName, Properties: string; ZipOnly: Boolean);
+var
+  FileNo: array[0..87] of Integer;
+  Keys, Verses, Refs, Labels, Names, Numbers: TStringList;
+  B, C, V, I, Row, Count, Idx, No: Integer;
+  Parts: TStringArray;
+begin
+  for B := 0 to 87 do
+    FileNo[B] := 0;
+  Count := ProfileBookCount(FVersification);
+  for B := 1 to 87 do
+  begin
+    Idx := ProfileBookOrderIndex(FVersification, B);
+    if Idx >= 0 then
+      FileNo[B] := Idx + 1;
+  end;
+  for B := 1 to 87 do
+    if FileNo[B] = 0 then
+    begin
+      Inc(Count);
+      FileNo[B] := Count;
+    end;
+
+  Keys := TStringList.Create;
+  Verses := TStringList.Create;
+  Refs := TStringList.Create;
+  Labels := TStringList.Create;
+  Names := TStringList.Create;
+  Numbers := TStringList.Create;
+  try
+    for I := 0 to Min(RowLines.Count, RowRefs.Count) - 1 do
+    begin
+      if Trim(RowLines[I]) = '' then
+        Continue;
+      Parts := RowRefs[I].Split(',');
+      if Length(Parts) <> 3 then
+        Continue;
+      B := StrToIntDef(Parts[0], 0);
+      C := StrToIntDef(Parts[1], -1);
+      V := StrToIntDef(Parts[2], -1);
+      if (B < 1) or (C < 0) or (V < 0) then
+        Continue;
+      if B <= 87 then
+        No := FileNo[B] - 1
+      else
+        No := 999;
+      Keys.AddObject(Format('%.4d|%.6d|%.6d', [No, C, V]), TObject(PtrInt(I)));
+    end;
+    Keys.Sort;
+    for I := 0 to Keys.Count - 1 do
+    begin
+      Row := PtrInt(Keys.Objects[I]);
+      Parts := RowRefs[Row].Split(',');
+      B := StrToInt(Parts[0]);
+      C := StrToInt(Parts[1]);
+      V := StrToInt(Parts[2]);
+      Verses.Add(RowLines[Row]);
+      Refs.Add(RowRefs[Row]);
+      if IsProfileOTBook(FVersification, B) then
+        Labels.Add(ProfileVerseLabel(FVersification, B, C, V))
+      else
+        Labels.Add(IntToStr(V));
+      Names.Add(ProfileBookName(FVersification, B));
+      if B <= 87 then
+        Numbers.Add(IntToStr(FileNo[B]))
+      else
+        Numbers.Add('99');
+    end;
+    TESwordModule.ExportUSFMBibleLabeled(Verses, Refs, Labels, Names, Numbers,
+      FileName, FinalFileName, Properties, ZipOnly);
+  finally
+    Numbers.Free;
+    Names.Free;
+    Labels.Free;
+    Refs.Free;
+    Verses.Free;
+    Keys.Free;
+  end;
+end;
+
 procedure TProjectExporter.WriteESwordOrUSFMBible(Verses: TStringList;
   const FileName, FinalFileName, Properties: string; ExtraVerses: TStringList;
   ExtraRefIDs: TStringList);
@@ -687,6 +775,7 @@ function TProjectExporter.ExportDestinationTextWithStrongs(
 var
   VerseData: TVerseData;
   Lines, ApocLines, ApocRefs: TStringList;
+  RowLines, RowRefs: TStringList;
   Errors: TStringList;
   HasTags: Boolean;
   RenderedLine: string;
@@ -701,6 +790,8 @@ begin
   Lines := nil;
   ApocLines := nil;
   ApocRefs := nil;
+  RowLines := nil;
+  RowRefs := nil;
   Errors := nil;
   KjvMap := nil;
   Staging := nil;
@@ -711,6 +802,8 @@ begin
     Lines := TStringList.Create;
     ApocLines := TStringList.Create;
     ApocRefs := TStringList.Create;
+    RowLines := TStringList.Create;
+    RowRefs := TStringList.Create;
     Errors := TStringList.Create;
     KjvMap := BuildKJVLineIndexMap(Lines);
 
@@ -770,6 +863,9 @@ begin
         AppendLineForExport(Lines, ApocLines, ApocRefs, KjvMap,
           FVerseRepository.CurrentReferenceID,
           FVerseRepository.CurrentKJVReferenceID, RenderedLine);
+        { every row as it is, for USFM in the project's own versification }
+        RowLines.Add(RenderedLine);
+        RowRefs.Add(FVerseRepository.CurrentReferenceID);
 
         AdvanceProgressBar(ProgressBar, 50);
         FVerseRepository.Next;
@@ -783,7 +879,16 @@ begin
       FlushLXXPending(Lines);
     Result.ProcessedVerseCount := Lines.Count;
     Staging := TExportFileStaging.Create(FileName);
-      if IsESwordOrUSFMExport(FileName) then
+      if IsProfileVersification(FVersification) and
+         (TESwordModule.IsUSFMZipFileName(FileName) or
+          TESwordModule.IsUSFMFileName(FileName)) then
+        { an LXX / Catholic project: USFM keeps the published versification
+          (the layout's book order and printed verse numbers such as 50a);
+          theWord and e-Sword stay in KJV verse slots }
+        WritePublishedUSFM(RowLines, RowRefs, Staging.StagingFileName,
+          Staging.FinalFileName, Options.Properties,
+          TESwordModule.IsUSFMZipFileName(FileName))
+      else if IsESwordOrUSFMExport(FileName) then
         WriteESwordOrUSFMBible(Lines, Staging.StagingFileName, Staging.FinalFileName,
           Options.Properties, ApocLines, ApocRefs)
       else if SameText(ExtractFileExt(FileName), '.mybible') then
@@ -817,6 +922,8 @@ begin
     FreeAndNil(Lines);
     FreeAndNil(ApocLines);
     FreeAndNil(ApocRefs);
+    FreeAndNil(RowLines);
+    FreeAndNil(RowRefs);
     FreeAndNil(Errors);
     if Assigned(ProgressBar) then
       ProgressBar.Visible := False;
