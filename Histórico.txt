@@ -1,3 +1,6 @@
+Version 2.0.0.084 - 2026-12-08
+- USFM export (and the USFM zip of Publish to GitHub) of an LXX or Catholic project keeps the published versification: the layout's book order, the project's chapters and printed verse numbers (Gen 31:50a stays \v 50a), and the layout's book names. theWord and e-Sword exports stay in KJV verse order.
+
 Version 2.0.0.083 - 2026-12-07
 - Fixed <lf/>/<crlf/> handling in Timotheos word-correction patch detection.
 

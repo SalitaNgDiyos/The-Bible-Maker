@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.084 (64-bit Edition) - 2026-12-08' + LineEnding +
+  '- USFM export (and the USFM zip of Publish to GitHub) of an LXX or Catholic project now keeps the published versification: books in the layout''s order, the project''s own chapters and printed verse numbers (Gen 31:50a stays \v 50a), the layout''s book names; the Sirach prologue becomes introduction text. theWord and e-Sword exports stay in KJV verse order.' + LineEnding +
   'Version 2.0.0.083 (64-bit Edition) - 2026-12-07' + LineEnding +
   '- Fixed word-correction patch detection for both file-loaded and in-memory <lf/>/<crlf/> comment encodings in project_patch_applier.pas.' + LineEnding +
   'Version 2.0.0.082 (64-bit Edition) - 2026-12-07' + LineEnding +

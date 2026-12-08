@@ -65,6 +65,12 @@ type
     class function ConvertONTToUSFX(const ontText: string; out headingBeforeVerse: string): string;
     class procedure ExportUSFMBible(verses, refIDs: TStringList; const filename, props: string; hasOT, hasNT: boolean);
     class procedure ExportUSFMBibleEx(verses, refIDs: TStringList; const filename, finalFileName, props: string; hasOT, hasNT, zipOnly: boolean);
+    { USFM in a published versification (an LXX or Catholic layout): one entry
+      per verse in output order, with its printed verse number, its book's
+      name and its book's file number. Chapter 0 becomes introduction text. }
+    class procedure ExportUSFMBibleLabeled(verses, refIDs, verseLabels,
+      bookNames, fileNumbers: TStringList; const filename, finalFileName,
+      props: string; zipOnly: boolean);
     class procedure ExportUSFXBible(verses, refIDs: TStringList; const filename, props: string; hasOT, hasNT: boolean);
   end;
 
@@ -5327,7 +5333,7 @@ type
     destructor Destroy; override;
     { Lines of the verse, joined by LF. PrevBound is the paragraph boundary at
       the end of the verse before; TrailBound returns this verse's own. }
-    function Convert(const Ont: string; Chap, Verse: Integer;
+    function Convert(const Ont: string; const Chap, Verse: string;
       const PrevBound: string; PrevIndent: Integer; PrevFirstLine: Boolean;
       var ActiveIndent: Integer;
       out TrailBound: string; out TrailIndent: Integer; out TrailFirstLine: Boolean): string;
@@ -5562,7 +5568,7 @@ begin
   end;
 end;
 
-function TUSFMVerseWriter.Convert(const Ont: string; Chap, Verse: Integer;
+function TUSFMVerseWriter.Convert(const Ont: string; const Chap, Verse: string;
   const PrevBound: string; PrevIndent: Integer; PrevFirstLine: Boolean;
   var ActiveIndent: Integer;
   out TrailBound: string; out TrailIndent: Integer; out TrailFirstLine: Boolean): string;
@@ -5740,7 +5746,7 @@ begin
       StartLine(USFMParaMarkerFor(Bound, Indent, HasFirstLine, HasExplicitReset));
       ActiveIndent := Indent;
     end;
-    FLine := '\v ' + IntToStr(Verse) + ' ';
+    FLine := '\v ' + Verse + ' ';
 
     // ---- the verse text
     while I <= Len do
@@ -5986,7 +5992,7 @@ begin
         end;
         Refs := CrossRef(Refs);
         if Refs <> '' then
-          FLine := FLine + '\x - \xo ' + IntToStr(Chap) + ':' + IntToStr(Verse) + ' \xt ' + Refs + '\x*';
+          FLine := FLine + '\x - \xo ' + Chap + ':' + Verse + ' \xt ' + Refs + '\x*';
         I := J;
         Continue;
       end
@@ -6284,7 +6290,7 @@ begin
         bookLines.Add('\c ' + IntToStr(c));
       end;
 
-      verseText := writer.Convert(line, c, v, prevBound, prevIndent, prevFirstLine, activeIndent, trail, trailIndent, trailFirstLine);
+      verseText := writer.Convert(line, IntToStr(c), IntToStr(v), prevBound, prevIndent, prevFirstLine, activeIndent, trail, trailIndent, trailFirstLine);
       prevBound := trail;
       prevIndent := trailIndent;
       prevFirstLine := trailFirstLine;
@@ -6321,82 +6327,215 @@ end;
   beside it with one USFM 3.0 file per book. zipOnly = True: a .zip of the
   per-book files. filename is where to write (a staging name when the exporter
   stages); finalFileName is where it will end up, and names the folder. }
-class procedure TESwordModule.ExportUSFMBibleEx(verses, refIDs: TStringList;
-  const filename, finalFileName, props: string; hasOT, hasNT, zipOnly: boolean);
+{ writes the per-book USFM texts: a .zip of the files when zipOnly, else one
+  .usfm file with all the books and a folder "<name>_usfm" beside it with one
+  file per book. }
+procedure WriteUSFMBookOutputs(names, texts: TStringList; const filename,
+  finalFileName, aboutStr: string; zipOnly: boolean);
 var
-  names, texts, propList: TStringList;
-  stagedFile, folder, all, aboutStr: string;
+  stagedFile, folder, all: string;
   i: integer;
   zipper: TZipper;
   ms: TMemoryStream;
   streamList: TList;
+begin
+  if names.Count = 0 then
+    raise Exception.Create('There is no Bible text to export as USFM.');
+  stagedFile := GetStagingFileName(filename);
+  if FileExists(stagedFile) then
+    SysUtils.DeleteFile(stagedFile);
+
+  if zipOnly then
+  begin
+    zipper := TZipper.Create;
+    streamList := TList.Create;
+    try
+      zipper.FileName := stagedFile;
+      for i := 0 to names.Count - 1 do
+      begin
+        ms := TMemoryStream.Create;
+        streamList.Add(ms);
+        if texts[i] <> '' then
+          ms.WriteBuffer(texts[i][1], Length(texts[i]));
+        ms.Position := 0;
+        zipper.Entries.AddFileEntry(ms, names[i]);
+      end;
+      if aboutStr <> '' then
+      begin
+        ms := TMemoryStream.Create;
+        streamList.Add(ms);
+        ms.WriteBuffer(aboutStr[1], Length(aboutStr));
+        ms.Position := 0;
+        zipper.Entries.AddFileEntry(ms, 'copr.htm');
+      end;
+      zipper.ZipAllFiles;
+    finally
+      zipper.Free;
+      for i := 0 to streamList.Count - 1 do
+        TObject(streamList[i]).Free;
+      streamList.Free;
+    end;
+    if not PublishStagedFile(stagedFile, filename) then
+      raise Exception.CreateFmt('Unable to publish the exported USFM 3.0 zip to "%s".', [filename]);
+    Exit;
+  end;
+
+  all := '';
+  for i := 0 to texts.Count - 1 do
+    all := all + texts[i];
+  WriteUSFMTextFile(stagedFile, all);
+  if not PublishStagedFile(stagedFile, filename) then
+    raise Exception.CreateFmt('Unable to publish exported USFM Bible module to "%s".', [filename]);
+
+  // the same books, one file each, in a folder beside the combined file
+  folder := ExtractFilePath(ExpandFileName(finalFileName)) +
+    ChangeFileExt(ExtractFileName(finalFileName), '') + '_usfm';
+  if not ForceDirectories(folder) then
+    raise Exception.CreateFmt('The USFM file was written, but the folder "%s" for the per-book files could not be created.', [folder]);
+  for i := 0 to names.Count - 1 do
+    WriteUSFMTextFile(IncludeTrailingPathDelimiter(folder) + names[i], texts[i]);
+  if aboutStr <> '' then
+    WriteUSFMTextFile(IncludeTrailingPathDelimiter(folder) + 'copr.htm', aboutStr);
+end;
+
+{ zipOnly = False: one .usfm file with all the books, and a folder "<name>_usfm"
+  beside it with one USFM 3.0 file per book. zipOnly = True: a .zip of the
+  per-book files. filename is where to write (a staging name when the exporter
+  stages); finalFileName is where it will end up, and names the folder. }
+class procedure TESwordModule.ExportUSFMBibleEx(verses, refIDs: TStringList;
+  const filename, finalFileName, props: string; hasOT, hasNT, zipOnly: boolean);
+var
+  names, texts, propList: TStringList;
 begin
   names := TStringList.Create;
   texts := TStringList.Create;
   propList := TStringList.Create;
   try
     propList.Text := props;
-    aboutStr := Trim(propList.Values['about']);
     BuildUSFMBookFiles(verses, refIDs, props, ChangeFileExt(ExtractFileName(finalFileName), ''),
       hasOT, hasNT, names, texts);
-    if names.Count = 0 then
-      raise Exception.Create('There is no Bible text to export as USFM.');
-    stagedFile := GetStagingFileName(filename);
-    if FileExists(stagedFile) then
-      SysUtils.DeleteFile(stagedFile);
-
-    if zipOnly then
-    begin
-      zipper := TZipper.Create;
-      streamList := TList.Create;
-      try
-        zipper.FileName := stagedFile;
-        for i := 0 to names.Count - 1 do
-        begin
-          ms := TMemoryStream.Create;
-          streamList.Add(ms);
-          if texts[i] <> '' then
-            ms.WriteBuffer(texts[i][1], Length(texts[i]));
-          ms.Position := 0;
-          zipper.Entries.AddFileEntry(ms, names[i]);
-        end;
-        if aboutStr <> '' then
-        begin
-          ms := TMemoryStream.Create;
-          streamList.Add(ms);
-          ms.WriteBuffer(aboutStr[1], Length(aboutStr));
-          ms.Position := 0;
-          zipper.Entries.AddFileEntry(ms, 'copr.htm');
-        end;
-        zipper.ZipAllFiles;
-      finally
-        zipper.Free;
-        for i := 0 to streamList.Count - 1 do
-          TObject(streamList[i]).Free;
-        streamList.Free;
-      end;
-      if not PublishStagedFile(stagedFile, filename) then
-        raise Exception.CreateFmt('Unable to publish the exported USFM 3.0 zip to "%s".', [filename]);
-      Exit;
-    end;
-
-    all := '';
-    for i := 0 to texts.Count - 1 do
-      all := all + texts[i];
-    WriteUSFMTextFile(stagedFile, all);
-    if not PublishStagedFile(stagedFile, filename) then
-      raise Exception.CreateFmt('Unable to publish exported USFM Bible module to "%s".', [filename]);
-
-    // the same books, one file each, in a folder beside the combined file
-    folder := ExtractFilePath(ExpandFileName(finalFileName)) +
-      ChangeFileExt(ExtractFileName(finalFileName), '') + '_usfm';
-    if not ForceDirectories(folder) then
-      raise Exception.CreateFmt('The USFM file was written, but the folder "%s" for the per-book files could not be created.', [folder]);
-    for i := 0 to names.Count - 1 do
-      WriteUSFMTextFile(IncludeTrailingPathDelimiter(folder) + names[i], texts[i]);
-    if aboutStr <> '' then
-      WriteUSFMTextFile(IncludeTrailingPathDelimiter(folder) + 'copr.htm', aboutStr);
+    WriteUSFMBookOutputs(names, texts, filename, finalFileName,
+      Trim(propList.Values['about']), zipOnly);
   finally
+    propList.Free;
+    texts.Free;
+    names.Free;
+  end;
+end;
+
+class procedure TESwordModule.ExportUSFMBibleLabeled(verses, refIDs,
+  verseLabels, bookNames, fileNumbers: TStringList; const filename,
+  finalFileName, props: string; zipOnly: boolean);
+var
+  names, texts, propList, bookLines, body: TStringList;
+  writer: TUSFMVerseWriter;
+  titleStr, line, code, verseText, trail, prevBound, bookText, introLine: string;
+  i, j, curBook, curChap, curFileNo, prevIndent, trailIndent, activeIndent, introIndent: Integer;
+  prevFirstLine, trailFirstLine: Boolean;
+  b, c, v: smallint;
+
+  procedure FlushBook;
+  begin
+    if curBook <= 0 then
+      Exit;
+    bookText := StringReplace(bookLines.Text, #13#10, #10, [rfReplaceAll]);
+    bookText := StringReplace(bookText, #10, LineEnding, [rfReplaceAll]);
+    names.Add(Format('%.2d-%s.usfm', [curFileNo, BookIDToUSFMCode(curBook)]));
+    texts.Add(bookText);
+    bookLines.Clear;
+  end;
+
+begin
+  names := TStringList.Create;
+  texts := TStringList.Create;
+  propList := TStringList.Create;
+  bookLines := TStringList.Create;
+  body := TStringList.Create;
+  writer := TUSFMVerseWriter.Create;
+  try
+    propList.Text := props;
+    titleStr := Trim(propList.Values['description']);
+    if titleStr = '' then
+      titleStr := Trim(propList.Values['title']);
+    if titleStr = '' then
+      titleStr := ChangeFileExt(ExtractFileName(finalFileName), '');
+    titleStr := Trim(StringReplace(StringReplace(titleStr, #13, ' ', [rfReplaceAll]), #10, ' ', [rfReplaceAll]));
+
+    curBook := -1;
+    curChap := -1;
+    curFileNo := 0;
+    prevBound := '<CM>';
+    prevIndent := 0;
+    prevFirstLine := False;
+    activeIndent := 0;
+    for i := 0 to verses.Count - 1 do
+    begin
+      line := Trim(verses[i]);
+      if line = '' then
+        Continue;
+      if (i >= refIDs.Count) or (SScanf(refIDs[i], '%d,%d,%d', [@b, @c, @v]) <> 3) then
+        Continue;
+      if b <> curBook then
+      begin
+        FlushBook;
+        curBook := b;
+        curChap := -1;
+        curFileNo := StrToIntDef(fileNumbers[i], 99);
+        code := BookIDToUSFMCode(b);
+        bookLines.Add('\id ' + code + ' ' + titleStr);
+        bookLines.Add('\usfm 3.0');
+        bookLines.Add('\ide UTF-8');
+        bookLines.Add('\rem iBiblia: Strong''s numbers are written exactly as tagged');
+        bookLines.Add('\h ' + bookNames[i]);
+        bookLines.Add('\toc1 ' + bookNames[i]);
+        bookLines.Add('\toc2 ' + bookNames[i]);
+        bookLines.Add('\toc3 ' + code);
+        bookLines.Add('\mt1 ' + bookNames[i]);
+      end;
+
+      if c = 0 then
+      begin
+        { introduction text before chapter 1 (the Sirach prologue) }
+        introIndent := 0;
+        verseText := writer.Convert(line, '0', '0', '', 0, False, introIndent,
+          trail, trailIndent, trailFirstLine);
+        body.Text := StringReplace(verseText, #10, LineEnding, [rfReplaceAll]);
+        for j := 0 to body.Count - 1 do
+        begin
+          introLine := body[j];
+          if (Trim(introLine) = '\p') or (Trim(introLine) = '\m') then
+            Continue;
+          if Pos('\v 0 ', introLine) = 1 then
+            introLine := '\ip ' + Copy(introLine, 6, MaxInt);
+          bookLines.Add(introLine);
+        end;
+        Continue;
+      end;
+
+      if c <> curChap then
+      begin
+        curChap := c;
+        prevBound := '<CM>';
+        prevIndent := 0;
+        prevFirstLine := False;
+        activeIndent := 0;
+        bookLines.Add('\c ' + IntToStr(c));
+      end;
+
+      verseText := writer.Convert(line, IntToStr(c), verseLabels[i], prevBound,
+        prevIndent, prevFirstLine, activeIndent, trail, trailIndent, trailFirstLine);
+      prevBound := trail;
+      prevIndent := trailIndent;
+      prevFirstLine := trailFirstLine;
+      bookLines.Add(verseText);
+    end;
+    FlushBook;
+    WriteUSFMBookOutputs(names, texts, filename, finalFileName,
+      Trim(propList.Values['about']), zipOnly);
+  finally
+    writer.Free;
+    body.Free;
+    bookLines.Free;
     propList.Free;
     texts.Free;
     names.Free;
