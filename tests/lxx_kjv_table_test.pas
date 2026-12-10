@@ -142,7 +142,7 @@ end;
 procedure TLXXKJVTableTests.SweteProfile;
 begin
   AssertEquals(53, ProfileBookCount(bvLXXSwete));
-  AssertEquals(29410, CalculateBibleVerseCount(etOT, bvLXXSwete));
+  AssertEquals(28887, CalculateBibleVerseCount(etOT, bvLXXSwete));
   CheckProfile(bvLXXSwete, 1, 3, '1', '1,2,25');      // "kai esan hoi duo gumnoi"
   CheckProfile(bvLXXSwete, 4, 1, '24', '4,1,26');     // Judah before Gad
   CheckProfile(bvLXXSwete, 19, 9, '22', '19,10,1');

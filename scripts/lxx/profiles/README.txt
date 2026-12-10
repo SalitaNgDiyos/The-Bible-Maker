@@ -11,10 +11,12 @@ code: lxx_rahlfs_versification.pas). KJV projects keep their own layout.
   Brenton  include/lxx_brenton_defs.inc  build_brenton.py
   Catholic include/lxx_catholic_defs.inc build_catholic.py (+ tvtms_rules.py)
 
-build_swete.py SWETE_VERSIFICATION_CSV SWETELXX_MODULE SWORD_CANONS_JSON
+build_swete.py SWETE_VERSIFICATION_CSV SWETELXX_MODULE SWORD_CANONS_JSON [SWETE_WORDS_CSV]
   verse list: 00-Swete_versification.csv of eliranwong/LXX-Swete-1930 (only
   the verse numbers are used); KJV verses: the Swete numbers marked in the
   SweteLXX+ theWord module (SalitaNgDiyos/LXX-Strongs-and-Morph-Codes).
+  With the optional 01-Swete_word_with_punctuations.csv the 523 verses that
+  hold no word (Gen 31:51, 1Sa 17:12-31, Ode 10:1-51 ...) are left out.
 
 build_brenton.py BRENTON_USFM_DIR KJV_SLOTTED_BRENTON_BIB SWORD_CANONS_JSON
   verse list: eBible.org's public-domain Brenton English Septuagint
