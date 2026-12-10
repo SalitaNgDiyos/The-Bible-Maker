@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Edmund P. Valdez
 """Builds include/lxx_swete_defs.inc, the Swete LXX versification profile.
 
-usage: build_swete.py SWETE_VERSIFICATION_CSV SWETELXX_MODULE SWORD_CANONS_JSON
+usage: build_swete.py SWETE_VERSIFICATION_CSV SWETELXX_MODULE SWORD_CANONS_JSON [SWETE_WORDS_CSV]
 
   SWETE_VERSIFICATION_CSV  00-Swete_versification.csv of
                            https://github.com/eliranwong/LXX-Swete-1930
@@ -14,6 +14,11 @@ usage: build_swete.py SWETE_VERSIFICATION_CSV SWETELXX_MODULE SWORD_CANONS_JSON
                            text marking Swete's own numbers "<Q c:v <q>"
                            where they differ; gives each Swete verse its KJV
                            verse (Protestant OT books).
+  SWETE_WORDS_CSV          optional 01-Swete_word_with_punctuations.csv of the
+                           same repository (word index, text). Verses that
+                           hold no word (523 padding entries such as Gen 31:51,
+                           1Sa 17:12-31, Ode 10:1-51) are left out, so every
+                           row of the layout has Swete text.
   SWORD_CANONS_JSON        SWORD versifications (PySword canons, MIT;
                            Timotheos app/lib/sword_canons.json): KJV Apocrypha
                            verse counts.
@@ -47,13 +52,30 @@ def profile_ref(abbr, c, v):
     return (b, c, str(v))
 
 
-def main(csv_path, module_path, canons):
+def empty_verses(csv_path, words_path):
+    """Verses (as 'Abbr.c:v') whose words are all empty or punctuation."""
+    words = {}
+    for line in open(words_path, encoding='utf-8'):
+        k, _, t = line.rstrip('\n').partition('\t')
+        words[int(k)] = t
+    rows = [l.rstrip('\n').split('\t') for l in open(csv_path, encoding='utf-8')]
+    last = max(words) + 1
+    empty = set()
+    for i, (w, ref) in enumerate(rows):
+        end = int(rows[i + 1][0]) if i + 1 < len(rows) else last
+        if not re.search(r'\w', ''.join(words.get(k, '') for k in range(int(w), end))):
+            empty.add(ref)
+    return empty
+
+
+def main(csv_path, module_path, canons, words_path=None):
+    skip = empty_verses(csv_path, words_path) if words_path else set()
     inv = []
     for line in open(csv_path, encoding='utf-8'):
         w, ref = line.rstrip('\n').split('\t')
         abbr, cv = ref.split('.', 1)
         c, v = map(int, cv.split(':'))
-        if abbr in LATER:
+        if abbr in LATER or ref in skip:
             continue
         inv.append(profile_ref(abbr, c, v))
     assert len(inv) == len(set(inv))
