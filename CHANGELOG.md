@@ -6,6 +6,9 @@
 
 ## Version History
 
+### 0. Version 2.0.0.085 (2026-12-11) - Swete Layout Without Empty Verses
+* **Swete layout (`include/lxx_swete_defs.inc`, `scripts/lxx/profiles/build_swete.py`):** The Swete layout (File > New project, Convert to LXX) no longer has the 523 verses that have no Greek word in Swete's edition (Gen 31:51, 1Sa 17:12-31, Ode 10:1-51 and others): it now has 28,887 verses instead of 29,410, so a Swete USFM or theWord module imports with no empty verse. Projects already made with the old Swete layout keep their rows.
+
 ### 0. Version 2.0.0.081 (2026-12-07) - Fix Timotheos Bidirectional Verse Synchronization on Linux
 * **Fix Timotheos Sync (`tanglaw_sync.pas`):** Fixed `CurrentUnixMs` on Linux to return true UTC epoch milliseconds via `fpGetTimeOfDay` (matching Node.js `Date.now()` instead of local-time `DateTimeToUnix`, which wrote future-dated timestamps that blocked Timotheos -> TBM sync across multi-folder setups), clamped leftover future-dated `ibiblia-sync-out.json` timestamps, broadened `/proc` process detection to full `cmdline`, and added `Timotheos Study Bible` candidate folders.
 
