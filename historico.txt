@@ -1,3 +1,6 @@
+Version 2.0.0.085 - 2026-12-11
+- The Swete layout (File > New project, Convert to LXX) no longer has the 523 verses that have no Greek word in Swete's edition (Gen 31:51, 1Sa 17:12-31, Ode 10:1-51 and others): it now has 28,887 verses instead of 29,410, so a Swete USFM or theWord module imports with no empty verse. Projects already made with the old Swete layout keep their rows.
+
 Version 2.0.0.084 - 2026-12-08
 - USFM export (and the USFM zip of Publish to GitHub) of an LXX or Catholic project keeps the published versification: the layout's book order, the project's chapters and printed verse numbers (Gen 31:50a stays \v 50a), and the layout's book names. theWord and e-Sword exports stay in KJV verse order.
 
