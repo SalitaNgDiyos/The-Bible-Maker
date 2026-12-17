@@ -182,7 +182,7 @@ const
 implementation
 
 uses
-  bible_versification, lxx_rahlfs_versification;
+  bible_versification, lxx_rahlfs_versification, LazUTF8;
 
 resourcestring
   SExportWarningReportFailed = 'Could not save the export warnings report: %s';
@@ -484,11 +484,360 @@ begin
   until not Changed;
 end;
 
+function DecodeBasicHtmlEntities(const S: string): string;
+var
+  I, SemPos, CodeVal: Integer;
+  Ent, NumStr, TailStr: string;
+begin
+  Result := '';
+  I := 1;
+  while I <= Length(S) do
+  begin
+    if S[I] = '&' then
+    begin
+      SemPos := PosEx(';', S, I + 1);
+      if (SemPos > I + 1) and (SemPos - I <= 10) then
+      begin
+        Ent := Copy(S, I + 1, SemPos - I - 1);
+        if Ent = 'amp' then begin Result := Result + '&'; I := SemPos + 1; Continue; end
+        else if Ent = 'lt' then begin Result := Result + '<'; I := SemPos + 1; Continue; end
+        else if Ent = 'gt' then begin Result := Result + '>'; I := SemPos + 1; Continue; end
+        else if Ent = 'quot' then begin Result := Result + '"'; I := SemPos + 1; Continue; end
+        else if (Ent = 'apos') or (Ent = '#39') then begin Result := Result + ''''; I := SemPos + 1; Continue; end
+        else if Ent = 'nbsp' then begin Result := Result + ' '; I := SemPos + 1; Continue; end
+        else if (Length(Ent) >= 2) and (Ent[1] = '#') then
+        begin
+          if (Length(Ent) >= 3) and ((Ent[2] = 'x') or (Ent[2] = 'X')) then
+            NumStr := '$' + Copy(Ent, 3, MaxInt)
+          else
+            NumStr := Copy(Ent, 2, MaxInt);
+          if TryStrToInt(NumStr, CodeVal) and (CodeVal > 0) then
+          begin
+            TailStr := UnicodeToUTF8(Cardinal(CodeVal));
+            Result := Result + TailStr;
+            I := SemPos + 1;
+            Continue;
+          end;
+        end;
+      end;
+    end;
+    Result := Result + S[I];
+    Inc(I);
+  end;
+end;
+
+function EncodeTheWordRtfText(const S: string): string;
+var
+  P: PChar;
+  CharLen: Integer;
+  CP, Val: Cardinal;
+  S16, HiSurr, LoSurr: SmallInt;
+begin
+  Result := '';
+  if S = '' then
+    Exit;
+  P := PChar(S);
+  while P^ <> #0 do
+  begin
+    CP := UTF8CodepointToUnicode(P, CharLen);
+    if CharLen <= 0 then
+      CharLen := 1;
+    if CP < $80 then
+    begin
+      case Chr(CP) of
+        '\': Result := Result + '\\';
+        '{': Result := Result + '\{';
+        '}': Result := Result + '\}';
+        #13, #10, #9: Result := Result + ' ';
+      else
+        Result := Result + Chr(CP);
+      end;
+    end
+    else if CP < $10000 then
+    begin
+      S16 := SmallInt(Word(CP));
+      Result := Result + Format('\u%d?', [S16]);
+    end
+    else
+    begin
+      Val := CP - $10000;
+      HiSurr := SmallInt(Word($D800 + (Val shr 10)));
+      LoSurr := SmallInt(Word($DC00 + (Val and $3FF)));
+      Result := Result + Format('\u%d?\u%d?', [HiSurr, LoSurr]);
+    end;
+    Inc(P, CharLen);
+  end;
+end;
+
+function ExtractHtmlHref(const Attrs: string): string;
+var
+  LowAttrs: string;
+  PosHref, EqPos, QStart, QEnd: Integer;
+  QChar: Char;
+begin
+  Result := '';
+  LowAttrs := LowerCase(Attrs);
+  PosHref := Pos('href', LowAttrs);
+  if PosHref = 0 then
+    Exit;
+  EqPos := PosHref + 4;
+  while (EqPos <= Length(Attrs)) and (Attrs[EqPos] in [' ', #9, #10, #13]) do
+    Inc(EqPos);
+  if (EqPos > Length(Attrs)) or (Attrs[EqPos] <> '=') then
+    Exit;
+  QStart := EqPos + 1;
+  while (QStart <= Length(Attrs)) and (Attrs[QStart] in [' ', #9, #10, #13]) do
+    Inc(QStart);
+  if QStart > Length(Attrs) then
+    Exit;
+  if Attrs[QStart] in ['"', ''''] then
+  begin
+    QChar := Attrs[QStart];
+    QEnd := PosEx(QChar, Attrs, QStart + 1);
+    if QEnd > QStart then
+      Result := DecodeBasicHtmlEntities(Copy(Attrs, QStart + 1, QEnd - QStart - 1));
+  end;
+end;
+
+function LooksLikeHtmlAbout(const S: string): Boolean;
+const
+  Tags: array[0..16] of string = (
+    '<p', '<h1', '<h2', '<h3', '<h4', '<br', '<div', '<ol', '<ul',
+    '<li', '<a ', '<b', '<i', '<em', '<strong', '<span', '<center'
+  );
+var
+  Low: string;
+  Idx: Integer;
+begin
+  Result := False;
+  Low := LowerCase(S);
+  for Idx := 0 to High(Tags) do
+    if Pos(Tags[Idx], Low) > 0 then
+      Exit(True);
+end;
+
+function HtmlAboutToTheWordRtf(const AboutStr: string): string;
+var
+  Trimmed, Body, RawTag, TagBody, TagName, Attrs, AttrsLow, PlainText, Href: string;
+  I, Len, GtPos, SpPos, OlIdx, RedDepth: Integer;
+  IsClose, InOl, InLink: Boolean;
+begin
+  Trimmed := Trim(AboutStr);
+  if Trimmed = '' then
+    Exit('');
+  if AnsiStartsText('{\rtf', Trimmed) then
+    Exit(Trimmed);
+  if not LooksLikeHtmlAbout(Trimmed) then
+    Exit(Trimmed);
+
+  Body := '';
+  I := 1;
+  Len := Length(Trimmed);
+  InOl := False;
+  OlIdx := 0;
+  InLink := False;
+  RedDepth := 0;
+
+  while I <= Len do
+  begin
+    if Trimmed[I] = '<' then
+    begin
+      GtPos := PosEx('>', Trimmed, I + 1);
+      if GtPos = 0 then
+      begin
+        Body := Body + EncodeTheWordRtfText(DecodeBasicHtmlEntities(Copy(Trimmed, I, MaxInt)));
+        Break;
+      end;
+      RawTag := Trim(Copy(Trimmed, I + 1, GtPos - I - 1));
+      I := GtPos + 1;
+      if (RawTag = '') or (RawTag[1] = '!') then
+        Continue;
+      IsClose := RawTag[1] = '/';
+      TagBody := RawTag;
+      if IsClose then
+        Delete(TagBody, 1, 1);
+      if (TagBody <> '') and (TagBody[Length(TagBody)] = '/') then
+        SetLength(TagBody, Length(TagBody) - 1);
+      TagBody := Trim(TagBody);
+      SpPos := 1;
+      while (SpPos <= Length(TagBody)) and not (TagBody[SpPos] in [' ', #9, #10, #13]) do
+        Inc(SpPos);
+      if SpPos <= Length(TagBody) then
+      begin
+        TagName := LowerCase(Copy(TagBody, 1, SpPos - 1));
+        Attrs := Trim(Copy(TagBody, SpPos + 1, MaxInt));
+      end
+      else
+      begin
+        TagName := LowerCase(TagBody);
+        Attrs := '';
+      end;
+      AttrsLow := LowerCase(Attrs);
+
+      if not IsClose then
+      begin
+        if (TagName = 'h1') or (TagName = 'h2') then
+        begin
+          if Pos('center', AttrsLow) > 0 then
+            Body := Body + '\pard\qc\sa120\b\fs28 '
+          else
+            Body := Body + '\pard\sa120\b\fs28 ';
+        end
+        else if (TagName = 'h3') or (TagName = 'h4') then
+          Body := Body + '\pard\sb120\sa80\b\fs24 '
+        else if TagName = 'center' then
+          Body := Body + '\qc '
+        else if TagName = 'p' then
+        begin
+          if Pos('text-indent', AttrsLow) > 0 then
+            Body := Body + '\pard\fi360\sa120 '
+          else
+            Body := Body + '\pard\sa120 ';
+        end
+        else if TagName = 'ol' then
+        begin
+          InOl := True;
+          OlIdx := 0;
+        end
+        else if TagName = 'ul' then
+          InOl := False
+        else if TagName = 'li' then
+        begin
+          if InOl then
+          begin
+            Inc(OlIdx);
+            Body := Body + Format('\pard\li360\fi-240\sa80 %d. ', [OlIdx]);
+          end
+          else
+            Body := Body + '\pard\li360\fi-240\sa80 \bullet  ';
+        end
+        else if TagName = 'br' then
+          Body := Body + '\line '
+        else if (TagName = 'b') or (TagName = 'strong') or (TagName = 'code') then
+          Body := Body + '\b '
+        else if (TagName = 'i') or (TagName = 'em') then
+          Body := Body + '\i '
+        else if TagName = 'u' then
+          Body := Body + '\ul '
+        else if TagName = 'span' then
+        begin
+          if (Pos('color', AttrsLow) > 0) and (Pos('red', AttrsLow) > 0) then
+          begin
+            Inc(RedDepth);
+            Body := Body + '\cf2 ';
+          end;
+        end
+        else if TagName = 'a' then
+        begin
+          Href := ExtractHtmlHref(Attrs);
+          if (Href <> '') and (not InLink) then
+          begin
+            Body := Body + '{\field{\*\fldinst{HYPERLINK "' + EncodeTheWordRtfText(Href) + '"}}{\fldrslt\cf1\ul ';
+            InLink := True;
+          end;
+        end;
+      end
+      else
+      begin
+        if (TagName = 'h1') or (TagName = 'h2') or (TagName = 'h3') or (TagName = 'h4') then
+          Body := Body + '\b0\fs20\par '
+        else if (TagName = 'p') or (TagName = 'li') then
+          Body := Body + '\par '
+        else if TagName = 'ol' then
+          InOl := False
+        else if (TagName = 'b') or (TagName = 'strong') or (TagName = 'code') then
+          Body := Body + '\b0 '
+        else if (TagName = 'i') or (TagName = 'em') then
+          Body := Body + '\i0 '
+        else if TagName = 'u' then
+          Body := Body + '\ulnone '
+        else if TagName = 'span' then
+        begin
+          if RedDepth > 0 then
+          begin
+            Dec(RedDepth);
+            Body := Body + '\cf0 ';
+          end;
+        end
+        else if TagName = 'a' then
+        begin
+          if InLink then
+          begin
+            Body := Body + '}}';
+            InLink := False;
+          end;
+        end;
+      end;
+      Continue;
+    end;
+
+    SpPos := PosEx('<', Trimmed, I);
+    if SpPos = 0 then
+    begin
+      PlainText := Copy(Trimmed, I, MaxInt);
+      I := Len + 1;
+    end
+    else
+    begin
+      PlainText := Copy(Trimmed, I, SpPos - I);
+      I := SpPos;
+    end;
+    Body := Body + EncodeTheWordRtfText(DecodeBasicHtmlEntities(PlainText));
+  end;
+
+  if InLink then
+    Body := Body + '}}';
+  Body := TrimRight(Body);
+  if AnsiEndsStr('\par', Body) then
+    SetLength(Body, Length(Body) - 4);
+  Body := TrimRight(Body);
+  Result := '{\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Segoe UI;}}{\colortbl ;\red0\green0\blue238;\red204\green0\blue0;}\uc1\pard\f0\fs20 ' + Body + '}';
+end;
+
+function NormalizeTheWordAboutToRtf(const Properties: string): string;
+var
+  Lines, OutLines: TStringList;
+  I: Integer;
+  Line, Val: string;
+begin
+  Lines := TStringList.Create;
+  OutLines := TStringList.Create;
+  try
+    Lines.Text := Properties;
+    I := 0;
+    while I < Lines.Count do
+    begin
+      Line := Lines[I];
+      if AnsiStartsText('about=', TrimLeft(Line)) then
+      begin
+        Val := Copy(Line, Pos('=', Line) + 1, MaxInt);
+        while (Val <> '') and (Val[Length(Val)] = '\') and (I + 1 < Lines.Count) do
+        begin
+          Inc(I);
+          Val := Copy(Val, 1, Length(Val) - 1) + ' ' + TrimLeft(Lines[I]);
+        end;
+        OutLines.Add('about=' + HtmlAboutToTheWordRtf(Val));
+      end
+      else
+        OutLines.Add(Line);
+      Inc(I);
+    end;
+    OutLines.LineBreak := #13#10;
+    Result := OutLines.Text;
+    if AnsiEndsStr(#13#10, Result) and not AnsiEndsStr(#13#10, Properties) and not AnsiEndsStr(#10, Properties) then
+      SetLength(Result, Length(Result) - 2);
+  finally
+    OutLines.Free;
+    Lines.Free;
+  end;
+end;
+
 class procedure TProjectExporter.WriteTheWordBible(Verses: TStringList;
   const FileName, Properties: string; Direction: TTextDirection);
 var
   Stream: TFileStream;
   Index: Integer;
+  FinalProps: string;
 begin
   // one verse per line: stray CR/LF inside a verse would shift every
   // following verse in theWord (as the 1.0.1 mod's export guarded against)
@@ -501,7 +850,8 @@ begin
   end;
   Verses.LineBreak := #13#10;
   Verses.Add('');
-  Verses.Add(NormalizeTheWordR2LProperties(Properties, Direction));
+  FinalProps := NormalizeTheWordR2LProperties(NormalizeTheWordAboutToRtf(Properties), Direction);
+  Verses.Add(FinalProps);
   Verses[0] := #239#187#191 + Verses.Strings[0];
   Stream := TFileStream.Create(FileName, fmCreate or fmOpenWrite or fmShareDenyNone);
   try

@@ -1540,6 +1540,8 @@ begin
     begin
       if AnsiStartsText('about=', TrimLeft(Lines[I])) then
       begin
+        while (Lines[I] <> '') and (Lines[I][Length(Lines[I])] = '\') and (I + 1 < Lines.Count) do
+          Lines.Delete(I + 1);
         Lines[I] := 'about=' + AboutHtml;
         Found := True;
         Break;
