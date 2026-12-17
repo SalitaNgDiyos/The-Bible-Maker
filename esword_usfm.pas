@@ -1707,6 +1707,59 @@ begin
   inherited Destroy;
 end;
 
+function ReadMultilineProperty(const Props, Key: string): string;
+var
+  Lines: TStringList;
+  I: Integer;
+  Line, TrimLine, KeyPrefix, Val: string;
+begin
+  Result := '';
+  KeyPrefix := LowerCase(Trim(Key)) + '=';
+  Lines := TStringList.Create;
+  try
+    Lines.Text := Props;
+    I := 0;
+    while I < Lines.Count do
+    begin
+      Line := Lines[I];
+      TrimLine := TrimLeft(Line);
+      if Pos(KeyPrefix, LowerCase(TrimLine)) = 1 then
+      begin
+        Val := Copy(TrimLine, Length(KeyPrefix) + 1, MaxInt);
+        while (Val <> '') and (Val[Length(Val)] = '\') and (I + 1 < Lines.Count) do
+        begin
+          Inc(I);
+          Val := Copy(Val, 1, Length(Val) - 1) + #13#10 + Lines[I];
+        end;
+        Result := Trim(Val);
+        Exit;
+      end;
+      Inc(I);
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+function WrapUSFMAboutHtml(const AboutRaw, Title: string): string;
+var
+  Clean: string;
+begin
+  Clean := Trim(AboutRaw);
+  if Clean = '' then
+    Exit('');
+  if Pos('<html', LowerCase(Clean)) > 0 then
+    Exit(Clean);
+  Result :=
+    '<!DOCTYPE html>' + #10 +
+    '<html>' + #10 +
+    '<head><meta charset="utf-8"><title>' + EscapePlainTextToESwordHTML(Title) + '</title></head>' + #10 +
+    '<body>' + #10 +
+    Clean + #10 +
+    '</body>' + #10 +
+    '</html>' + #10;
+end;
+
 procedure TESwordModule.CreateTables(ot, nt, strongs, apocrypha: boolean; const props: string);
 var
   propList: TStringList;
@@ -1714,19 +1767,33 @@ var
   titleStr, abbrevStr, descStr, aboutStr, infoStr, fontStr, r2lStr: string;
   r2lBool: boolean;
 begin
-  FConnection.ExecuteDirect(
-    'CREATE TABLE Details (' +
-    'Description NVARCHAR(250), ' +
-    'Abbreviation NVARCHAR(50), ' +
-    'Information TEXT, ' +
-    'Version INT, ' +
-    'Font NVARCHAR(50), ' +
-    'RightToLeft BOOL, ' +
-    'OT BOOL, ' +
-    'NT BOOL, ' +
-    'Apocrypha BOOL, ' +
-    'Strong BOOL)'
-  );
+  if FIsHTML then
+    FConnection.ExecuteDirect(
+      'CREATE TABLE Details (' +
+      'Title NVARCHAR(100), ' +
+      'Abbreviation NVARCHAR(50), ' +
+      'Information TEXT, ' +
+      'Version INT, ' +
+      'OldTestament BOOL, ' +
+      'NewTestament BOOL, ' +
+      'Apocrypha BOOL, ' +
+      'Strongs BOOL, ' +
+      'RightToLeft BOOL)'
+    )
+  else
+    FConnection.ExecuteDirect(
+      'CREATE TABLE Details (' +
+      'Description NVARCHAR(250), ' +
+      'Abbreviation NVARCHAR(50), ' +
+      'Information TEXT, ' +
+      'Version INT, ' +
+      'Font NVARCHAR(50), ' +
+      'RightToLeft BOOL, ' +
+      'OT BOOL, ' +
+      'NT BOOL, ' +
+      'Apocrypha BOOL, ' +
+      'Strong BOOL)'
+    );
   FConnection.ExecuteDirect('CREATE TABLE Bible (Book INT, Chapter INT, Verse INT, Scripture TEXT)');
   FConnection.ExecuteDirect('CREATE INDEX BookChapterVerseIndex ON Bible (Book, Chapter, Verse)');
 
@@ -1747,7 +1814,7 @@ begin
       abbrevStr := Copy(ChangeFileExt(ExtractFileName(FFinalFileName), ''), 1, 15);
 
     descStr := Trim(propList.Values['title']);
-    aboutStr := Trim(propList.Values['about']);
+    aboutStr := ReadMultilineProperty(props, 'about');
     if (descStr <> '') and (aboutStr <> '') then
       infoStr := descStr + ' - ' + aboutStr
     else if aboutStr <> '' then
@@ -1769,22 +1836,37 @@ begin
 
     qry.Database := FConnection;
     qry.Transaction := FTransaction;
-    qry.SQL.Text :=
-      'INSERT INTO Details (Description, Abbreviation, Information, Version, Font, RightToLeft, OT, NT, Apocrypha, Strong) ' +
-      'VALUES (:desc, :abbr, :info, :ver, :font, :rtl, :ot, :nt, :apoc, :strong)';
-    qry.Params.ParamByName('desc').AsString := titleStr;
-    qry.Params.ParamByName('abbr').AsString := abbrevStr;
-    qry.Params.ParamByName('info').AsString := infoStr;
     if FIsHTML then
-      qry.Params.ParamByName('ver').AsInteger := 4
+    begin
+      qry.SQL.Text :=
+        'INSERT INTO Details (Title, Abbreviation, Information, Version, OldTestament, NewTestament, Apocrypha, Strongs, RightToLeft) ' +
+        'VALUES (:title, :abbr, :info, :ver, :ot, :nt, :apoc, :strong, :rtl)';
+      qry.Params.ParamByName('title').AsString := titleStr;
+      qry.Params.ParamByName('abbr').AsString := abbrevStr;
+      qry.Params.ParamByName('info').AsString := infoStr;
+      qry.Params.ParamByName('ver').AsInteger := 4;
+      qry.Params.ParamByName('ot').AsBoolean := ot;
+      qry.Params.ParamByName('nt').AsBoolean := nt;
+      qry.Params.ParamByName('apoc').AsBoolean := apocrypha;
+      qry.Params.ParamByName('strong').AsBoolean := strongs;
+      qry.Params.ParamByName('rtl').AsBoolean := r2lBool;
+    end
     else
+    begin
+      qry.SQL.Text :=
+        'INSERT INTO Details (Description, Abbreviation, Information, Version, Font, RightToLeft, OT, NT, Apocrypha, Strong) ' +
+        'VALUES (:desc, :abbr, :info, :ver, :font, :rtl, :ot, :nt, :apoc, :strong)';
+      qry.Params.ParamByName('desc').AsString := titleStr;
+      qry.Params.ParamByName('abbr').AsString := abbrevStr;
+      qry.Params.ParamByName('info').AsString := infoStr;
       qry.Params.ParamByName('ver').AsInteger := 2;
-    qry.Params.ParamByName('font').AsString := fontStr;
-    qry.Params.ParamByName('rtl').AsBoolean := r2lBool;
-    qry.Params.ParamByName('ot').AsBoolean := ot;
-    qry.Params.ParamByName('nt').AsBoolean := nt;
-    qry.Params.ParamByName('apoc').AsBoolean := apocrypha;
-    qry.Params.ParamByName('strong').AsBoolean := strongs;
+      qry.Params.ParamByName('font').AsString := fontStr;
+      qry.Params.ParamByName('rtl').AsBoolean := r2lBool;
+      qry.Params.ParamByName('ot').AsBoolean := ot;
+      qry.Params.ParamByName('nt').AsBoolean := nt;
+      qry.Params.ParamByName('apoc').AsBoolean := apocrypha;
+      qry.Params.ParamByName('strong').AsBoolean := strongs;
+    end;
     qry.ExecSQL;
   finally
     qry.Free;
@@ -6406,16 +6488,24 @@ class procedure TESwordModule.ExportUSFMBibleEx(verses, refIDs: TStringList;
   const filename, finalFileName, props: string; hasOT, hasNT, zipOnly: boolean);
 var
   names, texts, propList: TStringList;
+  titleStr, aboutHtml: string;
 begin
   names := TStringList.Create;
   texts := TStringList.Create;
   propList := TStringList.Create;
   try
     propList.Text := props;
+    titleStr := Trim(propList.Values['description']);
+    if titleStr = '' then
+      titleStr := Trim(propList.Values['title']);
+    if titleStr = '' then
+      titleStr := ChangeFileExt(ExtractFileName(finalFileName), '');
+    titleStr := Trim(StringReplace(StringReplace(titleStr, #13, ' ', [rfReplaceAll]), #10, ' ', [rfReplaceAll]));
+    aboutHtml := WrapUSFMAboutHtml(ReadMultilineProperty(props, 'about'), titleStr);
     BuildUSFMBookFiles(verses, refIDs, props, ChangeFileExt(ExtractFileName(finalFileName), ''),
       hasOT, hasNT, names, texts);
     WriteUSFMBookOutputs(names, texts, filename, finalFileName,
-      Trim(propList.Values['about']), zipOnly);
+      aboutHtml, zipOnly);
   finally
     propList.Free;
     texts.Free;
@@ -6531,7 +6621,7 @@ begin
     end;
     FlushBook;
     WriteUSFMBookOutputs(names, texts, filename, finalFileName,
-      Trim(propList.Values['about']), zipOnly);
+      WrapUSFMAboutHtml(ReadMultilineProperty(props, 'about'), titleStr), zipOnly);
   finally
     writer.Free;
     body.Free;

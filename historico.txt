@@ -1,3 +1,6 @@
+Version 2.0.0.086 - 2026-12-17
+- Fixed: About/author's comment exports across all Bible formats: HTML about= now converts to clean single-line RTF in theWord exports, e-Sword .bbli uses native Details columns (Title, Information, Version=4, OldTestament, NewTestament, Apocrypha, Strongs, RightToLeft), MySword falls back Details.Title to Description, USFM copr.htm wraps with UTF-8 charset, and multiline about=\ values no longer truncate.
+
 Version 2.0.0.085 - 2026-12-11
 - The Swete layout (File > New project, Convert to LXX) no longer has the 523 verses that have no Greek word in Swete's edition (Gen 31:51, 1Sa 17:12-31, Ode 10:1-51 and others): it now has 28,887 verses instead of 29,410, so a Swete USFM or theWord module imports with no empty verse. Projects already made with the old Swete layout keep their rows.
 

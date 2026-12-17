@@ -96,9 +96,11 @@ begin
     end;
   end;
 
-  // MySword lists a module by Description and Abbreviation: never leave them empty
+  // MySword lists a module by Title/Description and Abbreviation: never leave them empty
   if Trim(propMap['description']) = '' then
     propMap['description'] := propMap['title'];
+  if Trim(propMap['title']) = '' then
+    propMap['title'] := propMap['description'];
   if Trim(propMap['short.title']) = '' then
     propMap['short.title'] := StringReplace(Trim(propMap['id']), ' ', '_', [rfReplaceAll]);
 

@@ -8,7 +8,7 @@ interface
 uses
   {$IFDEF WINDOWS}Windows,{$ENDIF}
   Classes, SysUtils, DB, fpcunit, testregistry, sqlite3conn, sqldb, sqlite3dyn,
-  BibleScope, project_persistence, project_verse_repository,
+  FileUtil, Zipper, BibleScope, project_persistence, project_verse_repository,
   verse_render_buffer, project_exporter, text_direction, rf_note_scanner,
   ConcordanceExport;
 
@@ -50,6 +50,7 @@ type
     procedure ConcordancePublishesReadableDatabase;
     procedure ConcordanceUsesBundledLemmasFromAnotherDirectory;
     procedure ConcordanceReadFailurePreservesPreviousOutput;
+    procedure AboutMetadataConvertsHtmlToRtfAndPopulatesAllFormats;
   end;
 
 implementation
@@ -793,6 +794,127 @@ begin
     DeleteFile(FileName);
   end;
   {$ENDIF}
+end;
+
+procedure TProjectExporterIntegrationTests.AboutMetadataConvertsHtmlToRtfAndPopulatesAllFormats;
+var
+  NtFile, BbliFile, MySwordFile, UsfmZipFile, ExtractDir, NtProps, CoprHtml: string;
+  Options: TDestinationTextExportOptions;
+  ExportResult: TExportResult;
+  NtLines: TStringList;
+  Connection: TSQLite3Connection;
+  Query: TSQLQuery;
+  Unzip: TUnZipper;
+  I: Integer;
+  FoundAboutRtf: Boolean;
+
+  function ReadScalar(const ASql: string): string;
+  begin
+    Query.Close;
+    Query.SQL.Text := ASql;
+    Query.Open;
+    Result := Query.Fields[0].AsString;
+    Query.Close;
+  end;
+
+  procedure OpenSqlite(const DbFile: string);
+  begin
+    Connection := TSQLite3Connection.Create(nil);
+    Connection.Transaction := TSQLTransaction.Create(Connection);
+    Connection.DatabaseName := DbFile;
+    Query := TSQLQuery.Create(Connection);
+    Query.Database := Connection;
+    Connection.Open;
+  end;
+
+begin
+  NtFile := FExportWithoutCommentsFileName + '.nt';
+  BbliFile := FExportWithoutCommentsFileName + '.bbli';
+  MySwordFile := FExportWithoutCommentsFileName + '_about.bbl.mybible';
+  UsfmZipFile := FExportWithoutCommentsFileName + '.usfm.zip';
+  ExtractDir := FExportWithoutCommentsFileName + '_unzip';
+  Connection := nil;
+  try
+    Options := NewOptions(False);
+    Options.Properties :=
+      'id=b321' + LineEnding +
+      'short.title=AMB' + LineEnding +
+      'description=Ang Malayang Biblia, Bagong Testamento' + LineEnding +
+      'about=<h2>AMB</h2><p>Salin — <span style="color: red;">pula</span> <a href="https://example.org">link</a></p><ol><li>Una</li></ol>\' + LineEnding +
+      '<p>Ikalawa</p>';
+
+    // 1. theWord .nt converts multiline HTML about= into single-line RTF
+    ExportResult := FExporter.ExportDestinationTextWithStrongs(
+      NtFile, nil, Options, nil, nil, nil);
+    AssertEquals(ExportResult.ErrorMessage, Ord(esSuccess), Ord(ExportResult.Status));
+    NtLines := TStringList.Create;
+    try
+      NtLines.LoadFromFile(NtFile);
+      FoundAboutRtf := False;
+      for I := 0 to NtLines.Count - 1 do
+        if Pos('about={\rtf1', NtLines[I]) = 1 then
+        begin
+          FoundAboutRtf := True;
+          NtProps := NtLines[I];
+          Break;
+        end;
+      AssertTrue('theWord .nt about= must be converted to RTF', FoundAboutRtf);
+      AssertTrue('theWord RTF must contain HYPERLINK', Pos('HYPERLINK "https://example.org"', NtProps) > 0);
+      AssertTrue('theWord RTF must preserve Unicode em-dash as \u8212?', Pos('\u8212?', NtProps) > 0);
+      AssertTrue('theWord RTF must keep multiline continuation text', Pos('Ikalawa', NtProps) > 0);
+    finally
+      NtLines.Free;
+    end;
+
+    // 2. e-Sword .bbli uses native Details columns with Information + Version=4
+    ExportResult := FExporter.ExportDestinationTextWithStrongs(
+      BbliFile, nil, Options, nil, nil, nil);
+    AssertEquals(ExportResult.ErrorMessage, Ord(esSuccess), Ord(ExportResult.Status));
+    OpenSqlite(BbliFile);
+    AssertEquals('1', ReadScalar('select count(*) from pragma_table_info(''Details'') where name = ''Title'''));
+    AssertEquals('1', ReadScalar('select count(*) from pragma_table_info(''Details'') where name = ''NewTestament'''));
+    AssertEquals('1', ReadScalar('select count(*) from pragma_table_info(''Details'') where name = ''Strongs'''));
+    AssertEquals('Ang Malayang Biblia, Bagong Testamento', ReadScalar('select Title from Details'));
+    AssertEquals('AMB', ReadScalar('select Abbreviation from Details'));
+    AssertEquals('4', ReadScalar('select Version from Details'));
+    AssertTrue('e-Sword Details.Information preserves continuation', Pos('Ikalawa', ReadScalar('select Information from Details')) > 0);
+    FreeAndNil(Connection);
+
+    // 3. MySword .bbl.mybible falls back Title from Description when title= is omitted
+    ExportResult := FExporter.ExportDestinationTextWithStrongs(
+      MySwordFile, nil, Options, nil, nil, nil);
+    AssertEquals(ExportResult.ErrorMessage, Ord(esSuccess), Ord(ExportResult.Status));
+    OpenSqlite(MySwordFile);
+    AssertEquals('Ang Malayang Biblia, Bagong Testamento', ReadScalar('select Title from Details'));
+    AssertTrue('MySword Details.Comments has About HTML', Pos('<h2>AMB</h2>', ReadScalar('select Comments from Details')) > 0);
+    FreeAndNil(Connection);
+
+    // 4. USFM .usfm.zip wraps copr.htm with UTF-8 charset and keeps multiline about=
+    ExportResult := FExporter.ExportDestinationTextWithStrongs(
+      UsfmZipFile, nil, Options, nil, nil, nil);
+    AssertEquals(ExportResult.ErrorMessage, Ord(esSuccess), Ord(ExportResult.Status));
+    ForceDirectories(ExtractDir);
+    Unzip := TUnZipper.Create;
+    try
+      Unzip.FileName := UsfmZipFile;
+      Unzip.OutputPath := ExtractDir;
+      Unzip.UnZipAllFiles;
+    finally
+      Unzip.Free;
+    end;
+    AssertTrue('copr.htm must exist inside USFM zip', FileExists(IncludeTrailingPathDelimiter(ExtractDir) + 'copr.htm'));
+    CoprHtml := string(ReadBinaryFile(IncludeTrailingPathDelimiter(ExtractDir) + 'copr.htm'));
+    AssertTrue('copr.htm must declare UTF-8 charset', Pos('<meta charset="utf-8">', CoprHtml) > 0);
+    AssertTrue('copr.htm must keep continuation lines', Pos('Ikalawa', CoprHtml) > 0);
+  finally
+    Connection.Free;
+    DeleteFile(NtFile);
+    DeleteFile(BbliFile);
+    DeleteFile(MySwordFile);
+    DeleteFile(UsfmZipFile);
+    if DirectoryExists(ExtractDir) then
+      DeleteDirectory(ExtractDir, False);
+  end;
 end;
 
 initialization

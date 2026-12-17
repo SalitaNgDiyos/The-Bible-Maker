@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.085 (2026-12-11) - Swete Layout Without Empty Verses
+### 0. Version 2.0.0.086 (2026-12-17) - About / Author's Comment Format Fixes
+* **About page & module metadata (`project_exporter.pas`, `esword_usfm.pas`, `myswordmodule.pas`, `github_publisher.pas`):** Converted HTML `about=` pages (including multiline `\` continuations) into clean single-line RTF in theWord exports (`.ont/.ot/.nt`), switched e-Sword `.bbli` exports to the native `Details` schema (`Title`, `Abbreviation`, `Information`, `Version=4`, `OldTestament`, `NewTestament`, `Apocrypha`, `Strongs`, `RightToLeft`), added a `Description` fallback for MySword `Details.Title`, wrapped USFM `copr.htm` with `<!DOCTYPE html>` and `<meta charset="utf-8">`, and read multiline `about=\` values reliably in USFM, e-Sword, and `UpsertAboutInProperties`.
+
+### 0a. Version 2.0.0.085 (2026-12-11) - Swete Layout Without Empty Verses
 * **Swete layout (`include/lxx_swete_defs.inc`, `scripts/lxx/profiles/build_swete.py`):** The Swete layout (File > New project, Convert to LXX) no longer has the 523 verses that have no Greek word in Swete's edition (Gen 31:51, 1Sa 17:12-31, Ode 10:1-51 and others): it now has 28,887 verses instead of 29,410, so a Swete USFM or theWord module imports with no empty verse. Projects already made with the old Swete layout keep their rows.
 
 ### 0. Version 2.0.0.081 (2026-12-07) - Fix Timotheos Bidirectional Verse Synchronization on Linux

@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.086 (64-bit Edition) - 2026-12-17' + LineEnding +
+  '- Fixed: About/author''s comment exports across all Bible formats (theWord HTML-to-RTF conversion, native e-Sword .bbli Details columns, MySword Title fallback, USFM UTF-8 copr.htm wrapper, and multiline about=\ support).' + LineEnding +
   'Version 2.0.0.085 (64-bit Edition) - 2026-12-11' + LineEnding +
   '- The Swete layout (File > New project, Convert to LXX) no longer has the 523 verses that have no Greek word in Swete''s edition (Gen 31:51, 1Sa 17:12-31, Ode 10:1-51 and others): it now has 28,887 verses instead of 29,410, so a Swete USFM or theWord module imports with no empty verse. Projects already made with the old Swete layout keep their rows.' + LineEnding +
   'Version 2.0.0.084 (64-bit Edition) - 2026-12-08' + LineEnding +
