@@ -1,3 +1,6 @@
+Version 2.0.0.087 - 2026-12-17
+- Added Project -> Project file location... dialog showing the open project's file name, formatted file size, full file path, and folder, with Open folder and Copy path buttons.
+
 Version 2.0.0.086 - 2026-12-17
 - Fixed: About/author's comment exports across all Bible formats: HTML about= now converts to clean single-line RTF in theWord exports, e-Sword .bbli uses native Details columns (Title, Information, Version=4, OldTestament, NewTestament, Apocrypha, Strongs, RightToLeft), MySword falls back Details.Title to Description, USFM copr.htm wraps with UTF-8 charset, and multiline about=\ values no longer truncate.
 
