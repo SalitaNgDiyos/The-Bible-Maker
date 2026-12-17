@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.086 (2026-12-17) - About / Author's Comment Format Fixes
+### 0. Version 2.0.0.087 (2026-12-17) - Project File Location Dialog
+* **Project file location (`formprincipal.pas`):** Added **Project → Project file location...** showing the open project's file name, formatted file size, full path, and folder path, with **Open folder** (highlighting the file in Explorer on Windows / opening the directory on Linux) and **Copy path** buttons.
+
+### 0a. Version 2.0.0.086 (2026-12-17) - About / Author's Comment Format Fixes
 * **About page & module metadata (`project_exporter.pas`, `esword_usfm.pas`, `myswordmodule.pas`, `github_publisher.pas`):** Converted HTML `about=` pages (including multiline `\` continuations) into clean single-line RTF in theWord exports (`.ont/.ot/.nt`), switched e-Sword `.bbli` exports to the native `Details` schema (`Title`, `Abbreviation`, `Information`, `Version=4`, `OldTestament`, `NewTestament`, `Apocrypha`, `Strongs`, `RightToLeft`), added a `Description` fallback for MySword `Details.Title`, wrapped USFM `copr.htm` with `<!DOCTYPE html>` and `<meta charset="utf-8">`, and read multiline `about=\` values reliably in USFM, e-Sword, and `UpsertAboutInProperties`.
 
 ### 0a. Version 2.0.0.085 (2026-12-11) - Swete Layout Without Empty Verses

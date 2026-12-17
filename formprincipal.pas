@@ -316,6 +316,7 @@ type
     FToolsOuterSeparator: TMenuItem;
     FHelpMenuSeparator: TMenuItem;
     FProjectChangeLogItem: TMenuItem;
+    FProjectLocationItem: TMenuItem;
     FDest2Separator: TMenuItem;
     FDest2EnableItem: TMenuItem;
     FConvertToLXXItem: TMenuItem;
@@ -598,6 +599,7 @@ type
     procedure DoOpenProject(filename: string);
     procedure CheckFileAssociation;
     procedure ProjectChangeLogClick(Sender: TObject);
+    procedure ProjectLocationClick(Sender: TObject);
     procedure Dest2EnableClick(Sender: TObject);
     procedure Dest2SwitchClick(Sender: TObject);
     procedure ConvertToLXXClick(Sender: TObject);
@@ -956,7 +958,8 @@ uses FormNewProject, FormProjectProperties, FormProjectExport, FormMergeProjects
   github_publisher, form_github_publish, bible_book_names, destination_slots,
   project_lxx_converter, lxx_rahlfs_versification, form_linked_memory,
   project_link_importer,
-  form_import_links;
+  form_import_links,
+  Clipbrd;
 
 {$R *.lfm}
 
@@ -1900,6 +1903,17 @@ begin
     MenuItemLlmOptions.Parent.Remove(MenuItemLlmOptions);
   MenuItem1.Insert(MenuItem19.MenuIndex + 1, MenuItemLlmOptions);
 
+  if FProjectLocationItem = nil then
+  begin
+    FProjectLocationItem := TMenuItem.Create(MainMenu1);
+    FProjectLocationItem.Caption := 'Project file &location...';
+    FProjectLocationItem.OnClick := @ProjectLocationClick;
+  end
+  else if Assigned(FProjectLocationItem.Parent) then
+    FProjectLocationItem.Parent.Remove(FProjectLocationItem);
+  FProjectLocationItem.Enabled := Assigned(CurrentProject);
+  MenuItem1.Insert(MenuItemSaveProjectAs.MenuIndex + 1, FProjectLocationItem);
+
   if FPublishGitHubItem = nil then
   begin
     FPublishGitHubItem := TMenuItem.Create(MainMenu1);
@@ -2279,6 +2293,8 @@ begin
   end;
   if Assigned(FProjectChangeLogItem) then
     FProjectChangeLogItem.Enabled := Assigned(CurrentProject);
+  if Assigned(FProjectLocationItem) then
+    FProjectLocationItem.Enabled := Assigned(CurrentProject);
   UpdateConvertToLXXMenu;
   UpdateLinkedMemoryMenu;
   UpdateDestination2Menu;
@@ -5890,6 +5906,7 @@ begin
   ActionSaveProjectAs.Enabled := false;
   ActionCloseProject.Enabled := false;
   ActionProjectProperties.Enabled := false;
+  if Assigned(FProjectLocationItem) then FProjectLocationItem.Enabled := false;
   ActionFirstVerse.Enabled := false;
   ActionLastVerse.Enabled := false;
   ActionNextVerse.Enabled := false;
@@ -9689,6 +9706,149 @@ begin
     MenuItemUnregisterFileAssoc.Visible := False;
 end;
 {$ENDIF}
+
+type
+  TProjectLocationDialog = class(TForm)
+  private
+    FFullPath: string;
+    FFolderPath: string;
+    FStatusLabel: TLabel;
+    procedure OpenFolderClick(Sender: TObject);
+    procedure CopyPathClick(Sender: TObject);
+  end;
+
+procedure TProjectLocationDialog.OpenFolderClick(Sender: TObject);
+begin
+  {$IFDEF WINDOWS}
+  if PtrUInt(ShellExecuteW(0, 'open', 'explorer.exe',
+    PWideChar(UTF8Decode('/select,"' + FFullPath + '"')), nil, SW_SHOWNORMAL)) <= 32 then
+    OpenDocument(FFolderPath);
+  {$ELSE}
+  OpenDocument(FFolderPath);
+  {$ENDIF}
+end;
+
+procedure TProjectLocationDialog.CopyPathClick(Sender: TObject);
+begin
+  Clipboard.AsText := FFullPath;
+  if Assigned(FStatusLabel) then
+    FStatusLabel.Caption := 'Path copied to clipboard.';
+end;
+
+procedure TMainForm.ProjectLocationClick(Sender: TObject);
+var
+  FullPath, FolderPath, SizeText: string;
+  Bytes: Int64;
+  Dlg: TProjectLocationDialog;
+  NameLbl, SizeLbl, PathLbl, FolderLbl: TLabel;
+  PathEdit, FolderEdit: TEdit;
+  OpenBtn, CopyBtn, CloseBtn: TButton;
+  Margin, InnerW, BtnW, BtnH, RowY: Integer;
+begin
+  if (CurrentProject = nil) or (Trim(CurrentProject.FileName) = '') then
+    Exit;
+
+  FullPath := ExpandFileName(CurrentProject.FileName);
+  FolderPath := ExcludeTrailingPathDelimiter(ExtractFileDir(FullPath));
+  Bytes := FileSize(FullPath);
+  if Bytes >= 1048576 then
+    SizeText := Format('%.1f MB (%s bytes)', [Bytes / 1048576.0, FormatFloat('#,##0', Bytes)])
+  else if Bytes >= 1024 then
+    SizeText := Format('%.1f KB (%s bytes)', [Bytes / 1024.0, FormatFloat('#,##0', Bytes)])
+  else if Bytes >= 0 then
+    SizeText := Format('%s bytes', [FormatFloat('#,##0', Bytes)])
+  else
+    SizeText := 'Unknown size';
+
+  Dlg := TProjectLocationDialog.CreateNew(Self);
+  try
+    Dlg.FFullPath := FullPath;
+    Dlg.FFolderPath := FolderPath;
+    Dlg.Caption := 'Project file location';
+    Dlg.BorderStyle := bsDialog;
+    Dlg.Position := poMainFormCenter;
+    Dlg.ClientWidth := UIScale(Dlg, 520);
+    Dlg.ClientHeight := UIScale(Dlg, 232);
+
+    Margin := UIScale(Dlg, 14);
+    InnerW := Dlg.ClientWidth - Margin * 2;
+    RowY := Margin;
+
+    NameLbl := TLabel.Create(Dlg);
+    NameLbl.Parent := Dlg;
+    NameLbl.SetBounds(Margin, RowY, InnerW, UIScale(Dlg, 18));
+    NameLbl.Caption := ExtractFileName(FullPath);
+    NameLbl.Font.Style := [fsBold];
+    Inc(RowY, UIScale(Dlg, 20));
+
+    SizeLbl := TLabel.Create(Dlg);
+    SizeLbl.Parent := Dlg;
+    SizeLbl.SetBounds(Margin, RowY, InnerW, UIScale(Dlg, 16));
+    SizeLbl.Caption := 'Size: ' + SizeText;
+    Inc(RowY, UIScale(Dlg, 24));
+
+    PathLbl := TLabel.Create(Dlg);
+    PathLbl.Parent := Dlg;
+    PathLbl.SetBounds(Margin, RowY, InnerW, UIScale(Dlg, 16));
+    PathLbl.Caption := 'File path:';
+    Inc(RowY, UIScale(Dlg, 18));
+
+    PathEdit := TEdit.Create(Dlg);
+    PathEdit.Parent := Dlg;
+    PathEdit.SetBounds(Margin, RowY, InnerW, UIScale(Dlg, 26));
+    PathEdit.ReadOnly := True;
+    PathEdit.Text := FullPath;
+    Inc(RowY, UIScale(Dlg, 34));
+
+    FolderLbl := TLabel.Create(Dlg);
+    FolderLbl.Parent := Dlg;
+    FolderLbl.SetBounds(Margin, RowY, InnerW, UIScale(Dlg, 16));
+    FolderLbl.Caption := 'Folder:';
+    Inc(RowY, UIScale(Dlg, 18));
+
+    FolderEdit := TEdit.Create(Dlg);
+    FolderEdit.Parent := Dlg;
+    FolderEdit.SetBounds(Margin, RowY, InnerW, UIScale(Dlg, 26));
+    FolderEdit.ReadOnly := True;
+    FolderEdit.Text := FolderPath;
+    Inc(RowY, UIScale(Dlg, 32));
+
+    Dlg.FStatusLabel := TLabel.Create(Dlg);
+    Dlg.FStatusLabel.Parent := Dlg;
+    Dlg.FStatusLabel.SetBounds(Margin, RowY, InnerW, UIScale(Dlg, 16));
+    Dlg.FStatusLabel.Caption := '';
+
+    BtnW := UIScale(Dlg, 110);
+    BtnH := UIScale(Dlg, 30);
+    RowY := Dlg.ClientHeight - Margin - BtnH;
+
+    OpenBtn := TButton.Create(Dlg);
+    OpenBtn.Parent := Dlg;
+    OpenBtn.SetBounds(Margin, RowY, BtnW, BtnH);
+    OpenBtn.Caption := '&Open folder';
+    OpenBtn.OnClick := @Dlg.OpenFolderClick;
+
+    CopyBtn := TButton.Create(Dlg);
+    CopyBtn.Parent := Dlg;
+    CopyBtn.SetBounds(Margin + BtnW + UIScale(Dlg, 8), RowY, BtnW, BtnH);
+    CopyBtn.Caption := '&Copy path';
+    CopyBtn.OnClick := @Dlg.CopyPathClick;
+
+    CloseBtn := TButton.Create(Dlg);
+    CloseBtn.Parent := Dlg;
+    CloseBtn.SetBounds(Dlg.ClientWidth - Margin - BtnW, RowY, BtnW, BtnH);
+    CloseBtn.Caption := 'Close';
+    CloseBtn.Default := True;
+    CloseBtn.Cancel := True;
+    CloseBtn.ModalResult := mrClose;
+
+    ApplyDarkModeToWindow(Dlg, CurrentSkin.IsDark);
+    ApplySkinToForm(Dlg, CurrentSkin);
+    Dlg.ShowModal;
+  finally
+    Dlg.Free;
+  end;
+end;
 
 procedure TMainForm.CheckFileAssociation;
 begin

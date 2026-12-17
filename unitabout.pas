@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.087 (64-bit Edition) - 2026-12-17' + LineEnding +
+  '- Added Project > Project file location... showing the open project''s file name, formatted size, full file path, and folder, with Open folder and Copy path buttons.' + LineEnding +
   'Version 2.0.0.086 (64-bit Edition) - 2026-12-17' + LineEnding +
   '- Fixed: About/author''s comment exports across all Bible formats (theWord HTML-to-RTF conversion, native e-Sword .bbli Details columns, MySword Title fallback, USFM UTF-8 copr.htm wrapper, and multiline about=\ support).' + LineEnding +
   'Version 2.0.0.085 (64-bit Edition) - 2026-12-11' + LineEnding +
