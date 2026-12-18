@@ -248,6 +248,7 @@ const
     'destinations swaps all per-destination settings cleanly both ways.' + LineEnding + LineEnding +
     'LINKED ASSOCIATION MEMORY & COPY LINKS' + LineEnding +
     '  - Link another .tbm/.bib project as a live read-only association memory source for statistical suggestions.' + LineEnding +
+    '  - Update Assoc./Translation Memory runs automatically on project load and indexes both Work Text 1 and Work Text 2.' + LineEnding +
     '  - Copy Links from Another Project transfers existing associations and remaps word indexes automatically.',
     // 16
     'SIX VERSIFICATION PROFILES' + LineEnding + LineEnding +

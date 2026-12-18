@@ -139,6 +139,9 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.088 (64-bit Edition) - 2026-12-18' + LineEnding +
+  '- Renamed Recreate association memory to Update Assoc./Translation Memory and made it run automatically every time a project is loaded.' + LineEnding +
+  '- Work Text 2 (Destination 2) links now contribute to Association/Translation Memory alongside Work Text 1.' + LineEnding +
   'Version 2.0.0.087 (64-bit Edition) - 2026-12-17' + LineEnding +
   '- Added Project > Project file location... showing the open project''s file name, formatted size, full file path, and folder, with Open folder and Copy path buttons.' + LineEnding +
   'Version 2.0.0.086 (64-bit Edition) - 2026-12-17' + LineEnding +
@@ -2074,7 +2077,7 @@ begin
         '     • Click the "Memory" tab in the right-hand Context Panel (or click any word in the current verse to focus its entry in Translation Memory).' + sLineBreak +
         '     • Sort entries by "Verse order" or "Rarest first" using the Order dropdown.' + sLineBreak +
         '     • Inspect how each Greek/Hebrew word or Strong''s number has been translated across your project, hover or expand occurrences to preview highlighted verses inline, or click an occurrence to navigate there (and use Alt+Left / Alt+Right to return).' + sLineBreak +
-        '     • Use Rebuild Association Memory in Project > Maintenance whenever you want a fresh full-project index.';
+        '     • Update Assoc./Translation Memory runs automatically every time you load a project (and can also be triggered manually in Project > Maintenance); when Work Text 2 is enabled, both Work Text 1 and Work Text 2 links contribute to Translation Memory.';
 
     10:
       Result :=

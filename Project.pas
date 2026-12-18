@@ -901,9 +901,9 @@ resourcestring
   SVacuumDone = 'Vacuum done!';
   SVacuumProgressTitle = 'Optimize project';
   SVacuumProgressMessage = 'Optimizing project database...';
-  SAssociationMemoryProgressTitle = 'Association memory';
+  SAssociationMemoryProgressTitle = 'Update Assoc./Translation Memory';
   SAssociationMemoryProgressMessage =
-    'Updating after a The Bible Maker or project change...';
+    'Updating Assoc./Translation Memory...';
   SAssociationMemoryProgressDetailFmt = '%s (%d of %d)';
   SAssociationMemoryWriting = 'Writing association memory...';
   SAssociationMemoryValidating = 'Validating association memory...';
@@ -5804,7 +5804,6 @@ procedure TProject.OpenProject(Nome: string);
 var
   t: TTipoTextoBiblico;
   s: string;
-  MemoryValidationError: string;
   f: TFont;
   i: Integer;
   OldExporting: Boolean;
@@ -5981,9 +5980,7 @@ begin
 
   FAtivo := true;
   FDisplayTags := false;
-  if FAssociationMemory.NeedsRebuild or
-     (Assigned(FSuggestionManager) and
-      not FSuggestionManager.Validate(MemoryValidationError)) then
+  if Assigned(FAssociationMemory) and Assigned(FSuggestionManager) then
     try
       RebuildSuggestionDatabase(nil);
     except
@@ -7205,6 +7202,7 @@ end;
 procedure TProject.RebuildAssociationMemory(ProgressBar: TProgressBar);
 var
   verseData: TVerseData;
+  verseData2: TVerseData;
   SavedMarker: string;
   OldScrollEventsEnabled: Boolean;
   OldExporting: Boolean;
@@ -7292,6 +7290,19 @@ begin
         FAssociationMemory.AddVerse(verseData.ReferenceID,
           verseData.ReferenceName, verseData.OriginalText,
           verseData.TranslatedText, verseData.Associations);
+        if Destination2Enabled then
+        begin
+          FVerseRepository.UseInactiveDestination := True;
+          try
+            verseData2 := FVerseRepository.ReadCurrentVerseData;
+          finally
+            FVerseRepository.UseInactiveDestination := False;
+          end;
+          if not Trim(verseData2.Associations).IsEmpty then
+            FAssociationMemory.AddVerse(verseData2.ReferenceID,
+              verseData2.ReferenceName, verseData2.OriginalText,
+              verseData2.TranslatedText, verseData2.Associations);
+        end;
         if assigned(ProgressBar) then
         begin
            ProgressBar.StepIt;

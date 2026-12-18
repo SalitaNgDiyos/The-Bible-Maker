@@ -6,7 +6,12 @@
 
 ## Version History
 
-### 0. Version 2.0.0.087 (2026-12-17) - Project File Location Dialog
+### 0. Version 2.0.0.088 (2026-12-18) - Auto Update Assoc./Translation Memory and Work Text 2 TM
+* **Update Assoc./Translation Memory (`formprincipal.pas`, `formprincipal.lfm`, `Project.pas`):** Renamed **Recreate association memory** to **Update Assoc./Translation Memory** and made it run automatically every time a project is loaded.
+* **Work Text 2 TM contribution (`Project.pas`):** When Destination 2 / Work Text 2 is enabled, links saved in Work Text 2 (`pare_pares2`) now contribute to Association/Translation Memory alongside Work Text 1.
+* **User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Updated the in-app User Guide to document the automatic update on project load and Work Text 2 Translation Memory support.
+
+### 0a. Version 2.0.0.087 (2026-12-17) - Project File Location Dialog
 * **Project file location (`formprincipal.pas`):** Added **Project → Project file location...** showing the open project's file name, formatted file size, full path, and folder path, with **Open folder** (highlighting the file in Explorer on Windows / opening the directory on Linux) and **Copy path** buttons.
 
 ### 0a. Version 2.0.0.086 (2026-12-17) - About / Author's Comment Format Fixes
