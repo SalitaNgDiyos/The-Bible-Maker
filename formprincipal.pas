@@ -833,7 +833,7 @@ resourcestring
   SApplyPatchMenu = '&Apply patch...';
   SMaintenanceMenu = '&Maintenance';
   SCompactProjectMenu = '&Compact project database';
-  SRebuildAssociationMemoryMenu = '&Recreate association memory';
+  SRebuildAssociationMemoryMenu = '&Update Assoc./Translation Memory';
   SExitMenu = 'E&xit';
   SPreviousVerseMenu = '&Previous verse';
   SNextVerseMenu = '&Next verse';
@@ -1118,8 +1118,8 @@ resourcestring
   SNewProjectCleanupCloseFailed = 'Could not close the incomplete project.';
   SNewProjectCleanupDeleteFailed = 'Could not remove the incomplete project file:'#13#10'%s';
   SNewProjectUnknownFailure = 'An unexpected error prevented the project from being created.';
-  SRebuildAssociationMemoryTitle = 'Association memory';
-  SRebuildAssociationMemoryProgress = 'Recreating association memory...';
+  SRebuildAssociationMemoryTitle = 'Update Assoc./Translation Memory';
+  SRebuildAssociationMemoryProgress = 'Updating Assoc./Translation Memory...';
   SChanged = 'changed';
   SAnalyzingVerse = 'Analyzing verse...';
   SLLMUsageStatus = 'Tokens: prompt %d, completion %d, total %d';

@@ -748,7 +748,7 @@ object MainForm: TMainForm
       OnExecute = ActionMergeProjectsExecute
     end
     object ActionRebuildSuggestionDatabase: TAction
-      Caption = 'Recreate association memory'
+      Caption = 'Update Assoc./Translation Memory'
       OnExecute = ActionRebuildSuggestionDatabaseExecute
     end
     object ActionSyncTheWordVerse: TAction
