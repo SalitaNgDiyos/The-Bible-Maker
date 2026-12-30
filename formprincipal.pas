@@ -17,7 +17,7 @@ uses
   LCLType, LMessages, LazUTF8, ChapterView, UnitPleaseWait, CommentsView, ONTTokenizer,
   status_catalog, SynEdit, project_setup_model, translation_memory_model,
   project_creation_staging, FormApplicationPreferences, theword_sync_state,
-  ui_icons, ui_style, unitskins, menubar_skin, verse_panel_strip;
+  ui_icons, ui_style, unitskins, menubar_skin, verse_panel_strip, external_ref_bible;
 
 type
   { TMainForm }
@@ -377,6 +377,15 @@ type
     FPropsLoadedFor: array[tbOrigem..tbConsulta2] of TProject;
     FPropsModified: array[tbOrigem..tbConsulta2] of Boolean;
     FStripTimer: TTimer;
+    FRef2SwitchBar: TPanel;
+    FRef2Combo: TComboBox;
+    FRef2ManageBtn: TButton;
+    FRef2ExtMemo: TMemo;
+    FRef2ChoiceKeys: TStringList;
+    FRef2Choice: string;
+    FExtRefPaths: array[0..1] of string;
+    FExtRefBibles: array[0..1] of TExternalRefBible;
+    FSyncingRef2Combo: Boolean;
     FActionNewFeaturesGuide: TAction;
     FNewFeaturesGuideMenuItem: TMenuItem;
     FActionToggleChapterPanel: TAction;
@@ -566,6 +575,15 @@ type
     procedure PlaceSaveStatusPanel;
     procedure StatusBarBoundsChanged(Sender: TObject);
     procedure LayoutVersePanelLabels;
+    procedure CreateRef2SwitchBar;
+    procedure LoadExternalRefBiblesFromIni;
+    procedure SaveExternalRefBiblesToIni;
+    procedure RebuildRef2Combo;
+    procedure LayoutRef2SwitchBar;
+    procedure RefreshRef2ExternalDisplay;
+    procedure ApplyRef2SwitchBarTheme;
+    procedure Ref2ComboChange(Sender: TObject);
+    procedure Ref2ManageBtnClick(Sender: TObject);
     procedure ResetMainLayout;
     procedure SetChapterPanelVisible(AVisible: Boolean; AResizeWindow: Boolean = True);
     procedure ActionToggleChapterPanelExecute(Sender: TObject);
@@ -1704,6 +1722,7 @@ begin
   RadioGroupStatus.ItemHeight := UIScale(Self, 24);
   LayoutStateHeader;
   LayoutGuidePanel;
+  RebuildRef2Combo;
   LayoutVersePanelLabels;
 end;
 
@@ -1815,6 +1834,7 @@ begin
     StyleControl(FVersePanelLabels[TextType], uirSurface);
   LayoutStateHeader;
   LayoutGuidePanel;
+  RebuildRef2Combo;
   LayoutVersePanelLabels;
 end;
 
@@ -3563,6 +3583,7 @@ begin
   Splitter5.OnMoved := @SplitterMoved;
 
   CreateVersePanelStrips;
+  RebuildRef2Combo;
   LayoutVersePanelLabels;
 end;
 
@@ -3624,6 +3645,7 @@ begin
     FStripTimer.Interval := 50;
     FStripTimer.OnTimer := @StripTimerTick;
   end;
+  CreateRef2SwitchBar;
 end;
 
 procedure TMainForm.StripTimerTick(Sender: TObject);
@@ -3706,6 +3728,8 @@ begin
     end;
 
     ShowStrip := Box.Visible and PointerInside;
+    if (TextType = tbConsulta2) and (FRef2Choice <> '') and (FRef2Choice <> 'ref2') then
+      ShowStrip := False;
     Strip.ShowControls := ProjectActive;
     Strip.EditActive := Editing;
     Strip.EditRawMode := ProjectActive;
@@ -3763,9 +3787,11 @@ begin
         Verse.BottomInset := StripH
       else
         Verse.BottomInset := 0;
-      Verse.ShowChevrons(PointerInside and (not PropsOpen) and (not Editing));
+      Verse.ShowChevrons(PointerInside and (not PropsOpen) and (not Editing) and
+        not ((TextType = tbConsulta2) and (FRef2Choice <> '') and (FRef2Choice <> 'ref2')));
     end;
   end;
+  LayoutRef2SwitchBar;
 end;
 
 procedure TMainForm.StripStatusPick(Sender: TObject; DisplayIndex: Integer);
@@ -3918,6 +3944,7 @@ begin
         end;
       end;
     end;
+  RebuildRef2Combo;
   LayoutVersePanelLabels;
 end;
 
@@ -5444,6 +5471,513 @@ begin
   UpdateVersePanelStrips;
 end;
 
+type
+  TRef2ManageDialog = class(TForm)
+  private
+    FOwnerMain: TMainForm;
+    FSlotLabels: array[0..1] of TLabel;
+    FPathLabels: array[0..1] of TLabel;
+    FBrowseBtns: array[0..1] of TButton;
+    FRemoveBtns: array[0..1] of TButton;
+    procedure RefreshRows;
+    procedure BrowseClick(Sender: TObject);
+    procedure RemoveClick(Sender: TObject);
+  public
+    constructor CreateForMain(AMain: TMainForm);
+  end;
+
+constructor TRef2ManageDialog.CreateForMain(AMain: TMainForm);
+var
+  Slot, TopY, Pad, RowH, BtnW: Integer;
+  HeaderLbl: TLabel;
+  CloseBtn: TButton;
+begin
+  inherited CreateNew(AMain);
+  FOwnerMain := AMain;
+  Caption := 'Extra Reference Bibles (Reference 3 & 4)';
+  BorderStyle := bsDialog;
+  Position := poMainFormCenter;
+  Pad := UIScale(AMain, 14);
+  BtnW := UIScale(AMain, 86);
+  RowH := UIScale(AMain, 58);
+  ClientWidth := UIScale(AMain, 520);
+  ClientHeight := UIScale(AMain, 232);
+
+  HeaderLbl := TLabel.Create(Self);
+  HeaderLbl.Parent := Self;
+  HeaderLbl.Left := Pad;
+  HeaderLbl.Top := Pad;
+  HeaderLbl.Width := ClientWidth - Pad * 2;
+  HeaderLbl.WordWrap := True;
+  HeaderLbl.Caption :=
+    'Add up to 2 external Bible files to switch between in the Reference 2 panel dropdown ' +
+    '(4 Reference Bibles total). Files are read directly without modifying your project.';
+
+  TopY := Pad + UIScale(AMain, 44);
+  for Slot := 0 to 1 do
+  begin
+    FSlotLabels[Slot] := TLabel.Create(Self);
+    FSlotLabels[Slot].Parent := Self;
+    FSlotLabels[Slot].Left := Pad;
+    FSlotLabels[Slot].Top := TopY;
+    FSlotLabels[Slot].Font.Style := [fsBold];
+
+    FPathLabels[Slot] := TLabel.Create(Self);
+    FPathLabels[Slot].Parent := Self;
+    FPathLabels[Slot].Left := Pad;
+    FPathLabels[Slot].Top := TopY + UIScale(AMain, 20);
+    FPathLabels[Slot].Width := ClientWidth - Pad * 2 - BtnW * 2 - UIScale(AMain, 16);
+    FPathLabels[Slot].ShowHint := True;
+
+    FBrowseBtns[Slot] := TButton.Create(Self);
+    FBrowseBtns[Slot].Parent := Self;
+    FBrowseBtns[Slot].Tag := Slot;
+    FBrowseBtns[Slot].Width := BtnW;
+    FBrowseBtns[Slot].Height := UIScale(AMain, 28);
+    FBrowseBtns[Slot].Left := ClientWidth - Pad - BtnW * 2 - UIScale(AMain, 8);
+    FBrowseBtns[Slot].Top := TopY + UIScale(AMain, 6);
+    FBrowseBtns[Slot].OnClick := @BrowseClick;
+
+    FRemoveBtns[Slot] := TButton.Create(Self);
+    FRemoveBtns[Slot].Parent := Self;
+    FRemoveBtns[Slot].Tag := Slot;
+    FRemoveBtns[Slot].Caption := 'Remove';
+    FRemoveBtns[Slot].Width := BtnW;
+    FRemoveBtns[Slot].Height := UIScale(AMain, 28);
+    FRemoveBtns[Slot].Left := ClientWidth - Pad - BtnW;
+    FRemoveBtns[Slot].Top := TopY + UIScale(AMain, 6);
+    FRemoveBtns[Slot].OnClick := @RemoveClick;
+
+    Inc(TopY, RowH);
+  end;
+
+  CloseBtn := TButton.Create(Self);
+  CloseBtn.Parent := Self;
+  CloseBtn.Caption := 'Close';
+  CloseBtn.ModalResult := mrClose;
+  CloseBtn.Default := True;
+  CloseBtn.Cancel := True;
+  CloseBtn.Width := BtnW;
+  CloseBtn.Height := UIScale(AMain, 30);
+  CloseBtn.Left := ClientWidth - Pad - BtnW;
+  CloseBtn.Top := ClientHeight - Pad - CloseBtn.Height;
+
+  RefreshRows;
+  ApplyFormStyle(Self);
+  ApplyDarkModeToWindow(Self, CurrentSkin.IsDark);
+  ApplySkinToForm(Self, CurrentSkin);
+end;
+
+procedure TRef2ManageDialog.RefreshRows;
+var
+  Slot: Integer;
+  Path, Title: string;
+begin
+  for Slot := 0 to 1 do
+  begin
+    Path := Trim(FOwnerMain.FExtRefPaths[Slot]);
+    if Path = '' then
+    begin
+      FSlotLabels[Slot].Caption := Format('Reference %d — (empty)', [Slot + 3]);
+      FPathLabels[Slot].Caption := 'No file selected';
+      FPathLabels[Slot].Hint := '';
+      FBrowseBtns[Slot].Caption := 'Add...';
+      FRemoveBtns[Slot].Enabled := False;
+    end
+    else
+    begin
+      if Assigned(FOwnerMain.FExtRefBibles[Slot]) and (FOwnerMain.FExtRefBibles[Slot].Title <> '') then
+        Title := FOwnerMain.FExtRefBibles[Slot].Title
+      else
+        Title := ChangeFileExt(ExtractFileName(Path), '');
+      FSlotLabels[Slot].Caption := Format('Reference %d — %s', [Slot + 3, Title]);
+      FPathLabels[Slot].Caption := ExtractFileName(Path);
+      FPathLabels[Slot].Hint := Path;
+      FBrowseBtns[Slot].Caption := 'Change...';
+      FRemoveBtns[Slot].Enabled := True;
+    end;
+  end;
+end;
+
+procedure TRef2ManageDialog.BrowseClick(Sender: TObject);
+var
+  Slot: Integer;
+  Dlg: TOpenDialog;
+  ErrMsg: string;
+  NewBible: TExternalRefBible;
+begin
+  Slot := TComponent(Sender).Tag;
+  if (Slot < 0) or (Slot > 1) then
+    Exit;
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Title := Format('Choose Bible file for Reference %d', [Slot + 3]);
+    Dlg.Filter := ExternalRefBibleDialogFilter;
+    Dlg.Options := [ofFileMustExist, ofEnableSizing];
+    if (FOwnerMain.FExtRefPaths[Slot] <> '') and
+       DirectoryExists(ExtractFileDir(FOwnerMain.FExtRefPaths[Slot])) then
+      Dlg.InitialDir := ExtractFileDir(FOwnerMain.FExtRefPaths[Slot]);
+    if not Dlg.Execute then
+      Exit;
+
+    Screen.Cursor := crHourGlass;
+    try
+      NewBible := TExternalRefBible.Create;
+      if not NewBible.LoadFromFile(Dlg.FileName, ErrMsg) then
+      begin
+        NewBible.Free;
+        MessageDlg('Reference Bible', 'Could not open Bible file:' + LineEnding + ErrMsg,
+          mtError, [mbOK], 0);
+        Exit;
+      end;
+      FreeAndNil(FOwnerMain.FExtRefBibles[Slot]);
+      FOwnerMain.FExtRefBibles[Slot] := NewBible;
+      FOwnerMain.FExtRefPaths[Slot] := Dlg.FileName;
+      FOwnerMain.FRef2Choice := Format('ext%d', [Slot]);
+      FOwnerMain.SaveExternalRefBiblesToIni;
+      FOwnerMain.RebuildRef2Combo;
+      FOwnerMain.LayoutRef2SwitchBar;
+      FOwnerMain.RefreshRef2ExternalDisplay;
+      RefreshRows;
+    finally
+      Screen.Cursor := crDefault;
+    end;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TRef2ManageDialog.RemoveClick(Sender: TObject);
+var
+  Slot: Integer;
+begin
+  Slot := TComponent(Sender).Tag;
+  if (Slot < 0) or (Slot > 1) then
+    Exit;
+  FreeAndNil(FOwnerMain.FExtRefBibles[Slot]);
+  FOwnerMain.FExtRefPaths[Slot] := '';
+  if FOwnerMain.FRef2Choice = Format('ext%d', [Slot]) then
+    FOwnerMain.FRef2Choice := 'ref2';
+  FOwnerMain.SaveExternalRefBiblesToIni;
+  FOwnerMain.RebuildRef2Combo;
+  FOwnerMain.LayoutRef2SwitchBar;
+  FOwnerMain.RefreshRef2ExternalDisplay;
+  RefreshRows;
+end;
+
+procedure TMainForm.CreateRef2SwitchBar;
+begin
+  if Assigned(FRef2SwitchBar) then
+    Exit;
+  FRef2ChoiceKeys := TStringList.Create;
+  FRef2Choice := 'ref2';
+
+  FRef2SwitchBar := TPanel.Create(Self);
+  FRef2SwitchBar.Parent := CenterPanel;
+  FRef2SwitchBar.BevelOuter := bvNone;
+  FRef2SwitchBar.BorderStyle := bsNone;
+  FRef2SwitchBar.ParentColor := False;
+  FRef2SwitchBar.Visible := False;
+  FRef2SwitchBar.Height := UIScale(Self, 26);
+
+  FRef2Combo := TComboBox.Create(Self);
+  FRef2Combo.Parent := FRef2SwitchBar;
+  FRef2Combo.Style := csDropDownList;
+  FRef2Combo.OnChange := @Ref2ComboChange;
+
+  FRef2ManageBtn := TButton.Create(Self);
+  FRef2ManageBtn.Parent := FRef2SwitchBar;
+  FRef2ManageBtn.Caption := '+ Bibles';
+  FRef2ManageBtn.Hint := 'Add or remove Reference 3 & Reference 4 external Bible files';
+  FRef2ManageBtn.ShowHint := True;
+  FRef2ManageBtn.OnClick := @Ref2ManageBtnClick;
+
+  FRef2ExtMemo := TMemo.Create(Self);
+  FRef2ExtMemo.Parent := CenterPanel;
+  FRef2ExtMemo.Align := alNone;
+  FRef2ExtMemo.Visible := False;
+  FRef2ExtMemo.ReadOnly := True;
+  FRef2ExtMemo.ScrollBars := ssAutoVertical;
+  FRef2ExtMemo.WordWrap := True;
+  FRef2ExtMemo.BorderStyle := bsNone;
+
+  LoadExternalRefBiblesFromIni;
+  RebuildRef2Combo;
+  ApplyRef2SwitchBarTheme;
+end;
+
+procedure TMainForm.LoadExternalRefBiblesFromIni;
+var
+  Slot: Integer;
+begin
+  if not Assigned(opts) then
+    Exit;
+  for Slot := 0 to 1 do
+    FExtRefPaths[Slot] := Trim(opts.ReadString('reference_bibles', Format('slot.%d', [Slot]), ''));
+  FRef2Choice := Trim(opts.ReadString('reference_bibles', 'active_choice', 'ref2'));
+  if FRef2Choice = '' then
+    FRef2Choice := 'ref2';
+end;
+
+procedure TMainForm.SaveExternalRefBiblesToIni;
+var
+  Slot: Integer;
+begin
+  if not Assigned(opts) then
+    Exit;
+  for Slot := 0 to 1 do
+    opts.WriteString('reference_bibles', Format('slot.%d', [Slot]), FExtRefPaths[Slot]);
+  opts.WriteString('reference_bibles', 'active_choice', FRef2Choice);
+end;
+
+procedure TMainForm.RebuildRef2Combo;
+var
+  Slot, Idx, ExtCount: Integer;
+  Ref2Title, Ref1Title, SlotTitle: string;
+  Dest2Active: Boolean;
+begin
+  if (not Assigned(FRef2Combo)) or (not Assigned(FRef2ChoiceKeys)) then
+    Exit;
+  FSyncingRef2Combo := True;
+  try
+    FRef2Combo.Items.Clear;
+    FRef2ChoiceKeys.Clear;
+
+    Ref2Title := '';
+    Ref1Title := '';
+    Dest2Active := False;
+    if Assigned(CurrentProject) and CurrentProject.Ativo then
+    begin
+      Ref2Title := Trim(GetVersePanelDescription(tbConsulta2));
+      Ref1Title := Trim(GetVersePanelDescription(tbConsulta1));
+      Dest2Active := CurrentProject.Destination2Enabled;
+    end;
+
+    if Ref2Title <> '' then
+      FRef2Combo.Items.Add('Reference 2 — ' + Ref2Title)
+    else
+      FRef2Combo.Items.Add('Reference 2');
+    FRef2ChoiceKeys.Add('ref2');
+
+    if not Dest2Active then
+    begin
+      if Ref1Title <> '' then
+        FRef2Combo.Items.Add('Reference 1 — ' + Ref1Title)
+      else
+        FRef2Combo.Items.Add('Reference 1');
+      FRef2ChoiceKeys.Add('ref1');
+    end;
+
+    ExtCount := 0;
+    for Slot := 0 to 1 do
+      if Trim(FExtRefPaths[Slot]) <> '' then
+      begin
+        Inc(ExtCount);
+        if Assigned(FExtRefBibles[Slot]) and (FExtRefBibles[Slot].Title <> '') then
+          SlotTitle := FExtRefBibles[Slot].Title
+        else
+          SlotTitle := ChangeFileExt(ExtractFileName(FExtRefPaths[Slot]), '');
+        FRef2Combo.Items.Add(Format('Reference %d — %s', [Slot + 3, SlotTitle]));
+        FRef2ChoiceKeys.Add(Format('ext%d', [Slot]));
+      end;
+
+    if Assigned(FRef2ManageBtn) then
+    begin
+      if ExtCount > 0 then
+        FRef2ManageBtn.Caption := 'Bibles...'
+      else
+        FRef2ManageBtn.Caption := '+ Bibles';
+    end;
+
+    Idx := FRef2ChoiceKeys.IndexOf(FRef2Choice);
+    if Idx < 0 then
+    begin
+      FRef2Choice := 'ref2';
+      Idx := 0;
+    end;
+    FRef2Combo.ItemIndex := Idx;
+  finally
+    FSyncingRef2Combo := False;
+  end;
+end;
+
+procedure TMainForm.LayoutRef2SwitchBar;
+var
+  ProjectActive, PropsOpen, Editing, ShowBar, ShowExt: Boolean;
+  Box: TScrollBox;
+  BarH, BtnW, ComboW, Pad: Integer;
+  Verse: TVerse;
+begin
+  if not Assigned(FRef2SwitchBar) then
+    Exit;
+  ProjectActive := Assigned(CurrentProject) and CurrentProject.Ativo;
+  Box := ScrollBoxRef2Verse;
+  PropsOpen := Assigned(FPropsMemos[tbConsulta2]) and FPropsMemos[tbConsulta2].Visible;
+  Editing := ProjectActive and CurrentProject.IsVerseEditorActive(tbConsulta2);
+
+  ShowBar := ProjectActive and Assigned(Box) and Box.Visible and
+    (not PropsOpen) and (not Editing);
+
+  BarH := UIScale(Self, 28);
+  if ShowBar then
+  begin
+    Pad := UIScale(Self, 4);
+    BtnW := UIScale(Self, 74);
+    FRef2SwitchBar.SetBounds(Box.Left, Box.Top, Box.ClientWidth, BarH);
+    ComboW := Max(UIScale(Self, 120), Min(UIScale(Self, 280), FRef2SwitchBar.ClientWidth - BtnW - Pad * 3));
+    FRef2Combo.SetBounds(Pad, (BarH - FRef2Combo.Height) div 2, ComboW, FRef2Combo.Height);
+    FRef2ManageBtn.SetBounds(FRef2Combo.Left + FRef2Combo.Width + Pad,
+      UIScale(Self, 2), BtnW, BarH - UIScale(Self, 4));
+    if not FRef2SwitchBar.Visible then
+      FRef2SwitchBar.Visible := True;
+    FRef2SwitchBar.BringToFront;
+  end
+  else if FRef2SwitchBar.Visible then
+    FRef2SwitchBar.Visible := False;
+
+  if ProjectActive then
+  begin
+    Verse := CurrentProject.VerseObjects[tbConsulta2];
+    if Assigned(Verse) then
+    begin
+      if ShowBar then
+        Verse.TopInset := BarH
+      else
+        Verse.TopInset := 0;
+    end;
+  end;
+
+  ShowExt := ShowBar and (FRef2Choice <> '') and (FRef2Choice <> 'ref2');
+  if Assigned(FRef2ExtMemo) then
+  begin
+    if ShowExt then
+    begin
+      FRef2ExtMemo.SetBounds(Box.Left, Box.Top + BarH, Box.Width,
+        Max(UIScale(Self, 24), Box.Height - BarH));
+      if not FRef2ExtMemo.Visible then
+        FRef2ExtMemo.Visible := True;
+      FRef2ExtMemo.BringToFront;
+      FRef2SwitchBar.BringToFront;
+    end
+    else if FRef2ExtMemo.Visible then
+      FRef2ExtMemo.Visible := False;
+  end;
+end;
+
+procedure TMainForm.RefreshRef2ExternalDisplay;
+var
+  Slot: Integer;
+  VerseText, ErrMsg, RefID, SyncRefID, Title: string;
+  SrcVerse: TVerse;
+begin
+  if (not Assigned(FRef2ExtMemo)) or (not Assigned(CurrentProject)) or
+     (not CurrentProject.Ativo) then
+    Exit;
+  if (FRef2Choice = '') or (FRef2Choice = 'ref2') then
+    Exit;
+
+  SrcVerse := CurrentProject.VerseObjects[tbConsulta2];
+  if Assigned(SrcVerse) and Assigned(SrcVerse.Font) then
+    FRef2ExtMemo.Font.Assign(SrcVerse.Font);
+  FRef2ExtMemo.Color := UIContentColor;
+  FRef2ExtMemo.Font.Color := UITextColor;
+
+  if FRef2Choice = 'ref1' then
+  begin
+    VerseText := Trim(CurrentProject.GetPlainVerseText(tbConsulta1));
+    if VerseText = '' then
+      FRef2ExtMemo.Text := '(empty)'
+    else
+      FRef2ExtMemo.Text := VerseText;
+    Exit;
+  end;
+
+  Slot := -1;
+  if FRef2Choice = 'ext0' then
+    Slot := 0
+  else if FRef2Choice = 'ext1' then
+    Slot := 1;
+  if Slot < 0 then
+    Exit;
+
+  if Trim(FExtRefPaths[Slot]) = '' then
+  begin
+    FRef2ExtMemo.Text := '(No Bible file assigned)';
+    Exit;
+  end;
+
+  if (not Assigned(FExtRefBibles[Slot])) or
+     (FExtRefBibles[Slot].FilePath <> FExtRefPaths[Slot]) then
+  begin
+    FreeAndNil(FExtRefBibles[Slot]);
+    FExtRefBibles[Slot] := TExternalRefBible.Create;
+    if not FExtRefBibles[Slot].LoadFromFile(FExtRefPaths[Slot], ErrMsg) then
+    begin
+      FRef2ExtMemo.Text := Format('Could not load %s: %s',
+        [ExtractFileName(FExtRefPaths[Slot]), ErrMsg]);
+      Exit;
+    end;
+    RebuildRef2Combo;
+  end;
+
+  RefID := CurrentProject.ID;
+  SyncRefID := CurrentProject.CurrentSyncReferenceID;
+  if FExtRefBibles[Slot].TryGetPlainVerse(RefID, SyncRefID, VerseText) and
+     (Trim(VerseText) <> '') then
+    FRef2ExtMemo.Text := VerseText
+  else
+  begin
+    Title := FExtRefBibles[Slot].Title;
+    if Title = '' then
+      Title := ExtractFileName(FExtRefPaths[Slot]);
+    FRef2ExtMemo.Text := Format('(Verse not found in %s)', [Title]);
+  end;
+end;
+
+procedure TMainForm.ApplyRef2SwitchBarTheme;
+begin
+  if Assigned(FRef2SwitchBar) then
+  begin
+    FRef2SwitchBar.Color := UISurfaceColor;
+    FRef2SwitchBar.Font.Color := UITextColor;
+  end;
+  if Assigned(FRef2Combo) then
+  begin
+    FRef2Combo.Color := UIContentColor;
+    FRef2Combo.Font.Color := UITextColor;
+  end;
+  if Assigned(FRef2ExtMemo) then
+  begin
+    FRef2ExtMemo.Color := UIContentColor;
+    FRef2ExtMemo.Font.Color := UITextColor;
+  end;
+end;
+
+procedure TMainForm.Ref2ComboChange(Sender: TObject);
+begin
+  if FSyncingRef2Combo or (not Assigned(FRef2Combo)) or (not Assigned(FRef2ChoiceKeys)) then
+    Exit;
+  if (FRef2Combo.ItemIndex < 0) or (FRef2Combo.ItemIndex >= FRef2ChoiceKeys.Count) then
+    Exit;
+  FRef2Choice := FRef2ChoiceKeys[FRef2Combo.ItemIndex];
+  SaveExternalRefBiblesToIni;
+  LayoutRef2SwitchBar;
+  RefreshRef2ExternalDisplay;
+  UpdateVersePanelStrips;
+end;
+
+procedure TMainForm.Ref2ManageBtnClick(Sender: TObject);
+var
+  Dlg: TRef2ManageDialog;
+begin
+  Dlg := TRef2ManageDialog.CreateForMain(Self);
+  try
+    Dlg.ShowModal;
+  finally
+    Dlg.Free;
+  end;
+end;
+
 procedure TMainForm.ResetMainLayout;
 var
   DefaultTreeWidth, DefaultContextWidth, DefaultCommentsHeight,
@@ -5506,6 +6040,7 @@ begin
   ScrollBoxRef2Verse.SetBounds(1, Splitter4.Top + Splitter4.Height,
     TextWidth, Max(MinVerseHeight, TextBottom - Splitter4.Top - Splitter4.Height));
 
+  RebuildRef2Combo;
   LayoutVersePanelLabels;
 end;
 
@@ -5885,6 +6420,10 @@ begin
     FLiveChapterRefreshTimer.Enabled := False;
   if Assigned(FChapterView) then
     FChapterView.Project := nil;
+  if Assigned(FRef2SwitchBar) then
+    FRef2SwitchBar.Visible := False;
+  if Assigned(FRef2ExtMemo) then
+    FRef2ExtMemo.Visible := False;
   if Assigned(FrmProjectProperties) then
     FrmProjectProperties.ClearProject;
   if Assigned(FrmLLMOptions) then
@@ -7202,6 +7741,10 @@ begin
   ShutdownGitHubAutoVerseCommitWorker;
   StopTheWordSyncThread;
   SaveRecentProjects(MenuItemRecent);
+  SaveExternalRefBiblesToIni;
+  FreeAndNil(FExtRefBibles[0]);
+  FreeAndNil(FExtRefBibles[1]);
+  FreeAndNil(FRef2ChoiceKeys);
   opts.WriteBool('leiaute', 'principal.maximized', WindowState = wsMaximized);
   if WindowState <> wsMaximized then
   begin
@@ -7973,6 +8516,7 @@ begin
     FrmDictionaryPopup.ApplySkin;
   if Assigned(FrmProjectProperties) then
     FrmProjectProperties.ApplyThemeColors;
+  ApplyRef2SwitchBarTheme;
   Invalidate;
 end;
 
@@ -8776,6 +9320,7 @@ procedure TMainForm.VerseChanged;
 begin
   SetStatusMessage('');
   UpdateStateHeader;
+  RefreshRef2ExternalDisplay;
   if ApplicationShuttingDown or (not Assigned(CurrentProject)) or
      (not Assigned(FChapterView)) or (not ContextPanel.Visible) then
     Exit;
@@ -9629,6 +10174,9 @@ begin
   ActionSyncTheWordVerseExecute(Self);
   CurrentProject.RequestDefaultVerseModeForCurrentVerse;
   ReapplySkinAfterProjectChange;
+  RebuildRef2Combo;
+  LayoutRef2SwitchBar;
+  RefreshRef2ExternalDisplay;
 end;
 
 procedure TMainForm.ActionRegisterFileAssociationExecute(Sender: TObject);

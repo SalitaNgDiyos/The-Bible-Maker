@@ -139,6 +139,8 @@ const
   'The Bible Maker — Independent offshoot originally derived from iBiblia (Rúbio R. C. Terra).' + LineEnding +
   'Not an official continuation of upstream iBiblia. Maintained independently at https://github.com/SalitaNgDiyos/The-Bible-Maker' + LineEnding +
   LineEnding +
+  'Version 2.0.0.089 (64-bit Edition) - 2026-12-30' + LineEnding +
+  '- Added a Reference 2 panel dropdown and "+ Bibles" manager supporting up to 2 extra external Reference Bibles (Reference 3 & Reference 4, 4 Bibles total) read directly from theWord, e-Sword, USFM/USFX, MySword, SWORD, or .zip files without modifying the project.' + LineEnding +
   'Version 2.0.0.088 (64-bit Edition) - 2026-12-18' + LineEnding +
   '- Renamed Recreate association memory to Update Assoc./Translation Memory and made it run automatically every time a project is loaded.' + LineEnding +
   '- Work Text 2 (Destination 2) links now contribute to Association/Translation Memory alongside Work Text 1.' + LineEnding +

@@ -136,6 +136,7 @@ type
     FFixWrongFiTag: IRegex;
     FReadOnly: Boolean;
     FIsSourceVerse: Boolean;
+    FTopInset: Integer;
     FBottomInset: Integer;
     FUpdatingVerseViewHeight: Boolean;
     FChevrons: TVerseChevrons;
@@ -158,6 +159,7 @@ type
     procedure SetModified(const AValue: boolean);
     procedure NotifyVerseChanged;
     procedure SetRightToLeft(AValue: Boolean);
+    procedure SetTopInset(AValue: Integer);
     procedure SetBottomInset(AValue: Integer);
     procedure ChevronsNavigate(Sender: TObject; Delta: Integer);
     procedure ComputeChevronsLayout(out AX, AY, ARequiredHeight: Integer);
@@ -301,7 +303,8 @@ type
     property OnVerseChanged: TOnVerseChangedEvent read FOnVerseChanged write FOnVerseChanged;
     property OnExportText: TOnExportTextEvent read FOnExportText write FOnExportText;
     property OnExportBibleModule: TOnExportTextEvent read FOnExportBibleModule write FOnExportBibleModule;
-    { Blank space kept above the verse text for the panel's control strip. }
+    { Blank space kept above/below the verse text for panel bars. }
+    property TopInset: Integer read FTopInset write SetTopInset;
     property BottomInset: Integer read FBottomInset write SetBottomInset;
     property OnNavigateVerse: TOnNavigateVerseEvent read FOnNavigateVerse write FOnNavigateVerse;
     { Shows or hides the "<" ">" pair right after the end of the verse text. }
@@ -2626,6 +2629,18 @@ begin
   s.AddToSelection;
 
   Render;
+end;
+
+procedure TVerse.SetTopInset(AValue: Integer);
+begin
+  if FTopInset = AValue then
+    Exit;
+  FTopInset := Max(0, AValue);
+  if Assigned(FVerseViewControl) then
+  begin
+    FVerseViewControl.BorderSpacing.Top := FTopInset;
+    UpdateVerseViewHeight;
+  end;
 end;
 
 procedure TVerse.SetBottomInset(AValue: Integer);

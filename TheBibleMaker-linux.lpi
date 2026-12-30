@@ -21,8 +21,8 @@
     <VersionInfo>
       <UseVersionInfo Value="True"/>
       <MajorVersionNr Value="2"/>
-      <BuildNr Value="88"/>
-      <StringTable CompanyName="SalitaNgDiyos (Bro. Ed)" FileDescription="The Bible Maker — Bible translation, alignment, and publishing workstation" ProductName="The Bible Maker" ProductVersion="2.0.0.088"/>
+      <BuildNr Value="89"/>
+      <StringTable CompanyName="SalitaNgDiyos (Bro. Ed)" FileDescription="The Bible Maker — Bible translation, alignment, and publishing workstation" ProductName="The Bible Maker" ProductVersion="2.0.0.089"/>
     </VersionInfo>
     <BuildModes Count="6" Active="Debug">
       <Item1 Name="Debug" Default="True"/>
@@ -221,7 +221,7 @@
         <PackageName Value="SynEdit"/>
       </Item5>
     </RequiredPackages>
-    <Units Count="106">
+    <Units Count="107">
       <Unit0>
         <Filename Value="TheBibleMaker.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -1057,6 +1057,11 @@
         <IsPartOfProject Value="True"/>
         <UsageCount Value="20"/>
       </Unit105>
+      <Unit106>
+        <Filename Value="external_ref_bible.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UsageCount Value="20"/>
+      </Unit106>
     </Units>
     <JumpHistory Count="30" HistoryIndex="29">
       <Position1>

@@ -6,7 +6,10 @@
 
 ## Version History
 
-### 0. Version 2.0.0.088 (2026-12-18) - Auto Update Assoc./Translation Memory and Work Text 2 TM
+### 0. Version 2.0.0.089 (2026-12-30) - Extra Reference Bibles (Reference 3 & 4) in Reference 2 Panel
+* **Reference 2 dropdown & external Bibles (`external_ref_bible.pas`, `formprincipal.pas`, `Verse.pas`):** Added a Reference 2 panel switcher dropdown and **+ Bibles** dialog to load up to 2 extra external Bible files (**Reference 3** & **Reference 4**, 4 Bibles total) directly from theWord, e-Sword, USFM/USFX, MySword, SWORD, or `.zip` archives without modifying the `.tbm`/`.bib` project database, with KJV `pare_ref` fallback for LXX/Catholic projects.
+
+### 0a. Version 2.0.0.088 (2026-12-18) - Auto Update Assoc./Translation Memory and Work Text 2 TM
 * **Update Assoc./Translation Memory (`formprincipal.pas`, `formprincipal.lfm`, `Project.pas`):** Renamed **Recreate association memory** to **Update Assoc./Translation Memory** and made it run automatically every time a project is loaded.
 * **Work Text 2 TM contribution (`Project.pas`):** When Destination 2 / Work Text 2 is enabled, links saved in Work Text 2 (`pare_pares2`) now contribute to Association/Translation Memory alongside Work Text 1.
 * **User Guide (`unitabout.pas`, `FormNewFeaturesGuide.pas`):** Updated the in-app User Guide to document the automatic update on project load and Work Text 2 Translation Memory support.
